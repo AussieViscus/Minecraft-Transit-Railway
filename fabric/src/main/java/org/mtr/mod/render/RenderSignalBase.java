@@ -33,6 +33,11 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 	}
 
 	@Override
+	public int getRenderDistance2() {
+		return BlockSignalBase.SIGNAL_RENDER_DISTANCE;
+	}
+
+	@Override
 	public final void render(T entity, float tickDelta, GraphicsHolder graphicsHolder, int light, int overlay) {
 		final World world = entity.getWorld2();
 		if (world == null) {

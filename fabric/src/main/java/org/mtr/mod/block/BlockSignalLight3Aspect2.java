@@ -5,6 +5,7 @@ import org.mtr.mapping.holder.BlockSettings;
 import org.mtr.mapping.holder.BlockState;
 import org.mtr.mapping.mapper.BlockEntityExtension;
 import org.mtr.mod.BlockEntityTypes;
+import org.mtr.mod.data.SignalAppearance;
 
 import javax.annotation.Nonnull;
 
@@ -20,10 +21,10 @@ public class BlockSignalLight3Aspect2 extends BlockSignalLightBase {
 		return new BlockEntity(blockPos, blockState);
 	}
 
-	public static class BlockEntity extends BlockSignalBase.BlockEntityBase {
+	public static class BlockEntity extends ConfigurableSignalEntity {
 
 		public BlockEntity(BlockPos pos, BlockState state) {
-			super(BlockEntityTypes.SIGNAL_LIGHT_3_ASPECT_2.get(), true, pos, state);
+			super(BlockEntityTypes.SIGNAL_LIGHT_3_ASPECT_2.get(), true, SignalAppearance.Layout.THREE, pos, state);
 		}
 	}
 }

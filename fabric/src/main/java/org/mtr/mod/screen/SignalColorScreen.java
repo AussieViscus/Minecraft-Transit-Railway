@@ -6,7 +6,7 @@ import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.*;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.block.BlockSignalBase;
-import org.mtr.mod.block.TwoAspectSignalEntity;
+import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.data.SignalAppearance;
@@ -59,8 +59,8 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 		originalColors = new IntAVLTreeSet(signalColors);
 		originalAcceptRedstone = blockEntity.getAcceptRedstone();
 		originalOutputRedstone = blockEntity.getOutputRedstone();
-		if (blockEntity instanceof TwoAspectSignalEntity) {
-			appearance = ((TwoAspectSignalEntity) blockEntity).getAppearance();
+		if (blockEntity instanceof ConfigurableSignalEntity) {
+			appearance = ((ConfigurableSignalEntity) blockEntity).getAppearance();
 			editLamps = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_EDIT_SIGNAL_LAMPS.getMutableText(), button ->
 					minecraftClient.openScreen(new Screen(new SignalAppearanceScreen(this, blockPos, appearance, saved -> {
 						appearance = saved;

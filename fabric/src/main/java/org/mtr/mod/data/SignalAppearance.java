@@ -12,19 +12,9 @@ public final class SignalAppearance {
 	public static final int YELLOW = 0xFFAA00;
 	public static final int GREEN = 0x00FF00;
 
-	// Row order is part of the saved format. Each row contains top, then bottom.
-	// Retain the three legacy cooldown rows when editing or copying an existing palette.
+	// Row order is part of the saved format. Preserve legacy cooldown rows when editing a palette.
 	public enum State {
-		STOP(RED, RED), NEXT_STOP(RED, YELLOW), SECOND_STOP(YELLOW, GREEN),
-		COOLDOWN_1(RED, RED), COOLDOWN_2(YELLOW, RED), COOLDOWN_3(GREEN, RED), PROCEED(GREEN, RED);
-
-		final int top;
-		final int bottom;
-
-		State(int top, int bottom) {
-			this.top = top;
-			this.bottom = bottom;
-		}
+		STOP, NEXT_STOP, SECOND_STOP, COOLDOWN_1, COOLDOWN_2, COOLDOWN_3, PROCEED;
 
 		public static State forDistance(int distanceToStop) {
 			switch (distanceToStop) {
@@ -36,53 +26,92 @@ public final class SignalAppearance {
 		}
 	}
 
-	public static final int COLOR_COUNT = State.values().length * 2;
-	public static final SignalAppearance DEFAULT = new SignalAppearance(new int[0]);
+	public enum Layout {
+		// Each row lists the lamps from top to bottom.
+		TWO(2, "mtr_two_aspect_lamps",
+				RED, RED,
+				RED, YELLOW,
+				YELLOW, GREEN,
+				RED, RED,
+				YELLOW, RED,
+				GREEN, RED,
+				GREEN, RED),
+		THREE(3, "mtr_three_aspect_lamps",
+				UNLIT, UNLIT, RED,
+				UNLIT, YELLOW, UNLIT,
+				GREEN, UNLIT, UNLIT,
+				UNLIT, YELLOW, UNLIT,
+				GREEN, UNLIT, UNLIT,
+				GREEN, UNLIT, UNLIT,
+				GREEN, UNLIT, UNLIT);
+
+		public final int lampCount;
+		public final SignalAppearance defaults;
+		private final String brushKey;
+
+		Layout(int lampCount, String brushKey, int... defaultColors) {
+			this.lampCount = lampCount;
+			this.brushKey = brushKey;
+			defaults = new SignalAppearance(this, defaultColors);
+		}
+
+		public int colorCount() {
+			return defaults.colors.length;
+		}
+
+		public SignalAppearance fromArray(int[] colors) {
+			if (colors.length != colorCount()) return defaults;
+			for (int color : colors) {
+				if (color < UNLIT || color > 0xFFFFFF) return defaults;
+			}
+			return new SignalAppearance(this, colors.clone());
+		}
+
+		public SignalAppearance read(CompoundTag tag) {
+			return fromArray(tag.getIntArray(KEY_LAMPS));
+		}
+
+		@Nullable
+		public SignalAppearance fromBrush(@Nullable CompoundTag tag) {
+			if (tag == null || !tag.contains(brushKey, 11)) return null; // NBT int array
+			final int[] colors = tag.getIntArray(brushKey);
+			if (colors.length == 0) return defaults;
+			final SignalAppearance preset = fromArray(colors);
+			return preset == defaults ? null : preset;
+		}
+	}
+
+	public final Layout layout;
 	private final int[] colors;
 	private static final String KEY_LAMPS = "aspect_lamps";
-	private static final String BRUSH_PRESET = "mtr_two_aspect_lamps";
 
-	private SignalAppearance(int[] colors) {
+	private SignalAppearance(Layout layout, int[] colors) {
+		this.layout = layout;
 		this.colors = colors;
 	}
 
-	public static SignalAppearance fromArray(int[] colors) {
-		if (colors.length != COLOR_COUNT) return DEFAULT;
-		for (int color : colors) {
-			if (color < UNLIT || color > 0xFFFFFF) return DEFAULT;
-		}
-		return new SignalAppearance(colors.clone());
+	public int getColor(State state, int lamp) {
+		return colors[state.ordinal() * layout.lampCount + lamp];
 	}
 
-	public int getColor(State state, boolean bottom) {
-		if (colors.length == 0) return bottom ? state.bottom : state.top;
-		return colors[state.ordinal() * 2 + (bottom ? 1 : 0)];
+	public boolean hasLitLamp(State state) {
+		for (int lamp = 0; lamp < layout.lampCount; lamp++) {
+			if (getColor(state, lamp) != UNLIT) return true;
+		}
+		return false;
 	}
 
 	public int[] toArray() {
 		return colors.clone();
 	}
 
-	public static SignalAppearance read(CompoundTag tag) {
-		return fromArray(tag.getIntArray(KEY_LAMPS));
-	}
-
 	public void copyToBrush(CompoundTag tag) {
-		// An empty array explicitly copies the default lamp colours.
-		tag.putIntArray(BRUSH_PRESET, toArray());
-	}
-
-	@Nullable
-	public static SignalAppearance fromBrush(@Nullable CompoundTag tag) {
-		if (tag == null || !tag.contains(BRUSH_PRESET, 11)) return null; // NBT int array
-		final int[] colors = tag.getIntArray(BRUSH_PRESET);
-		if (colors.length == 0) return DEFAULT;
-		final SignalAppearance preset = fromArray(colors);
-		return preset == DEFAULT ? null : preset;
+		// An empty array explicitly copies the defaults for this head size.
+		tag.putIntArray(layout.brushKey, this == layout.defaults ? new int[0] : toArray());
 	}
 
 	public void write(CompoundTag tag) {
-		if (this == DEFAULT) {
+		if (this == layout.defaults) {
 			tag.remove(KEY_LAMPS);
 		} else {
 			tag.putIntArray(KEY_LAMPS, toArray());

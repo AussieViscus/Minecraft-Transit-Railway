@@ -39,13 +39,20 @@ public final class SignalNetwork {
 		Approach nearest = null;
 		for (Map.Entry<Position, Approach> edge : atNode.entrySet()) {
 			final Rail rail = rails.get(edge.getKey());
-			if (rail != null && matches(rail, node, angle, filter) && edge.getValue().closerThan(nearest)) nearest = edge.getValue();
+			if (rail != null && rail.getSpeedLimitMetersPerMillisecond(node) > 0 && matches(rail, node, angle, filter) && edge.getValue().closerThan(nearest)) nearest = edge.getValue();
 		}
 		if (nearest != null) return routedDistance(nearest);
 
 		int distance = SignalBlocks.CLEAR;
+		boolean hasEntry = false;
+		boolean hasReverseOnlyRail = false;
 		for (Map.Entry<Position, Rail> edge : rails.entrySet()) {
 			if (matches(edge.getValue(), node, angle, filter)) {
+				if (edge.getValue().getSpeedLimitMetersPerMillisecond(node) <= 0) {
+					hasReverseOnlyRail = true;
+					continue;
+				}
+				hasEntry = true;
 				distance = Math.min(distance, SignalBlocks.withoutTrain(simulator.positionsToRail, node, edge.getKey(), (from, to, rail) -> {
 					final boolean[] reserved = {false};
 					rail.iterateCurrentlyBlockedSignalColors(color -> reserved[0] = true);
@@ -54,12 +61,12 @@ public final class SignalNetwork {
 				}));
 			}
 		}
-		return distance;
+		// A face protecting only inbound rails cannot authorise movement in this direction.
+		return hasReverseOnlyRail && !hasEntry ? 0 : distance;
 	}
 
 	private static boolean matches(Rail rail, Position node, float angle, IntAVLTreeSet filter) {
-		return rail.getSpeedLimitMetersPerMillisecond(node) > 0 &&
-				Math.abs(Utilities.circularDifference(Math.round(rail.getStartAngle(node).angleDegrees), Math.round(angle), 360)) < 90 &&
+		return rail.getStartAngle(node).similarFacing(angle) &&
 				(filter.isEmpty() || !Collections.disjoint(filter, rail.getSignalColors()));
 	}
 

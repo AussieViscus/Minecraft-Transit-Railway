@@ -7,16 +7,17 @@ import org.mtr.mod.Init;
 import org.mtr.mod.data.SignalAppearance;
 import org.mtr.mod.data.SignalNetwork;
 
-public abstract class TwoAspectSignalEntity extends BlockSignalBase.BlockEntityBase {
+public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEntityBase {
 
-	private SignalAppearance appearance = SignalAppearance.DEFAULT;
+	private SignalAppearance appearance;
 	// Two bits per face: local Stop, one ahead, two ahead, clear.
 	private int distances;
 	private boolean samplePending;
 	private static final String KEY_DISTANCES = "signal_distances";
 
-	protected TwoAspectSignalEntity(BlockEntityType<?> type, boolean doubleSided, BlockPos pos, BlockState state) {
+	protected ConfigurableSignalEntity(BlockEntityType<?> type, boolean doubleSided, SignalAppearance.Layout layout, BlockPos pos, BlockState state) {
 		super(type, doubleSided, pos, state);
+		appearance = layout.defaults;
 	}
 
 	public SignalAppearance getAppearance() {
@@ -75,7 +76,7 @@ public abstract class TwoAspectSignalEntity extends BlockSignalBase.BlockEntityB
 	@Override
 	public void readCompoundTag(CompoundTag tag) {
 		super.readCompoundTag(tag);
-		appearance = SignalAppearance.read(tag);
+		appearance = appearance.layout.read(tag);
 		distances = tag.getInt(KEY_DISTANCES) & 15;
 	}
 

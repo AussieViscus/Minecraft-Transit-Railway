@@ -1,0 +1,82 @@
+package org.mtr.test;
+
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import org.junit.jupiter.api.Test;
+import org.mtr.mapping.holder.BlockPos;
+import org.mtr.mapping.tool.PacketBufferReceiver;
+import org.mtr.mapping.tool.PacketBufferSender;
+import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.packet.PacketUpdateSignalAppearance;
+
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mtr.mod.data.SignalAppearance.Layout.THREE;
+import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
+
+class SignalAppearancePacketTest {
+
+	@Test
+	void legacyTwoLampPacketsAndBrushCopiesRemainByteCompatible() {
+		final BlockPos pos = new BlockPos(-50, 70, 30);
+		final int[] custom = TWO.defaults.toArray();
+		custom[0] = SignalAppearance.UNLIT;
+		custom[1] = 0x123456;
+		for (boolean copy : new boolean[]{false, true}) {
+			for (SignalAppearance palette : new SignalAppearance[]{TWO.defaults, TWO.fromArray(custom)}) {
+				final ByteBuf legacy = frame(buffer -> {
+					buffer.writeLong(pos.asLong());
+					buffer.writeBoolean(palette != TWO.defaults);
+					if (palette != TWO.defaults) {
+						for (int color : custom) buffer.writeInt(color);
+					}
+				});
+				final PacketUpdateSignalAppearance packet = copy ? new PacketUpdateSignalAppearance.CopyToBrush(pos, palette) : new PacketUpdateSignalAppearance(pos, palette);
+				final ByteBuf encoded = frame(packet::write);
+				try {
+					assertEquals(legacy, encoded);
+					assertRoundTrip(legacy, copy);
+				} finally {
+					legacy.release();
+					encoded.release();
+				}
+			}
+		}
+	}
+
+	@Test
+	void threeLampCustomAndDefaultPacketsRoundTrip() {
+		final BlockPos pos = new BlockPos(14, 50, -64);
+		final int[] custom = THREE.defaults.toArray();
+		custom[1] = 0x123456;
+		for (SignalAppearance palette : new SignalAppearance[]{THREE.defaults, THREE.fromArray(custom)}) {
+			final ByteBuf encoded = frame(new PacketUpdateSignalAppearance(pos, palette)::write);
+			try {
+				assertRoundTrip(encoded, false);
+			} finally {
+				encoded.release();
+			}
+		}
+	}
+
+	private static ByteBuf frame(Consumer<PacketBufferSender> write) {
+		final ByteBuf bytes = Unpooled.buffer();
+		final PacketBufferSender sender = new PacketBufferSender(() -> bytes);
+		write.accept(sender);
+		sender.send(buffer -> buffer.setLong(0, 0), Runnable::run); // Normalize the transport's random frame ID.
+		return bytes;
+	}
+
+	private static void assertRoundTrip(ByteBuf bytes, boolean copy) {
+		PacketBufferReceiver.receive(bytes, receiver -> {
+			final PacketUpdateSignalAppearance restored = copy ? new PacketUpdateSignalAppearance.CopyToBrush(receiver) : new PacketUpdateSignalAppearance(receiver);
+			final ByteBuf encoded = frame(restored::write);
+			try {
+				assertEquals(bytes, encoded);
+			} finally {
+				encoded.release();
+			}
+		}, Runnable::run);
+	}
+}
