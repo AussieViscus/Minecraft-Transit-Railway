@@ -64,9 +64,39 @@ index 1d7b168..a6d599b 100644
  								speed = Math.max(speed - deceleration, railSpeed);
  								speedChange = -1;
 diff --git a/src/main/java/org/mtr/core/data/Vehicle.java b/src/main/java/org/mtr/core/data/Vehicle.java
-index dbe8d97..871be7d 100644
+index dbe8d97..f51005e 100644
 --- a/src/main/java/org/mtr/core/data/Vehicle.java
 +++ b/src/main/java/org/mtr/core/data/Vehicle.java
+@@ -128,6 +128,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 
+ 		stoppingCooldown = Math.max(0, stoppingCooldown - millisElapsed);
+ 
++		if (!isClientside) {
++			// Send the active driving mode in the same update as its speed target and power level.
++			vehicleExtraData.setIsCurrentlyManual(isCurrentlyManual());
++		}
++
+ 		if (vehiclePositions != null && vehiclePositions.size() > 1) {
+ 			writeVehiclePositions(currentIndex, vehiclePositions.get(1));
+ 		}
+@@ -139,14 +144,9 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 			}
+ 		}
+ 
+-		if (!isClientside) {
+-			// Remove entities that have dismounted
+-			if (data instanceof Simulator) {
+-				vehicleExtraData.removeRidingEntitiesIf(vehicleRidingEntity -> !((Simulator) data).isRiding(vehicleRidingEntity.uuid, id));
+-			}
+-
+-			// Update the manual state for the client
+-			vehicleExtraData.setIsCurrentlyManual(isCurrentlyManual());
++		// Remove entities that have dismounted
++		if (data instanceof Simulator) {
++			vehicleExtraData.removeRidingEntitiesIf(vehicleRidingEntity -> !((Simulator) data).isRiding(vehicleRidingEntity.uuid, id));
+ 		}
+ 	}
+ 
 @@ -362,6 +362,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
  	}
  
@@ -76,22 +106,7 @@ index dbe8d97..871be7d 100644
  		// Tracks the distance
  		final double stoppingPoint;
  		// Tracks the speed
-@@ -409,21 +411,22 @@ public class Vehicle extends VehicleSchema implements Utilities {
- 				atoOverride = true;
- 			} else {
- 				if (isCurrentlyManual()) {
--					if (speed > vehicleExtraData.getMaxManualSpeed()) {
-+					final double manualLimit = Math.min(vehicleExtraData.getMaxManualSpeed(), occupiedLimit);
-+					if (speed > manualLimit) {
- 						// Slow down if above the max manual speed
--						speedTarget = vehicleExtraData.getMaxManualSpeed();
-+						speedTarget = manualLimit;
- 						powerLevel = -POWER_LEVEL_RATIO;
- 					} else {
- 						powerLevel = vehicleExtraData.getPowerLevel();
--						speedTarget = powerLevel > 0 ? vehicleExtraData.getMaxManualSpeed() : powerLevel < 0 ? 0 : speed;
-+						speedTarget = powerLevel > 0 ? manualLimit : powerLevel < 0 ? 0 : speed;
- 					}
+@@ -420,10 +422,10 @@ public class Vehicle extends VehicleSchema implements Utilities {
  				} else {
  					final double upcomingSlowerSpeed = Siding.getUpcomingSlowerSpeed(vehicleExtraData.immutablePath, currentIndex, railProgress, speed, vehicleExtraData.getDeceleration());
  					if (upcomingSlowerSpeed >= 0 && upcomingSlowerSpeed < speed) {
@@ -104,14 +119,14 @@ index dbe8d97..871be7d 100644
  						powerLevel = Double.compare(speedTarget, speed) * POWER_LEVEL_RATIO;
  					}
  				}
-@@ -450,7 +453,24 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -450,7 +452,26 @@ public class Vehicle extends VehicleSchema implements Utilities {
  		}
  
  		// Set rail progress
 -		railProgress += speed * millisElapsed;
-+		speed = Math.min(speed, occupiedLimit);
-+		double nextProgress = railProgress + speed * millisElapsed;
-+		if (isTrain) {
++		if (isTrain && !(isClientside ? vehicleExtraData.getIsCurrentlyManual() : isCurrentlyManual())) {
++			speed = Math.min(speed, occupiedLimit);
++			double nextProgress = railProgress + speed * millisElapsed;
 +			// Integrate up to each node at the old speed, then use the lower speed for the rest of this tick.
 +			for (int i = currentIndex + 1; i < vehicleExtraData.immutablePath.size(); i++) {
 +				final PathData section = vehicleExtraData.immutablePath.get(i);
@@ -125,8 +140,10 @@ index dbe8d97..871be7d 100644
 +					speed = limit;
 +				}
 +			}
++			railProgress = nextProgress;
++		} else {
++			railProgress += speed * millisElapsed;
 +		}
-+		railProgress = nextProgress;
  		if (railProgress >= stoppingPoint) {
  			railProgress = stoppingPoint;
  			speed = 0;

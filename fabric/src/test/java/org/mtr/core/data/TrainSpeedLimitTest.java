@@ -1,29 +1,27 @@
-package org.mtr.mod.data;
+package org.mtr.core.data;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.mtr.core.data.ClientData;
-import org.mtr.core.data.Data;
-import org.mtr.core.data.PathData;
-import org.mtr.core.data.RailSpeedLimit;
-import org.mtr.core.data.TransportMode;
-import org.mtr.core.data.Vehicle;
-import org.mtr.core.data.VehicleExtraData;
 import org.mtr.core.serializer.JsonReader;
 import org.mtr.core.simulation.Simulator;
 import org.mtr.libraries.com.google.gson.JsonArray;
 import org.mtr.libraries.com.google.gson.JsonObject;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TrainSpeedLimitTest {
 
 	private static final double FIFTY = 50 / 3600D;
 	private static final double SEVENTY = 70 / 3600D;
 	private static final double EIGHTY = 80 / 3600D;
+	private static final double NINETY = 90 / 3600D;
 
 	private static JsonObject section(double start, double end, int kilometersPerHour) {
 		final JsonObject json = new JsonObject();
@@ -48,6 +46,9 @@ class TrainSpeedLimitTest {
 		json.addProperty("stoppingPoint", 200);
 		json.addProperty("speedTarget", EIGHTY);
 		json.addProperty("powerLevel", 5);
+		json.addProperty("isManualAllowed", true);
+		json.addProperty("manualToAutomaticTime", 10000);
+		json.addProperty("maxManualSpeed", NINETY);
 		json.addProperty("acceleration", 0.000004);
 		json.addProperty("deceleration", 0.000004);
 		return new VehicleExtraData(new JsonReader(json));
@@ -74,6 +75,40 @@ class TrainSpeedLimitTest {
 		train.simulate(50, null, null); // Rear passes 21 m during this tick.
 		train.simulate(50, null, null);
 		assertEquals(SEVENTY, train.vehicleExtraData.getSpeedTarget());
+	}
+
+	@Test
+	void manualDriverCanSpeedUntilAtoTakesControl(@TempDir Path save) throws Exception {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, simulator, 19, EIGHTY);
+		final UUID driver = UUID.randomUUID();
+		train.setDriver(driver, false);
+		train.simulate(100, null, null);
+		assertTrue(train.vehicleExtraData.getIsCurrentlyManual());
+		assertEquals(NINETY, train.vehicleExtraData.getSpeedTarget());
+		assertTrue(train.getSpeed() > EIGHTY);
+
+		// The front has passed the short 50 km/h rail; the rear is still on its approach.
+		train.setDriver(driver, true);
+		train.simulate(50, null, null);
+		assertFalse(train.vehicleExtraData.getIsCurrentlyManual());
+		assertEquals(FIFTY, train.vehicleExtraData.getSpeedTarget());
+		assertEquals(FIFTY, train.getSpeed());
+	}
+
+	@Test
+	void clientUsesTheSyncedDrivingModeAcrossASpeedBoundary() {
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 19, EIGHTY);
+		final JsonObject update = new JsonObject();
+		update.addProperty("isCurrentlyManual", true);
+		train.vehicleExtraData.updateData(new JsonReader(update));
+		train.simulate(100, null, null);
+		train.assertMovement(EIGHTY, 19 + 100 * EIGHTY);
+
+		update.addProperty("isCurrentlyManual", false);
+		train.vehicleExtraData.updateData(new JsonReader(update));
+		train.simulate(50, null, null);
+		train.assertMovement(FIFTY, 19 + 100 * EIGHTY + 50 * FIFTY);
 	}
 
 	@Test
@@ -107,6 +142,16 @@ class TrainSpeedLimitTest {
 		private void assertMovement(double expectedSpeed, double expectedFront) {
 			assertEquals(expectedSpeed, speed, 1E-10);
 			assertEquals(expectedFront, railProgress, 1E-10);
+		}
+
+		private void setDriver(UUID driver, boolean toggleAto) {
+			final ObjectArrayList<VehicleRidingEntity> riders = new ObjectArrayList<>();
+			riders.add(new VehicleRidingEntity(driver, 0, 0, 0, 0, false, true, false, false, false, toggleAto, false));
+			updateRidingEntities(riders);
+		}
+
+		private double getSpeed() {
+			return speed;
 		}
 	}
 }
