@@ -2,6 +2,8 @@ package org.mtr.mod.data;
 
 import org.mtr.core.data.Data;
 import org.mtr.core.data.PathData;
+import org.mtr.core.data.RailSpeedLimit;
+import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.Vehicle;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.operation.VehicleUpdate;
@@ -265,9 +267,15 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		}
 
 		// Write speed limit
-		final PathData pathDataHead = Utilities.getElement(vehicleExtraData.immutablePath, headIndex);
-		if (pathDataHead != null) {
-			speedLimitKilometersPerHour = (int) pathDataHead.getSpeedLimitKilometersPerHour();
+		if (transportMode == TransportMode.TRAIN) {
+			final int frontIndex = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress);
+			final double limit = RailSpeedLimit.occupied(vehicleExtraData.immutablePath, frontIndex, railProgress - vehicleExtraData.getTotalVehicleLength());
+			speedLimitKilometersPerHour = Double.isFinite(limit) ? (int) Math.round(limit * 3600) : 0;
+		} else {
+			final PathData pathDataHead = Utilities.getElement(vehicleExtraData.immutablePath, headIndex);
+			if (pathDataHead != null) {
+				speedLimitKilometersPerHour = (int) pathDataHead.getSpeedLimitKilometersPerHour();
+			}
 		}
 
 		// Write platform stopping position

@@ -1,0 +1,112 @@
+package org.mtr.mod.data;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mtr.core.data.ClientData;
+import org.mtr.core.data.Data;
+import org.mtr.core.data.PathData;
+import org.mtr.core.data.RailSpeedLimit;
+import org.mtr.core.data.TransportMode;
+import org.mtr.core.data.Vehicle;
+import org.mtr.core.data.VehicleExtraData;
+import org.mtr.core.serializer.JsonReader;
+import org.mtr.core.simulation.Simulator;
+import org.mtr.libraries.com.google.gson.JsonArray;
+import org.mtr.libraries.com.google.gson.JsonObject;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class TrainSpeedLimitTest {
+
+	private static final double FIFTY = 50 / 3600D;
+	private static final double SEVENTY = 70 / 3600D;
+	private static final double EIGHTY = 80 / 3600D;
+
+	private static JsonObject section(double start, double end, int kilometersPerHour) {
+		final JsonObject json = new JsonObject();
+		json.addProperty("startDistance", start);
+		json.addProperty("endDistance", end);
+		json.addProperty("speedLimit", kilometersPerHour);
+		return json;
+	}
+
+	private static VehicleExtraData vehicleData() {
+		final JsonArray path = new JsonArray();
+		path.add(section(0, 20, 80));
+		path.add(section(20, 21, 50));
+		path.add(section(21, 40, 70));
+		path.add(section(40, 200, 80));
+		path.add(section(200, Double.MAX_VALUE, 1)); // Repeating-route end marker
+		final JsonObject json = new JsonObject();
+		json.add("path", path);
+		json.addProperty("railLength", 30);
+		json.addProperty("totalVehicleLength", 30);
+		json.addProperty("totalDistance", 200);
+		json.addProperty("stoppingPoint", 200);
+		json.addProperty("speedTarget", EIGHTY);
+		json.addProperty("powerLevel", 5);
+		json.addProperty("acceleration", 0.000004);
+		json.addProperty("deceleration", 0.000004);
+		return new VehicleExtraData(new JsonReader(json));
+	}
+
+	@Test
+	void slowestOccupiedRailReleasesAtTheRearBoundary() {
+		final List<PathData> path = vehicleData().immutablePath;
+		assertEquals(EIGHTY, RailSpeedLimit.occupied(path, 0, -15));
+		assertEquals(FIFTY, RailSpeedLimit.occupied(path, 3, Math.nextDown(21D)));
+		assertEquals(SEVENTY, RailSpeedLimit.occupied(path, 3, 21));
+		assertEquals(EIGHTY, RailSpeedLimit.occupied(path, 3, 40));
+		assertEquals(EIGHTY, RailSpeedLimit.occupied(path, 4, 170));
+		assertEquals(Double.POSITIVE_INFINITY, RailSpeedLimit.occupied(path, -1, 0));
+	}
+
+	@Test
+	void automaticTrainRaisesItsTargetOnlyAfterEachRearClearance(@TempDir Path save) throws Exception {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, simulator, 50, EIGHTY);
+		train.simulate(50, null, null);
+		assertEquals(FIFTY, train.vehicleExtraData.getSpeedTarget());
+		train.assertMovement(FIFTY, 50 + 50 * FIFTY);
+		train.simulate(50, null, null); // Rear passes 21 m during this tick.
+		train.simulate(50, null, null);
+		assertEquals(SEVENTY, train.vehicleExtraData.getSpeedTarget());
+	}
+
+	@Test
+	void crossingAShortRestrictionUsesTheNewSpeedFromTheNode() {
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 19, EIGHTY);
+		// In a 200 ms tick, the front reaches the 50 km/h rail after 45 ms and exits it before the tick ends.
+		train.simulate(200, null, null);
+		train.assertMovement(FIFTY, 20 + 155 * FIFTY);
+	}
+
+	@Test
+	void clientPredictionHonoursTheWholeTrainAndPreservesOtherTransportModes() {
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 50, EIGHTY);
+		train.simulate(50, null, null);
+		train.assertMovement(FIFTY, 50 + 50 * FIFTY);
+
+		final TestVehicle boat = new TestVehicle(TransportMode.BOAT, new ClientData(), 50, EIGHTY);
+		boat.simulate(50, null, null);
+		boat.assertMovement(EIGHTY, 50 + 50 * EIGHTY);
+	}
+
+	private static final class TestVehicle extends Vehicle {
+
+		private TestVehicle(TransportMode mode, Data data, double front, double initialSpeed) {
+			super(vehicleData(), null, mode, data);
+			railProgress = front;
+			speed = initialSpeed;
+			nextStoppingIndexAto = nextStoppingIndexManual = 3;
+		}
+
+		private void assertMovement(double expectedSpeed, double expectedFront) {
+			assertEquals(expectedSpeed, speed, 1E-10);
+			assertEquals(expectedFront, railProgress, 1E-10);
+		}
+	}
+}
