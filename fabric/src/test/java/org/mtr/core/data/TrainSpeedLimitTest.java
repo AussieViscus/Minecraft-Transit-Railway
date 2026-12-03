@@ -22,6 +22,7 @@ class TrainSpeedLimitTest {
 	private static final double SEVENTY = 70 / 3600D;
 	private static final double EIGHTY = 80 / 3600D;
 	private static final double NINETY = 90 / 3600D;
+	private static final double DECELERATION = 0.000004;
 
 	private static JsonObject section(double start, double end, int kilometersPerHour) {
 		final JsonObject json = new JsonObject();
@@ -50,7 +51,7 @@ class TrainSpeedLimitTest {
 		json.addProperty("manualToAutomaticTime", 10000);
 		json.addProperty("maxManualSpeed", NINETY);
 		json.addProperty("acceleration", 0.000004);
-		json.addProperty("deceleration", 0.000004);
+		json.addProperty("deceleration", DECELERATION);
 		return new VehicleExtraData(new JsonReader(json));
 	}
 
@@ -68,7 +69,7 @@ class TrainSpeedLimitTest {
 	@Test
 	void automaticTrainRaisesItsTargetOnlyAfterEachRearClearance(@TempDir Path save) throws Exception {
 		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
-		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, simulator, 50, EIGHTY);
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, simulator, 50, FIFTY);
 		train.simulate(50, null, null);
 		assertEquals(FIFTY, train.vehicleExtraData.getSpeedTarget());
 		train.assertMovement(FIFTY, 50 + 50 * FIFTY);
@@ -78,22 +79,27 @@ class TrainSpeedLimitTest {
 	}
 
 	@Test
-	void manualDriverCanSpeedUntilAtoTakesControl(@TempDir Path save) throws Exception {
+	void atoAppliesTheServiceBrakeWhenTakingOverAnOverspeedTrain(@TempDir Path save) throws Exception {
 		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
-		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, simulator, 19, EIGHTY);
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, simulator, 19, SEVENTY);
 		final UUID driver = UUID.randomUUID();
 		train.setDriver(driver, false);
 		train.simulate(100, null, null);
 		assertTrue(train.vehicleExtraData.getIsCurrentlyManual());
 		assertEquals(NINETY, train.vehicleExtraData.getSpeedTarget());
-		assertTrue(train.getSpeed() > EIGHTY);
+		assertTrue(train.getSpeed() > SEVENTY);
 
 		// The front has passed the short 50 km/h rail; the rear is still on its approach.
 		train.setDriver(driver, true);
-		train.simulate(50, null, null);
-		assertFalse(train.vehicleExtraData.getIsCurrentlyManual());
-		assertEquals(FIFTY, train.vehicleExtraData.getSpeedTarget());
-		assertEquals(FIFTY, train.getSpeed());
+		double expectedSpeed = train.getSpeed();
+		final int ticksToLimit = (int) Math.ceil((expectedSpeed - FIFTY) / (DECELERATION * 50));
+		for (int i = 0; i <= ticksToLimit; i++) {
+			train.simulate(50, null, null);
+			expectedSpeed = Math.max(FIFTY, expectedSpeed - DECELERATION * 50);
+			assertFalse(train.vehicleExtraData.getIsCurrentlyManual());
+			assertEquals(FIFTY, train.vehicleExtraData.getSpeedTarget());
+			assertEquals(expectedSpeed, train.getSpeed(), 1E-10);
+		}
 	}
 
 	@Test
@@ -108,7 +114,16 @@ class TrainSpeedLimitTest {
 		update.addProperty("isCurrentlyManual", false);
 		train.vehicleExtraData.updateData(new JsonReader(update));
 		train.simulate(50, null, null);
-		train.assertMovement(FIFTY, 19 + 100 * EIGHTY + 50 * FIFTY);
+		final double brakingSpeed = EIGHTY - DECELERATION * 50;
+		train.assertMovement(brakingSpeed, 19 + 100 * EIGHTY + 50 * brakingSpeed);
+	}
+
+	@Test
+	void anOverspeedTrainCrossingAnotherRestrictionTakesOneBrakingStep() {
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 19, NINETY);
+		train.simulate(100, null, null); // Crosses the 80/50 boundary while the brake is already applied.
+		final double brakingSpeed = NINETY - DECELERATION * 100;
+		train.assertMovement(brakingSpeed, 19 + 100 * brakingSpeed);
 	}
 
 	@Test
@@ -121,7 +136,7 @@ class TrainSpeedLimitTest {
 
 	@Test
 	void clientPredictionHonoursTheWholeTrainAndPreservesOtherTransportModes() {
-		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 50, EIGHTY);
+		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 50, FIFTY);
 		train.simulate(50, null, null);
 		train.assertMovement(FIFTY, 50 + 50 * FIFTY);
 

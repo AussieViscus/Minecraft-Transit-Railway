@@ -64,7 +64,7 @@ index 1d7b168..a6d599b 100644
  								speed = Math.max(speed - deceleration, railSpeed);
  								speedChange = -1;
 diff --git a/src/main/java/org/mtr/core/data/Vehicle.java b/src/main/java/org/mtr/core/data/Vehicle.java
-index dbe8d97..f51005e 100644
+index dbe8d97..0a3f9b1 100644
 --- a/src/main/java/org/mtr/core/data/Vehicle.java
 +++ b/src/main/java/org/mtr/core/data/Vehicle.java
 @@ -128,6 +128,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
@@ -119,12 +119,37 @@ index dbe8d97..f51005e 100644
  						powerLevel = Double.compare(speedTarget, speed) * POWER_LEVEL_RATIO;
  					}
  				}
-@@ -450,7 +452,26 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -436,21 +438,46 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 		}
+ 
+ 		// Set speed
++		final boolean isAtoTrain = isTrain && !(isClientside ? vehicleExtraData.getIsCurrentlyManual() : isCurrentlyManual());
++		final boolean brakingToRailLimit = isAtoTrain && speed > occupiedLimit;
+ 		if (speedTarget < 0) {
+ 			final double stoppingDistance = stoppingPoint - railProgress;
+ 			speed = stoppingDistance <= 0 ? Siding.ACCELERATION_DEFAULT : Math.max(speed - (0.5 * speed * speed / stoppingDistance) * millisElapsed, Siding.ACCELERATION_DEFAULT);
+ 		} else {
+-			if (powerLevel > 0) {
+-				speed = Math.min(speed + vehicleExtraData.getAcceleration() * powerLevel / POWER_LEVEL_RATIO * millisElapsed, speedTarget);
+-			} else if (powerLevel < 0) {
+-				speed = Math.max(speed + (powerLevel < -MAX_POWER_LEVEL ? -Siding.MAX_ACCELERATION * 2 : vehicleExtraData.getDeceleration() * powerLevel / POWER_LEVEL_RATIO) * millisElapsed, speedTarget);
++			// On takeover, use the normal service brake even if the client's last power update requested traction.
++			final int power = brakingToRailLimit ? Math.min(powerLevel, -POWER_LEVEL_RATIO) : powerLevel;
++			final double target = brakingToRailLimit ? Math.min(speedTarget, occupiedLimit) : speedTarget;
++			if (power > 0) {
++				speed = Math.min(speed + vehicleExtraData.getAcceleration() * power / POWER_LEVEL_RATIO * millisElapsed, target);
++			} else if (power < 0) {
++				speed = Math.max(speed + (power < -MAX_POWER_LEVEL ? -Siding.MAX_ACCELERATION * 2 : vehicleExtraData.getDeceleration() * power / POWER_LEVEL_RATIO) * millisElapsed, target);
+ 			} else {
+-				speed = speedTarget;
++				speed = target;
+ 			}
  		}
  
  		// Set rail progress
 -		railProgress += speed * millisElapsed;
-+		if (isTrain && !(isClientside ? vehicleExtraData.getIsCurrentlyManual() : isCurrentlyManual())) {
++		// A train already above its limit has just taken a braking step. Preserve it across rail boundaries.
++		if (isAtoTrain && !brakingToRailLimit) {
 +			speed = Math.min(speed, occupiedLimit);
 +			double nextProgress = railProgress + speed * millisElapsed;
 +			// Integrate up to each node at the old speed, then use the lower speed for the rest of this tick.
