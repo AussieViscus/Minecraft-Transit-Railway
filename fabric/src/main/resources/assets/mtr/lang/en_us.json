@@ -236,6 +236,7 @@
 	"gui.mtr.edit_instructions": "Edit Instructions",
 	"gui.mtr.edit_route": "Click on a platform to add it to the route.",
 	"gui.mtr.edit_route_markers": "Select a platform or a gold route marker.",
+	"gui.mtr.via_rails": "Via rails…",
 	"gui.mtr.route_marker_endpoints": "Place markers between two platforms to save.",
 	"gui.mtr.route_marker_at": "Via rail (%s, %s, %s)",
 	"gui.mtr.route_marker_rail": "Route marker (%s, %s, %s) — (%s, %s, %s)",

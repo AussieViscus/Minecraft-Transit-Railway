@@ -111,7 +111,7 @@ public class DashboardListSelectorScreen extends MTRScreenBase implements IGui {
 	protected void updateList() {
 		final ObjectArrayList<DashboardListItem> availableData = new ObjectArrayList<>();
 		for (final DashboardListItem dashboardListItem : allData) {
-			if (canRepeat || !selectedIds.contains(dashboardListItem.id)) {
+			if (isAvailable(dashboardListItem) && (canRepeat || !selectedIds.contains(dashboardListItem.id))) {
 				availableData.add(dashboardListItem);
 			}
 		}
@@ -123,6 +123,10 @@ public class DashboardListSelectorScreen extends MTRScreenBase implements IGui {
 
 		availableList.setData(availableData, false, false, false, false, true, false);
 		selectedList.setData(selectedData, false, false, false, canRepeat, false, true);
+	}
+
+	protected boolean isAvailable(DashboardListItem item) {
+		return true;
 	}
 
 	private void onAdd(DashboardListItem dashboardListItem, int index) {

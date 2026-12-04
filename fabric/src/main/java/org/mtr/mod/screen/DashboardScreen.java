@@ -23,8 +23,12 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 	private SelectedTab selectedTab;
 	private AreaBase<?, ?> editingArea;
 	private Route editingRoute;
+	// Dashboard addons use this field and its accessors as an index into the
+	// passenger stops. Marker and folder rows have different list indices.
+	private int editingRoutePlatformIndex = -1;
 	private RoutePlatformData editingDestination;
 	private final ObjectArrayList<RouteEditorPoint> routePoints = new ObjectArrayList<>();
+	private final ObjectArrayList<RoutePlatformData> publishedStops = new ObjectArrayList<>();
 
 	private final TransportMode transportMode;
 	private final WidgetMap widgetMap;
@@ -38,6 +42,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 	private final ButtonWidgetExtension buttonDoneEditingStation;
 	private final ButtonWidgetExtension buttonDoneEditingRoute;
 	private final ButtonWidgetExtension buttonDoneEditingRouteDestination;
+	private final ButtonWidgetExtension buttonRouteMarkers;
 	private final ButtonWidgetExtension buttonZoomIn;
 	private final ButtonWidgetExtension buttonZoomOut;
 	private final TexturedButtonWidgetExtension buttonMapTopView;
@@ -75,6 +80,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		buttonDoneEditingStation = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.done"), button -> onDoneEditingArea());
 		buttonDoneEditingRoute = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.done"), button -> onDoneEditingRoute());
 		buttonDoneEditingRouteDestination = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.done"), button -> onDoneEditingRouteDestination());
+		buttonRouteMarkers = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_VIA_RAILS.getMutableText(), button -> openRouteMarkers());
 		buttonZoomIn = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+"), button -> widgetMap.scale(1));
 		buttonZoomOut = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-"), button -> widgetMap.scale(-1));
 		buttonMapTopView = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_map_top_view.png"), new Identifier("textures/gui/sprites/mtr/icon_map_top_view_highlighted.png"), new Identifier("textures/gui/sprites/mtr/icon_map_top_view_disabled.png"), button -> {
@@ -113,6 +119,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		IDrawing.setPositionAndWidth(buttonDoneEditingStation, 0, bottomRowY, PANEL_WIDTH);
 		IDrawing.setPositionAndWidth(buttonDoneEditingRoute, 0, bottomRowY, PANEL_WIDTH);
 		IDrawing.setPositionAndWidth(buttonDoneEditingRouteDestination, 0, bottomRowY, PANEL_WIDTH);
+		IDrawing.setPositionAndWidth(buttonRouteMarkers, PANEL_WIDTH, bottomRowY - SQUARE_SIZE * 2, SQUARE_SIZE * 5);
 		IDrawing.setPositionAndWidth(buttonZoomIn, width - SQUARE_SIZE * 2, bottomRowY - SQUARE_SIZE, SQUARE_SIZE);
 		IDrawing.setPositionAndWidth(buttonZoomOut, width - SQUARE_SIZE, bottomRowY - SQUARE_SIZE, SQUARE_SIZE);
 		IDrawing.setPositionAndWidth(buttonMapCurrentY, width - SQUARE_SIZE * 2, bottomRowY, SQUARE_SIZE);
@@ -143,6 +150,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		addChild(new ClickableWidget(buttonDoneEditingStation));
 		addChild(new ClickableWidget(buttonDoneEditingRoute));
 		addChild(new ClickableWidget(buttonDoneEditingRouteDestination));
+		addChild(new ClickableWidget(buttonRouteMarkers));
 		addChild(new ClickableWidget(buttonZoomIn));
 		addChild(new ClickableWidget(buttonZoomOut));
 		addChild(new ClickableWidget(buttonRailActions));
@@ -204,6 +212,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 					if (editingRoute == null) {
 						dashboardList.setData(MinecraftClientData.getFilteredDataSet(transportMode, MinecraftClientData.getDashboardInstance().routes), false, true, true, false, false, true);
 					} else {
+						refreshPublishedStops();
 						dashboardList.setData(routePoints, true, false, true, true, false, true);
 					}
 					break;
@@ -287,7 +296,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 				if (editingRoute == null && dashboardListItem.data instanceof Route) {
 					MinecraftClient.getInstance().openScreen(new Screen(new EditRouteScreen((Route) dashboardListItem.data, this)));
 				} else if (dashboardListItem instanceof RouteEditorPoint) {
-					startEditingRouteDestination(((RouteEditorPoint) dashboardListItem).stop);
+					startEditingRouteDestination(editingRoute.getRoutePlatforms().indexOf(((RouteEditorPoint) dashboardListItem).stop));
 				}
 				break;
 			case DEPOTS:
@@ -309,8 +318,8 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 	}
 
 	private void saveRoutePoints() {
-		toggleButtons();
 		if (editingRoute == null || !validRouteEndpoints()) {
+			toggleButtons();
 			return;
 		}
 
@@ -327,6 +336,10 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 				editingRoute.getRoutePlatforms().add(point.stop);
 			}
 		}
+		publishedStops.clear();
+		publishedStops.addAll(editingRoute.getRoutePlatforms());
+		updateDestinationIndex();
+		toggleButtons();
 		InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getDashboardInstance()).addRoute(editingRoute)));
 	}
 
@@ -347,6 +360,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 				} else if (dashboardListItem instanceof RouteEditorPoint && routePoints.remove(dashboardListItem)) {
 					if (((RouteEditorPoint) dashboardListItem).stop == editingDestination) {
 						editingDestination = null;
+						editingRoutePlatformIndex = -1;
 					}
 					saveRoutePoints();
 				}
@@ -375,14 +389,10 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		editingArea = null;
 		this.editingRoute = editingRoute;
 		editingDestination = null;
+		editingRoutePlatformIndex = -1;
 		routePoints.clear();
-		for (final RoutePlatformData stop : editingRoute.getRoutePlatforms()) {
-			for (final String markerId : stop.getRouteMarkerIds()) {
-				final Rail rail = MinecraftClientData.getDashboardInstance().railIdMap.get(markerId);
-				routePoints.add(new RouteEditorPoint(markerId, rail != null && rail.isRouteMarker() ? rail : null));
-			}
-			routePoints.add(new RouteEditorPoint(stop));
-		}
+		publishedStops.clear();
+		refreshPublishedStops();
 
 		textFieldName.setText2(editingRoute.getName());
 		colorSelector.setColor(editingRoute.getColor());
@@ -391,12 +401,103 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		toggleButtons();
 	}
 
-	private void startEditingRouteDestination(RoutePlatformData stop) {
-		editingDestination = stop;
-		if (stop != null) {
-			textFieldCustomDestination.setText2(stop.getCustomDestination());
+	private boolean isValidRoutePlatformIndex() {
+		return editingRoute != null && editingRoutePlatformIndex >= 0 && editingRoutePlatformIndex < editingRoute.getRoutePlatforms().size();
+	}
+
+	private void startEditingRouteDestination(int index) {
+		refreshPublishedStops();
+		editingRoutePlatformIndex = index;
+		editingDestination = isValidRoutePlatformIndex() ? editingRoute.getRoutePlatforms().get(index) : null;
+		if (editingDestination != null) {
+			textFieldCustomDestination.setText2(editingDestination.getCustomDestination());
 		}
 		toggleButtons();
+	}
+
+	private void updateDestinationIndex() {
+		if (editingDestination != null) {
+			editingRoutePlatformIndex = editingRoute.getRoutePlatforms().indexOf(editingDestination);
+			if (editingRoutePlatformIndex < 0) {
+				editingDestination = null;
+			}
+		} else if (!isValidRoutePlatformIndex()) {
+			editingRoutePlatformIndex = -1;
+		}
+	}
+
+	private void refreshPublishedStops() {
+		if (editingRoute == null || publishedStops.equals(editingRoute.getRoutePlatforms())) {
+			return;
+		}
+		// Folder-aware editors can reorder or delete the underlying passenger
+		// stops directly. Keep unfinished map clicks after their departure stop.
+		final int pendingStart = firstMarkerBefore(routePoints.size());
+		final ObjectArrayList<RouteEditorPoint> pending = new ObjectArrayList<>(routePoints.subList(pendingStart, routePoints.size()));
+		final RoutePlatformData departure = pendingStart == 0 ? null : routePoints.get(pendingStart - 1).stop;
+		publishedStops.clear();
+		publishedStops.addAll(editingRoute.getRoutePlatforms());
+		routePoints.clear();
+		for (final RoutePlatformData stop : publishedStops) {
+			if (!routePoints.isEmpty()) {
+				stop.getRouteMarkerIds().forEach(markerId -> routePoints.add(markerPoint(markerId)));
+			}
+			routePoints.add(new RouteEditorPoint(stop));
+		}
+		if (!routePoints.isEmpty() && routePoints.get(routePoints.size() - 1).stop == departure) {
+			routePoints.addAll(pending);
+		}
+		updateDestinationIndex();
+		toggleButtons();
+	}
+
+	private static RouteEditorPoint markerPoint(String markerId) {
+		final Rail rail = MinecraftClientData.getDashboardInstance().railIdMap.get(markerId);
+		return new RouteEditorPoint(markerId, rail != null && rail.isRouteMarker() ? rail : null);
+	}
+
+	private int firstMarkerBefore(int end) {
+		int start = end;
+		while (start > 0 && routePoints.get(start - 1).stop == null) {
+			start--;
+		}
+		return start;
+	}
+
+	private int markerLegEnd(RoutePlatformData destination) {
+		if (destination == null) {
+			return routePoints.size();
+		}
+		for (int i = 0; i < routePoints.size(); i++) {
+			if (routePoints.get(i).stop == destination) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private void openRouteMarkers() {
+		refreshPublishedStops();
+		final RoutePlatformData destination = editingDestination;
+		final int end = markerLegEnd(destination);
+		if (end <= 0) {
+			return;
+		}
+		final ObjectArrayList<String> markerIds = new ObjectArrayList<>();
+		routePoints.subList(firstMarkerBefore(end), end).forEach(point -> markerIds.add(point.markerId));
+		MinecraftClient.getInstance().openScreen(new Screen(RouteMarkerSelectorScreen.create(this, markerIds, selection -> {
+			refreshPublishedStops();
+			final int currentEnd = markerLegEnd(destination);
+			if (currentEnd > 0) {
+				final int start = firstMarkerBefore(currentEnd);
+				routePoints.subList(start, currentEnd).clear();
+				int index = start;
+				for (final String markerId : selection) {
+					routePoints.add(index++, markerPoint(markerId));
+				}
+				saveRoutePoints();
+			}
+		})));
 	}
 
 	private void onDrawCorners(IntIntImmutablePair corner1, IntIntImmutablePair corner2) {
@@ -413,6 +514,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 	}
 
 	private void onClickAddPlatformToRoute(long platformId) {
+		refreshPublishedStops();
 		final RoutePlatformData routePlatformData = new RoutePlatformData(platformId);
 		routePlatformData.writePlatformCache(editingRoute, MinecraftClientData.getDashboardInstance().platformIdMap);
 		routePoints.add(new RouteEditorPoint(routePlatformData));
@@ -420,6 +522,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 	}
 
 	private void onClickAddMarkerToRoute(Rail marker) {
+		refreshPublishedStops();
 		if (!routePoints.isEmpty()) {
 			routePoints.add(new RouteEditorPoint(marker.getHexId(), marker));
 			saveRoutePoints();
@@ -453,10 +556,13 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 	}
 
 	private void onDoneEditingRouteDestination() {
+		refreshPublishedStops();
 		if (editingDestination != null) {
 			editingDestination.setCustomDestination(textFieldCustomDestination.getText2());
 			editingDestination = null;
-			saveRoutePoints();
+			editingRoutePlatformIndex = -1;
+			InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getDashboardInstance()).addRoute(editingRoute)));
+			toggleButtons();
 		}
 	}
 
@@ -470,7 +576,9 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		editingArea = null;
 		editingRoute = null;
 		editingDestination = null;
+		editingRoutePlatformIndex = -1;
 		routePoints.clear();
+		publishedStops.clear();
 		widgetMap.stopEditing();
 		toggleButtons();
 	}
@@ -488,6 +596,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		buttonDoneEditingRoute.visible = selectedTab == SelectedTab.ROUTES && editingRoute != null && !showRouteDestinationFields;
 		buttonDoneEditingRoute.active = validRouteEndpoints();
 		buttonDoneEditingRouteDestination.visible = selectedTab == SelectedTab.ROUTES && editingRoute != null && showRouteDestinationFields;
+		buttonRouteMarkers.visible = hasPermission && editingRoute != null && transportMode == TransportMode.TRAIN && (showRouteDestinationFields ? editingRoutePlatformIndex > 0 : firstMarkerBefore(routePoints.size()) < routePoints.size());
 
 		buttonMapTopView.active = !widgetMap.isMapOverlayMode(WorldMap.MapOverlayMode.TOP_VIEW);
 		buttonMapCurrentY.active = !widgetMap.isMapOverlayMode(WorldMap.MapOverlayMode.CURRENT_Y);
