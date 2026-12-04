@@ -16,6 +16,9 @@ import org.mtr.mod.data.RailType;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.packet.PacketUpdateData;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+
 public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements Icons {
 
 	private final ButtonWidgetExtension buttonSelectTrain;
@@ -28,6 +31,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private final CheckboxWidgetExtension buttonEarlyVehicleIncreaseDwellTime;
 	private final CheckboxWidgetExtension buttonIsManual;
 	private final WidgetShorterSlider sliderMaxManualSpeed;
+	private final TextFieldWidgetExtension textFieldTrainSpeed;
 
 	private static final MutableText SELECTED_TRAIN_TEXT = TranslationProvider.GUI_MTR_SELECTED_VEHICLE.getMutableText();
 	private static final MutableText MAX_TRAINS_TEXT = TranslationProvider.GUI_MTR_MAX_VEHICLES.getMutableText();
@@ -37,14 +41,16 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private static final MutableText DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT = TranslationProvider.GUI_MTR_DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE.getMutableText();
 	private static final MutableText MANUAL_TO_AUTOMATIC_TIME = TranslationProvider.GUI_MTR_MANUAL_TO_AUTOMATIC_TIME.getMutableText();
 	private static final MutableText MAX_MANUAL_SPEED = TranslationProvider.GUI_MTR_MAX_MANUAL_SPEED.getMutableText();
+	private static final MutableText MAX_TRAIN_SPEED = TranslationProvider.GUI_MTR_MAX_TRAIN_SPEED.getMutableText();
 	private static final int MAX_TRAINS_TEXT_LENGTH = 3;
 	private static final int MAX_TRAINS_WIDTH = 80;
+	private static final MathContext TRAIN_SPEED_DISPLAY_PRECISION = new MathContext(15);
 	private static final int SLIDER_SCALE = 1000 * 50 * 50 * 4;
 	private static final float ACCELERATION_UNIT_CONVERSION_1 = 1000 * 1000; // m/ms^2 to m/s^2
 	private static final float ACCELERATION_UNIT_CONVERSION_2 = ACCELERATION_UNIT_CONVERSION_1 * 3.6F; // m/ms^2 to km/h/s
 
 	public SidingScreen(Siding siding, TransportMode transportMode, ScreenExtension previousScreenExtension) {
-		super(siding, transportMode, previousScreenExtension, SELECTED_TRAIN_TEXT, MAX_TRAINS_TEXT, ACCELERATION_CONSTANT_TEXT, DECELERATION_CONSTANT_TEXT, DELAYED_VEHICLE_SPEED_INCREASE_PERCENTAGE_TEXT, DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT, MANUAL_TO_AUTOMATIC_TIME, MAX_MANUAL_SPEED);
+		super(siding, transportMode, previousScreenExtension, SELECTED_TRAIN_TEXT, MAX_TRAINS_TEXT, ACCELERATION_CONSTANT_TEXT, DECELERATION_CONSTANT_TEXT, DELAYED_VEHICLE_SPEED_INCREASE_PERCENTAGE_TEXT, DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT, MANUAL_TO_AUTOMATIC_TIME, transportMode == TransportMode.TRAIN ? MAX_TRAIN_SPEED : MAX_MANUAL_SPEED);
 		buttonSelectTrain = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, button -> MinecraftClient.getInstance().openScreen(new Screen(new VehicleSelectorScreen(savedRailBase, this))));
 		buttonSelectTrain.setMessage2(new Text(TextHelper.translatable("selectWorld.edit").data));
 		textFieldMaxTrains = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, MAX_TRAINS_TEXT_LENGTH, TextCase.DEFAULT, "\\D", null);
@@ -63,6 +69,8 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 		});
 		buttonIsManual.setMessage2(TranslationProvider.GUI_MTR_IS_MANUAL.getText());
 		sliderMaxManualSpeed = new WidgetShorterSlider(0, MAX_TRAINS_WIDTH * 2, RailType.DIAMOND.ordinal(), SidingScreen::speedSliderFormatter, null);
+		textFieldTrainSpeed = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 512, TextCase.DEFAULT, "[^\\d.]", TranslationProvider.GUI_MTR_TRAIN_SPEED_DEFAULT.getString());
+		textFieldTrainSpeed.setText2(formatTrainSpeed(siding.getMaxManualSpeed()));
 		buttonUnlimitedTrains = new CheckboxWidgetExtension(0, 0, 0, SQUARE_SIZE, true, checked -> {
 			if (checked) {
 				buttonIsManual.setChecked(false);
@@ -124,13 +132,15 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 
 		IDrawing.setPositionAndWidth(buttonIsManual, SQUARE_SIZE, SQUARE_SIZE * 9 + TEXT_FIELD_PADDING * 2, width - textWidth - SQUARE_SIZE * 2);
 
-		sliderMaxManualSpeed.setX2(SQUARE_SIZE + textWidth);
-		sliderMaxManualSpeed.setY2(SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2);
-		sliderMaxManualSpeed.setHeight(SQUARE_SIZE);
-		for (final RailType railType : RailType.values()) {
-			if (Math.abs(Utilities.kilometersPerHourToMetersPerMillisecond(railType.speedLimit) - savedRailBase.getMaxManualSpeed()) < 0.001) {
-				sliderMaxManualSpeed.setValue(railType.ordinal());
-				break;
+		if (savedRailBase.getTransportMode() != TransportMode.TRAIN) {
+			sliderMaxManualSpeed.setX2(SQUARE_SIZE + textWidth);
+			sliderMaxManualSpeed.setY2(SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2);
+			sliderMaxManualSpeed.setHeight(SQUARE_SIZE);
+			for (final RailType railType : RailType.values()) {
+				if (Math.abs(Utilities.kilometersPerHourToMetersPerMillisecond(railType.speedLimit) - savedRailBase.getMaxManualSpeed()) < 0.001) {
+					sliderMaxManualSpeed.setValue(railType.ordinal());
+					break;
+				}
 			}
 		}
 
@@ -148,7 +158,12 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 			addChild(new ClickableWidget(sliderDelayedVehicleReduceDwellTimePercentage));
 			addChild(new ClickableWidget(buttonEarlyVehicleIncreaseDwellTime));
 			addChild(new ClickableWidget(buttonIsManual));
-			addChild(new ClickableWidget(sliderMaxManualSpeed));
+			if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
+				IDrawing.setPositionAndWidth(textFieldTrainSpeed, SQUARE_SIZE + textWidth + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2, MAX_TRAINS_WIDTH * 2 - TEXT_FIELD_PADDING);
+				addChild(new ClickableWidget(textFieldTrainSpeed));
+			} else {
+				addChild(new ClickableWidget(sliderMaxManualSpeed));
+			}
 		}
 
 		setButtons();
@@ -158,6 +173,9 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	public void tick2() {
 		super.tick2();
 		textFieldMaxTrains.tick2();
+		if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
+			textFieldTrainSpeed.tick2();
+		}
 	}
 
 	@Override
@@ -170,8 +188,12 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 			graphicsHolder.drawText(DECELERATION_CONSTANT_TEXT, SQUARE_SIZE, SQUARE_SIZE * 5 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			graphicsHolder.drawText(DELAYED_VEHICLE_SPEED_INCREASE_PERCENTAGE_TEXT, SQUARE_SIZE, SQUARE_SIZE * 6 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			graphicsHolder.drawText(DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT, SQUARE_SIZE, SQUARE_SIZE * 7 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			if (buttonIsManual.isChecked2()) {
+			if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
+				graphicsHolder.drawText(MAX_TRAIN_SPEED, SQUARE_SIZE, SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			} else if (buttonIsManual.isChecked2()) {
 				graphicsHolder.drawText(MAX_MANUAL_SPEED, SQUARE_SIZE, SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			}
+			if (buttonIsManual.isChecked2()) {
 				graphicsHolder.drawText(MANUAL_TO_AUTOMATIC_TIME, SQUARE_SIZE, SQUARE_SIZE * 11 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			}
 		}
@@ -213,7 +235,21 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 		savedRailBase.setDelayedVehicleReduceDwellTimePercentage(sliderDelayedVehicleReduceDwellTimePercentage.getIntValue());
 		savedRailBase.setEarlyVehicleIncreaseDwellTime(buttonEarlyVehicleIncreaseDwellTime.isChecked2());
 
-		savedRailBase.setMaxManualSpeed(Utilities.kilometersPerHourToMetersPerMillisecond(convertMaxManualSpeed(sliderMaxManualSpeed.getIntValue()).speedLimit));
+		if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
+			final String text = textFieldTrainSpeed.getText2();
+			if (!text.equals(formatTrainSpeed(savedRailBase.getMaxManualSpeed()))) {
+				try {
+					final double kmh = text.isEmpty() ? 0 : Double.parseDouble(text);
+					if (Double.isFinite(kmh) && kmh >= 0) {
+						savedRailBase.setMaxManualSpeed(Utilities.kilometersPerHourToMetersPerMillisecond(kmh == 0 ? 0 : Math.max(1, kmh)));
+					}
+				} catch (NumberFormatException ignored) {
+					// Keep the stored limit when the field contains an incomplete decimal.
+				}
+			}
+		} else {
+			savedRailBase.setMaxManualSpeed(Utilities.kilometersPerHourToMetersPerMillisecond(convertMaxManualSpeed(sliderMaxManualSpeed.getIntValue()).speedLimit));
+		}
 		savedRailBase.setManualToAutomaticTime(sliderDwellTimeMin.getIntValue() * SECONDS_PER_MINUTE * Utilities.MILLIS_PER_SECOND + sliderDwellTimeSec.getIntValue() * Utilities.MILLIS_PER_SECOND / 2);
 
 		InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getDashboardInstance()).addSiding(savedRailBase)));
@@ -244,6 +280,11 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private static String speedSliderFormatter(int value) {
 		final RailType railType = convertMaxManualSpeed(value);
 		return String.format("%s km/h", railType.speedLimit);
+	}
+
+	private static String formatTrainSpeed(double metersPerMillisecond) {
+		final double kmh = metersPerMillisecond * 3600;
+		return kmh > 0 && Double.isFinite(kmh) ? BigDecimal.valueOf(kmh).round(TRAIN_SPEED_DISPLAY_PRECISION).stripTrailingZeros().toPlainString() : "";
 	}
 
 	private static RailType convertMaxManualSpeed(int maxManualSpeed) {

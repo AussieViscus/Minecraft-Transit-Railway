@@ -22,7 +22,7 @@ LIBS = PATCH_DIR.parent
 JAR_NAME = "Transport-Simulation-Core-0.0.1.jar"
 PACKAGE = Path("org/mtr/core/data")
 SOURCE_DIR = Path("src/main/java") / PACKAGE
-ORIGINAL_CLASSES = ("Vehicle", "Siding")
+ORIGINAL_CLASSES = ("Vehicle", "Siding", "VehicleExtraData")
 UPSTREAM = "https://raw.githubusercontent.com/Minecraft-Transit-Railway"
 CORE_REV = "ecde7247f4200a417ff19dd257276f40e666d11b"
 MOD_REV = "92da2bc58bea88b1afff5bcffbd42c991dc937e5"
@@ -38,13 +38,14 @@ def download(url, destination, digest=None):
 
 
 def compile_classes(work, names, classpath, javac):
-    # Match the Java 8 APIs and relocated fastutil used in the mod's core jar.
+    # Match the Java 8 APIs and relocated libraries used in the mod's core jar.
     compile_dir = work / "javac-src"
     compile_dir.mkdir(exist_ok=True)
     sources = []
     for name in names:
         source = (work / SOURCE_DIR / (name + ".java")).read_text(encoding="utf-8")
         source = source.replace("import it.unimi.dsi.fastutil.", "import org.mtr.libraries.it.unimi.dsi.fastutil.")
+        source = source.replace("import com.google.gson.", "import org.mtr.libraries.com.google.gson.")
         source = source.replace("Math.clamp(", "Utilities.clamp(")
         source = source.replace(".removeFirst()", ".remove(0)").replace(".getFirst()", ".get(0)")
         source = source.replace("routePlatformInfoList.removeLast()", "routePlatformInfoList.remove(routePlatformInfoList.size() - 1)")

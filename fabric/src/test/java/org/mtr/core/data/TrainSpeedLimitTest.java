@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mtr.core.serializer.JsonReader;
 import org.mtr.core.simulation.Simulator;
+import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.com.google.gson.JsonArray;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -53,6 +54,61 @@ class TrainSpeedLimitTest {
 		json.addProperty("acceleration", 0.000004);
 		json.addProperty("deceleration", DECELERATION);
 		return new VehicleExtraData(new JsonReader(json));
+	}
+
+	private static VehicleExtraData vehicleOnFastTrack(int sidingMaximumKmh, boolean manualAllowed) {
+		final ObjectArrayList<VehicleCar> cars = new ObjectArrayList<>();
+		cars.add(new VehicleCar("test", 30, 3, 6, -6, 0, 0));
+		final PathData track = new PathData(new JsonReader(section(0, 5000, 120)));
+		return VehicleExtraData.create(1, 2, 30, cars, new ObjectArrayList<>(), new ObjectArrayList<>(), new ObjectArrayList<>(),
+				track, false, DECELERATION, DECELERATION, manualAllowed, sidingMaximumKmh / 3600D, 10000);
+	}
+
+	@Test
+	void driverAndAtoShareTheOriginatingSidingMaximum(@TempDir Path save) {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final double limit = 115 / 3600D;
+		final TestVehicle train = new TestVehicle(vehicleOnFastTrack(115, true), TransportMode.TRAIN, simulator, 1000, 114 / 3600D);
+		final UUID driver = UUID.randomUUID();
+		train.setDriver(driver, false);
+		train.vehicleExtraData.setPowerLevel(5);
+		train.simulate(250, null, null);
+		assertTrue(train.vehicleExtraData.getIsCurrentlyManual());
+		assertEquals(limit, train.getSpeed());
+
+		train.setDriver(driver, true);
+		train.simulate(250, null, null);
+		assertFalse(train.vehicleExtraData.getIsCurrentlyManual());
+		assertEquals(limit, train.vehicleExtraData.getSpeedTarget());
+		assertEquals(limit, train.getSpeed());
+
+		final TestVehicle unmanned = new TestVehicle(vehicleOnFastTrack(115, false), TransportMode.TRAIN, simulator, 1000, 114 / 3600D);
+		unmanned.simulate(250, null, null);
+		assertEquals(limit, unmanned.vehicleExtraData.getSpeedTarget());
+		assertEquals(limit, unmanned.getSpeed());
+	}
+
+	@Test
+	void unsetSidingMaximumAndExplicitOneKmhSurviveSerialization() {
+		final VehicleExtraData unset = new VehicleExtraData(new JsonReader(Utilities.getJsonObjectFromData(vehicleOnFastTrack(0, false))));
+		final VehicleExtraData walkingSpeed = new VehicleExtraData(new JsonReader(Utilities.getJsonObjectFromData(vehicleOnFastTrack(1, false))));
+		assertEquals(Double.POSITIVE_INFINITY, unset.getSidingSpeedLimit());
+		assertEquals(1 / 3600D, unset.getMaxManualSpeed());
+		assertEquals(1 / 3600D, walkingSpeed.getSidingSpeedLimit());
+	}
+
+	@Test
+	void staleTractionCannotPushTheClientAboveTheSidingMaximum() {
+		for (final boolean manual : new boolean[]{false, true}) {
+			final VehicleExtraData extraData = vehicleOnFastTrack(115, true);
+			extraData.setIsCurrentlyManual(manual);
+			extraData.setPowerLevel(5);
+			extraData.setSpeedTarget(120 / 3600D);
+			extraData.setStoppingPoint(5000);
+			final TestVehicle train = new TestVehicle(extraData, TransportMode.TRAIN, new ClientData(), 1000, 114 / 3600D);
+			train.simulate(250, null, null);
+			assertEquals(115 / 3600D, train.getSpeed());
+		}
 	}
 
 	@Test
@@ -148,7 +204,11 @@ class TrainSpeedLimitTest {
 	private static final class TestVehicle extends Vehicle {
 
 		private TestVehicle(TransportMode mode, Data data, double front, double initialSpeed) {
-			super(vehicleData(), null, mode, data);
+			this(vehicleData(), mode, data, front, initialSpeed);
+		}
+
+		private TestVehicle(VehicleExtraData extraData, TransportMode mode, Data data, double front, double initialSpeed) {
+			super(extraData, null, mode, data);
 			railProgress = front;
 			speed = initialSpeed;
 			nextStoppingIndexAto = nextStoppingIndexManual = 3;
