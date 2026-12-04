@@ -18,6 +18,55 @@ final class SignalBlocks {
 		boolean occupied(Position start, Position end, Rail rail);
 	}
 
+	/** Core reserves each colour through both endpoints, including rails a train cannot enter from this side. */
+	static final class ColorOccupancy {
+		private final Map<Position, ? extends Map<Position, Rail>> graph;
+		private final Occupancy spans;
+		// Only valid for this signal sample and its approaching train.
+		private final Map<Integer, Map<Position, Boolean>> occupiedByColor = new HashMap<>();
+
+		ColorOccupancy(Map<Position, ? extends Map<Position, Rail>> graph, Occupancy spans) {
+			this.graph = graph;
+			this.spans = spans;
+		}
+
+		boolean occupied(Position start, Rail rail) {
+			for (int color : rail.getSignalColors()) {
+				if (colorOccupied(start, color)) return true;
+			}
+			return false;
+		}
+
+		private boolean colorOccupied(Position start, int color) {
+			final Map<Position, Boolean> known = occupiedByColor.computeIfAbsent(color, ignored -> new HashMap<>());
+			final Boolean cached = known.get(start);
+			if (cached != null) return cached;
+
+			final Set<Position> visited = new HashSet<>();
+			final Deque<Position> pending = new ArrayDeque<>();
+			pending.add(start);
+			boolean occupied = false;
+			while (!pending.isEmpty() && !occupied) {
+				final Position from = pending.removeFirst();
+				if (!visited.add(from)) continue;
+				final Map<Position, Rail> rails = graph.get(from);
+				if (rails == null) continue;
+				for (Map.Entry<Position, Rail> entry : rails.entrySet()) {
+					final Position to = entry.getKey();
+					final Rail rail = entry.getValue();
+					if (visited.contains(to) || !rail.getSignalColors().contains(color)) continue;
+					if (spans.occupied(from, to, rail)) {
+						occupied = true;
+						break;
+					}
+					pending.add(to);
+				}
+			}
+			for (Position node : visited) known.put(node, occupied);
+			return occupied;
+		}
+	}
+
 	static int onRoute(List<PathData> path, int index, IntPredicate occupied, IntPredicate entryBlocked) {
 		for (int distance = 0; distance < CLEAR && index < path.size(); distance++) {
 			final IntAVLTreeSet colors = path.get(index).getSignalColors();
