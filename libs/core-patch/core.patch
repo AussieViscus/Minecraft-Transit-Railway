@@ -191,7 +191,7 @@ index dbe8d97..1405f91 100644
  			railProgress = stoppingPoint;
  			speed = 0;
 diff --git a/src/main/java/org/mtr/core/data/VehicleExtraData.java b/src/main/java/org/mtr/core/data/VehicleExtraData.java
-index e4676bf..671fcb4 100644
+index e4676bf..fcd2d3b 100644
 --- a/src/main/java/org/mtr/core/data/VehicleExtraData.java
 +++ b/src/main/java/org/mtr/core/data/VehicleExtraData.java
 @@ -243,7 +243,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
@@ -202,7 +202,7 @@ index e4676bf..671fcb4 100644
 +		return Math.max(Utilities.kilometersPerHourToMetersPerMillisecond(1), maxManualSpeed);
 +	}
 +
-+	double getSidingSpeedLimit() {
++	public double getSidingSpeedLimit() {
 +		return RailSpeedLimit.fromSiding(maxManualSpeed);
  	}
  

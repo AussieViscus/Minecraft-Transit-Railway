@@ -133,19 +133,25 @@ public final class DrivingGuiRenderer {
 			graphicsHolder.push();
 			final int postedLimit = vehicle.getSpeedLimitKilometersPerHour();
 			final boolean isTrain = vehicle.getTransportMode() == TransportMode.TRAIN;
-			final int configuredMax = vehicleExtraData.getIsManualAllowed() ? (int) Math.min(Integer.MAX_VALUE, Math.round(vehicleExtraData.getMaxManualSpeed() * 3600)) : RailType.DIAMOND.speedLimit;
-			final int maxSpeedKilometersPerHour = Math.max(1, isTrain ? Math.max(configuredMax, postedLimit) : configuredMax);
-			final int tickInterval = SPEEDOMETER_TICK_INTERVAL * Math.max(1, (int) Math.ceil((double) maxSpeedKilometersPerHour / RailType.DIAMOND.speedLimit));
-			final int markerSpeed = Math.min(postedLimit, maxSpeedKilometersPerHour);
+			final double maxSpeedKilometersPerHour = getSpeedometerMaximum(vehicleExtraData, isTrain);
+			final int tickInterval = SPEEDOMETER_TICK_INTERVAL * Math.max(1, (int) Math.ceil(maxSpeedKilometersPerHour / RailType.DIAMOND.speedLimit));
+			final double markerSpeed = Math.min(postedLimit, maxSpeedKilometersPerHour);
+			final float degreesPerKmh = (float) (SPEEDOMETER_SPAN / maxSpeedKilometersPerHour);
 			graphicsHolder.rotateZDegrees(SPEEDOMETER_START_ANGLE);
 			for (long i = 0; i <= maxSpeedKilometersPerHour; i += tickInterval) {
 				drawSpeedometerTick(guiDrawing, radius, i % (tickInterval * 4L) == 0 ? 10 : i % (tickInterval * 2L) == 0 ? 8 : 4, markerSpeed > 0 && i == markerSpeed ? 0xFF00FF00 : IGui.ARGB_WHITE);
-				graphicsHolder.rotateZDegrees((float) tickInterval * SPEEDOMETER_SPAN / maxSpeedKilometersPerHour);
+				graphicsHolder.rotateZDegrees(tickInterval * degreesPerKmh);
 			}
 			graphicsHolder.pop();
-			if (isTrain && markerSpeed > 0 && markerSpeed % tickInterval != 0) {
+			if (isTrain && maxSpeedKilometersPerHour % tickInterval != 0) {
 				graphicsHolder.push();
-				graphicsHolder.rotateZDegrees(SPEEDOMETER_START_ANGLE + (float) markerSpeed * SPEEDOMETER_SPAN / maxSpeedKilometersPerHour);
+				graphicsHolder.rotateZDegrees(SPEEDOMETER_START_ANGLE + SPEEDOMETER_SPAN);
+				drawSpeedometerTick(guiDrawing, radius, 6, markerSpeed == maxSpeedKilometersPerHour ? 0xFF00FF00 : IGui.ARGB_WHITE);
+				graphicsHolder.pop();
+			}
+			if (isTrain && markerSpeed > 0 && markerSpeed < maxSpeedKilometersPerHour && markerSpeed % tickInterval != 0) {
+				graphicsHolder.push();
+				graphicsHolder.rotateZDegrees(SPEEDOMETER_START_ANGLE + (float) markerSpeed * degreesPerKmh);
 				drawSpeedometerTick(guiDrawing, radius, 6, 0xFF00FF00);
 				graphicsHolder.pop();
 			}
@@ -156,11 +162,11 @@ public final class DrivingGuiRenderer {
 			for (long i = 0; i <= maxSpeedKilometersPerHour; i += tickInterval * 4L) {
 				graphicsHolder.push();
 				graphicsHolder.translate(-radius + 10 + IGui.LINE_HEIGHT / 2F, 0, 0);
-				graphicsHolder.rotateZDegrees(-SPEEDOMETER_START_ANGLE - (float) i * SPEEDOMETER_SPAN / maxSpeedKilometersPerHour);
+				graphicsHolder.rotateZDegrees(-SPEEDOMETER_START_ANGLE - i * degreesPerKmh);
 				graphicsHolder.scale(0.5F, 0.5F, 1);
 				drawCenteredText(graphicsHolder, String.valueOf(i), IGui.ARGB_WHITE);
 				graphicsHolder.pop();
-				graphicsHolder.rotateZDegrees((float) tickInterval * 4 * SPEEDOMETER_SPAN / maxSpeedKilometersPerHour);
+				graphicsHolder.rotateZDegrees(tickInterval * 4L * degreesPerKmh);
 			}
 			graphicsHolder.pop();
 
@@ -205,7 +211,8 @@ public final class DrivingGuiRenderer {
 
 			// Draw speedometer needle
 			graphicsHolder.push();
-			graphicsHolder.rotateZDegrees(SPEEDOMETER_START_ANGLE + (float) speedKilometersPerHour * SPEEDOMETER_SPAN / maxSpeedKilometersPerHour);
+			final double needleSpeed = isTrain ? Math.min(speedKilometersPerHour, maxSpeedKilometersPerHour) : speedKilometersPerHour;
+			graphicsHolder.rotateZDegrees(SPEEDOMETER_START_ANGLE + (float) needleSpeed * degreesPerKmh);
 			guiDrawing.beginDrawingRectangle();
 			guiDrawing.drawRectangle(
 					-radius + 4, -0.5F,
@@ -248,6 +255,20 @@ public final class DrivingGuiRenderer {
 
 	public static void setVehicle(VehicleExtension vehicle) {
 		DrivingGuiRenderer.vehicle = vehicle;
+	}
+
+	static double getSpeedometerMaximum(VehicleExtraData vehicleExtraData, boolean isTrain) {
+		if (!isTrain) {
+			return vehicleExtraData.getIsManualAllowed() ? Math.min(Integer.MAX_VALUE, Math.round(vehicleExtraData.getMaxManualSpeed() * 3600)) : RailType.DIAMOND.speedLimit;
+		}
+		final double speedLimit = vehicleExtraData.getSidingSpeedLimit();
+		if (!Double.isFinite(speedLimit)) {
+			return RailType.DIAMOND.speedLimit;
+		}
+		final double kmh = Math.min(Integer.MAX_VALUE, speedLimit * 3600);
+		final long wholeKmh = Math.round(kmh);
+		// Restore an exact whole-number setting after conversion from metres per millisecond.
+		return Utilities.kilometersPerHourToMetersPerMillisecond(wholeKmh) == speedLimit ? wholeKmh : kmh;
 	}
 
 	private static void drawSpeedometerTick(GuiDrawing guiDrawing, int radius, int length, int color) {
