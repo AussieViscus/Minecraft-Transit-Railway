@@ -1,3 +1,148 @@
+diff --git a/src/main/java/org/mtr/core/data/Depot.java b/src/main/java/org/mtr/core/data/Depot.java
+index 27d5068..133c0de 100644
+--- a/src/main/java/org/mtr/core/data/Depot.java
++++ b/src/main/java/org/mtr/core/data/Depot.java
+@@ -172,11 +172,13 @@ public final class Depot extends DepotSchema implements Utilities {
+ 		long previousPlatformId = 0;
+ 		for (final Route route : routes) {
+ 			for (int i = 0; i < route.getRoutePlatforms().size(); i++) {
+-				final Platform platform = route.getRoutePlatforms().get(i).platform;
+-				if (platform != null && platform.getId() != previousPlatformId) {
++				final RoutePlatformData stop = route.getRoutePlatforms().get(i);
++				final Platform platform = stop.platform;
++				final ObjectArrayList<String> markerIds = i == 0 ? new ObjectArrayList<>() : stop.getRouteMarkerIds();
++				if (platform != null && (platform.getId() != previousPlatformId || !markerIds.isEmpty())) {
+ 					// To deal with edge cases (whether the next route starts from the same platform or not), we will always use the "next" data
+ 					// If i == 0, it's the first index of this route, but since we are looking for the "next" data, it's okay to set it as null as the "next" data of the previous route
+-					platformsInRoute.add(new PlatformRouteDetails(platform, i == 0 ? null : route, i == 0 ? Integer.MAX_VALUE : i - 1));
++					platformsInRoute.add(new PlatformRouteDetails(platform, i == 0 ? null : route, i == 0 ? Integer.MAX_VALUE : i - 1, markerIds));
+ 					previousPlatformId = platform.getId();
+ 				}
+ 			}
+@@ -360,7 +362,8 @@ public final class Depot extends DepotSchema implements Utilities {
+ 			sidingPathFinders.clear();
+ 			generatingSidingIds.clear();
+ 			for (int i = 0; i < platformsInRoute.size() - 1; i++) {
+-				sidingPathFinders.add(new SidingPathFinder<>(data, platformsInRoute.get(i).platform, platformsInRoute.get(i + 1).platform, i));
++				final PlatformRouteDetails nextStop = platformsInRoute.get(i + 1);
++				sidingPathFinders.add(new SidingPathFinder<>(data, platformsInRoute.get(i).platform, nextStop.platform, i, nextStop.markerIds));
+ 			}
+ 			if (sidingPathFinders.isEmpty()) {
+ 				updateGenerationStatus(GeneratedStatus.TWO_PLATFORMS_REQUIRED, 0, 0, "At least two platforms are required for path generation");
+@@ -411,11 +414,13 @@ public final class Depot extends DepotSchema implements Utilities {
+ 		@Nullable
+ 		private final Route route;
+ 		private final int platformIndex;
++		private final ObjectArrayList<String> markerIds;
+ 
+-		private PlatformRouteDetails(Platform platform, @Nullable Route route, int platformIndex) {
++		private PlatformRouteDetails(Platform platform, @Nullable Route route, int platformIndex, ObjectArrayList<String> markerIds) {
+ 			this.platform = platform;
+ 			this.route = route;
+ 			this.platformIndex = platformIndex;
++			this.markerIds = markerIds;
+ 		}
+ 	}
+ 
+diff --git a/src/main/java/org/mtr/core/data/Rail.java b/src/main/java/org/mtr/core/data/Rail.java
+index 0ddfe09..e46d68e 100644
+--- a/src/main/java/org/mtr/core/data/Rail.java
++++ b/src/main/java/org/mtr/core/data/Rail.java
+@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.LongConsumer;
+ import it.unimi.dsi.fastutil.objects.*;
+ import org.mtr.core.generated.data.RailSchema;
+ import org.mtr.core.serializer.ReaderBase;
++import org.mtr.core.serializer.WriterBase;
+ import org.mtr.core.simulation.Simulator;
+ import org.mtr.core.tool.Angle;
+ import org.mtr.core.tool.Utilities;
+@@ -14,6 +15,7 @@ import org.mtr.core.tool.Utilities;
+ public final class Rail extends RailSchema {
+ 
+ 	private long manualBlockCooldown;
++	private boolean routeMarker;
+ 
+ 	public final double speedLimit1MetersPerMillisecond;
+ 	public final double speedLimit2MetersPerMillisecond;
+@@ -52,21 +54,22 @@ public final class Rail extends RailSchema {
+ 	}
+ 
+ 	public static Rail copy(Rail rail, Shape newShape, double newVerticalRadius) {
+-		return new Rail(
+-				rail.position1, rail.angle1,
+-				rail.position2, rail.angle2,
+-				newShape, newVerticalRadius, rail.styles, rail.speedLimit1, rail.speedLimit2,
+-				rail.isPlatform, rail.isSiding, rail.canAccelerate, rail.canTurnBack, rail.canConnectRemotely, rail.canHaveSignal, rail.transportMode
+-		);
++		return copy(rail, newShape, newVerticalRadius, rail.styles);
+ 	}
+ 
+ 	public static Rail copy(Rail rail, ObjectArrayList<String> newStyles) {
+-		return new Rail(
++		return copy(rail, rail.shape, rail.verticalRadius, newStyles);
++	}
++
++	private static Rail copy(Rail rail, Shape newShape, double newVerticalRadius, ObjectArrayList<String> newStyles) {
++		final Rail copy = new Rail(
+ 				rail.position1, rail.angle1,
+ 				rail.position2, rail.angle2,
+-				rail.shape, rail.verticalRadius, newStyles, rail.speedLimit1, rail.speedLimit2,
++				newShape, newVerticalRadius, newStyles, rail.speedLimit1, rail.speedLimit2,
+ 				rail.isPlatform, rail.isSiding, rail.canAccelerate, rail.canTurnBack, rail.canConnectRemotely, rail.canHaveSignal, rail.transportMode
+ 		);
++		copy.routeMarker = rail.routeMarker;
++		return copy;
+ 	}
+ 
+ 	private Rail(
+@@ -93,6 +96,32 @@ public final class Rail extends RailSchema {
+ 		updateData(readerBase);
+ 	}
+ 
++	@Override
++	public void updateData(ReaderBase readerBase) {
++		super.updateData(readerBase);
++		setRouteMarker(readerBase.getBoolean("routeMarker", routeMarker));
++	}
++
++	@Override
++	public void serializeData(WriterBase writerBase) {
++		super.serializeData(writerBase);
++		if (routeMarker) {
++			writerBase.writeBoolean("routeMarker", true);
++		}
++	}
++
++	public boolean canBeRouteMarker() {
++		return transportMode == TransportMode.TRAIN && !isPlatform && !isSiding && !canTurnBack && !canConnectRemotely;
++	}
++
++	public boolean isRouteMarker() {
++		return routeMarker;
++	}
++
++	public void setRouteMarker(boolean routeMarker) {
++		this.routeMarker = routeMarker && canBeRouteMarker();
++	}
++
+ 	/**
+ 	 * A rail is valid if all the following conditions are met:
+ 	 * <ul>
+@@ -109,12 +138,12 @@ public final class Rail extends RailSchema {
+ 	}
+ 
+ 	@Override
+-	protected Position getPosition1() {
++	public Position getPosition1() {
+ 		return position1;
+ 	}
+ 
+ 	@Override
+-	protected Position getPosition2() {
++	public Position getPosition2() {
+ 		return position2;
+ 	}
+ 
 diff --git a/src/main/java/org/mtr/core/data/RailSpeedLimit.java b/src/main/java/org/mtr/core/data/RailSpeedLimit.java
 new file mode 100644
 index 0000000..672c189
@@ -40,11 +185,72 @@ index 0000000..672c189
 +				? section.getSpeedLimitMetersPerMillisecond() : Double.POSITIVE_INFINITY;
 +	}
 +}
+diff --git a/src/main/java/org/mtr/core/data/RoutePlatformData.java b/src/main/java/org/mtr/core/data/RoutePlatformData.java
+index 6f0c1cb..985020e 100644
+--- a/src/main/java/org/mtr/core/data/RoutePlatformData.java
++++ b/src/main/java/org/mtr/core/data/RoutePlatformData.java
+@@ -1,11 +1,14 @@
+ package org.mtr.core.data;
+ 
+ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
++import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+ import org.mtr.core.generated.data.RoutePlatformDataSchema;
+ import org.mtr.core.serializer.ReaderBase;
++import org.mtr.core.serializer.WriterBase;
+ 
+ public final class RoutePlatformData extends RoutePlatformDataSchema {
+ 
++	private final ObjectArrayList<String> routeMarkerIds = new ObjectArrayList<>();
+ 	public Platform platform;
+ 
+ 	public RoutePlatformData(long platformId) {
+@@ -17,6 +20,26 @@ public final class RoutePlatformData extends RoutePlatformDataSchema {
+ 		updateData(readerBase);
+ 	}
+ 
++	@Override
++	public void updateData(ReaderBase readerBase) {
++		super.updateData(readerBase);
++		readerBase.iterateStringArray("routeMarkerIds", routeMarkerIds::clear, routeMarkerIds::add);
++	}
++
++	@Override
++	public void serializeData(WriterBase writerBase) {
++		super.serializeData(writerBase);
++		if (!routeMarkerIds.isEmpty()) {
++			final WriterBase.Array markers = writerBase.writeArray("routeMarkerIds");
++			routeMarkerIds.forEach(markers::writeString);
++		}
++	}
++
++	/** Rails that must be traversed, in order, between the previous stop and this platform. */
++	public ObjectArrayList<String> getRouteMarkerIds() {
++		return routeMarkerIds;
++	}
++
+ 	public Platform getPlatform() {
+ 		return platform;
+ 	}
 diff --git a/src/main/java/org/mtr/core/data/Siding.java b/src/main/java/org/mtr/core/data/Siding.java
-index 1d7b168..f05bf9a 100644
+index 1d7b168..8d7cb1c 100644
 --- a/src/main/java/org/mtr/core/data/Siding.java
 +++ b/src/main/java/org/mtr/core/data/Siding.java
-@@ -761,6 +761,7 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -751,16 +751,19 @@ public final class Siding extends SidingSchema implements Utilities {
+ 				final Route route = area.routes.get(i);
+ 				route.durations.clear();
+ 				for (int j = 0; j < route.getRoutePlatforms().size(); j++) {
+-					final long platformId = route.getRoutePlatforms().get(j).platform.getId();
++					final RoutePlatformData stop = route.getRoutePlatforms().get(j);
++					final long platformId = stop.platform.getId();
++					boolean separateArrival = j > 0 && !stop.getRouteMarkerIds().isEmpty();
+ 					if (j == 0 && !routePlatformInfoList.isEmpty() && Utilities.getElement(routePlatformInfoList, -1).platformId == platformId) {
+-						routePlatformInfoList.removeLast();
++						separateArrival = routePlatformInfoList.removeLast().separateArrival;
+ 					}
+-					routePlatformInfoList.add(new RoutePlatformInfo(route, i, platformId, route.getDestination(j)));
++					routePlatformInfoList.add(new RoutePlatformInfo(route, i, platformId, route.getDestination(j), separateArrival));
+ 				}
+ 			}
  
  			double railProgress = (railLength + totalVehicleLength) / 2;
  			double nextStoppingDistance = 0;
@@ -52,7 +258,7 @@ index 1d7b168..f05bf9a 100644
  			double speed = 0;
  			double time = 0;
  			LongConsumer writeRouteDuration = null;
-@@ -780,8 +781,17 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -780,8 +783,17 @@ public final class Siding extends SidingSchema implements Utilities {
  
  				final PathData pathData = path.get(i);
  				final double currentDistance = pathData.getEndDistance();
@@ -70,7 +276,7 @@ index 1d7b168..f05bf9a 100644
  					final int speedChange;
  					if (nextStoppingDistance - railProgress + 1 < 0.5 * speed * speed / deceleration) {
  						// Needs to stop ahead
-@@ -795,7 +805,6 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -795,7 +807,6 @@ public final class Siding extends SidingSchema implements Utilities {
  							speedChange = -1;
  						} else {
  							// Check current rail speed
@@ -78,6 +284,33 @@ index 1d7b168..f05bf9a 100644
  							if (railSpeed < speed) {
  								speed = Math.max(speed - deceleration, railSpeed);
  								speedChange = -1;
+@@ -849,6 +860,10 @@ public final class Siding extends SidingSchema implements Utilities {
+ 						writeRouteDuration = newStartTime -> routePlatformInfo.route.durations.add(newStartTime - endTime);
+ 						tripStopIndex++;
+ 						routePlatformInfoList.removeFirst();
++						// A marked loop can return to the very same platform on a later arrival.
++						if (!routePlatformInfoList.isEmpty() && routePlatformInfoList.getFirst().separateArrival) {
++							break;
++						}
+ 					}
+ 				} else {
+ 					time += pathData.getDwellTime();
+@@ -924,12 +939,14 @@ public final class Siding extends SidingSchema implements Utilities {
+ 		private final int routeIndex;
+ 		private final long platformId;
+ 		private final String customDestination;
++		private final boolean separateArrival;
+ 
+-		private RoutePlatformInfo(Route route, int routeIndex, long platformId, @Nullable String customDestination) {
++		private RoutePlatformInfo(Route route, int routeIndex, long platformId, @Nullable String customDestination, boolean separateArrival) {
+ 			this.route = route;
+ 			this.routeIndex = routeIndex;
+ 			this.platformId = platformId;
+ 			this.customDestination = customDestination == null ? "" : customDestination;
++			this.separateArrival = separateArrival;
+ 		}
+ 	}
+ 
 diff --git a/src/main/java/org/mtr/core/data/Vehicle.java b/src/main/java/org/mtr/core/data/Vehicle.java
 index dbe8d97..1405f91 100644
 --- a/src/main/java/org/mtr/core/data/Vehicle.java
@@ -216,3 +449,356 @@ index e4676bf..fcd2d3b 100644
  	}
  
  	private static ObjectArrayList<PathData> createPathData(ObjectArrayList<PathData> pathSidingToMainRoute, ObjectArrayList<PathData> pathMainRoute, ObjectArrayList<PathData> pathMainRouteToSiding, boolean repeatInfinitely, PathData defaultPathData) {
+diff --git a/src/main/java/org/mtr/core/operation/ListDataResponse.java b/src/main/java/org/mtr/core/operation/ListDataResponse.java
+index 88383cd..471ce24 100644
+--- a/src/main/java/org/mtr/core/operation/ListDataResponse.java
++++ b/src/main/java/org/mtr/core/operation/ListDataResponse.java
+@@ -1,14 +1,19 @@
+ package org.mtr.core.operation;
+ 
+ import org.mtr.core.data.Data;
++import org.mtr.core.data.Rail;
+ import org.mtr.core.generated.operation.ListDataResponseSchema;
+ import org.mtr.core.serializer.ReaderBase;
++import org.mtr.core.serializer.WriterBase;
+ 
+ import javax.annotation.Nonnull;
++import java.util.LinkedHashMap;
++import java.util.Map;
+ 
+ public final class ListDataResponse extends ListDataResponseSchema {
+ 
+ 	private final Data data;
++	private final Map<String, Rail> routeMarkers = new LinkedHashMap<>();
+ 
+ 	public ListDataResponse(Data data) {
+ 		this.data = data;
+@@ -56,9 +61,30 @@ public final class ListDataResponse extends ListDataResponseSchema {
+ 		sidings.addAll(data.sidings);
+ 		routes.addAll(data.routes);
+ 		depots.addAll(data.depots);
++		routeMarkers.clear();
++		data.rails.stream().filter(Rail::isRouteMarker).forEach(rail -> routeMarkers.put(rail.getHexId(), rail));
+ 		return this;
+ 	}
+ 
++	@Override
++	public void updateData(ReaderBase readerBase) {
++		super.updateData(readerBase);
++		readerBase.iterateReaderArray("routeMarkers", routeMarkers::clear, child -> {
++			final Rail rail = new Rail(child);
++			if (rail.isRouteMarker()) {
++				routeMarkers.put(rail.getHexId(), rail);
++			}
++		});
++	}
++
++	@Override
++	public void serializeData(WriterBase writerBase) {
++		super.serializeData(writerBase);
++		if (!routeMarkers.isEmpty()) {
++			writerBase.writeDataset(routeMarkers.values(), "routeMarkers");
++		}
++	}
++
+ 	public void write() {
+ 		data.stations.clear();
+ 		data.stations.addAll(stations);
+@@ -70,6 +96,8 @@ public final class ListDataResponse extends ListDataResponseSchema {
+ 		data.routes.addAll(routes);
+ 		data.depots.clear();
+ 		data.depots.addAll(depots);
++		data.rails.removeIf(rail -> rail.isRouteMarker() || routeMarkers.containsKey(rail.getHexId()));
++		data.rails.addAll(routeMarkers.values());
+ 		data.sync();
+ 	}
+ }
+diff --git a/src/main/java/org/mtr/core/operation/UpdateDataRequest.java b/src/main/java/org/mtr/core/operation/UpdateDataRequest.java
+index d57b834..c6f224e 100644
+--- a/src/main/java/org/mtr/core/operation/UpdateDataRequest.java
++++ b/src/main/java/org/mtr/core/operation/UpdateDataRequest.java
+@@ -7,6 +7,7 @@ import org.mtr.core.generated.operation.UpdateDataRequestSchema;
+ import org.mtr.core.serializer.JsonReader;
+ import org.mtr.core.serializer.ReaderBase;
+ import org.mtr.core.serializer.SerializedDataBase;
++import org.mtr.core.serializer.WriterBase;
+ import org.mtr.core.tool.Utilities;
+ 
+ import javax.annotation.Nonnull;
+@@ -15,6 +16,8 @@ import javax.annotation.Nullable;
+ public final class UpdateDataRequest extends UpdateDataRequestSchema {
+ 
+ 	private final Data data;
++	private String markerRailId = "";
++	private boolean markerEnabled;
+ 
+ 	public UpdateDataRequest(Data data) {
+ 		this.data = data;
+@@ -97,6 +100,28 @@ public final class UpdateDataRequest extends UpdateDataRequestSchema {
+ 		return this;
+ 	}
+ 
++	public UpdateDataRequest setRouteMarker(String railId, boolean enabled) {
++		markerRailId = railId;
++		markerEnabled = enabled;
++		return this;
++	}
++
++	@Override
++	public void updateData(ReaderBase readerBase) {
++		super.updateData(readerBase);
++		markerRailId = readerBase.getString("markerRailId", "");
++		markerEnabled = readerBase.getBoolean("markerEnabled", false);
++	}
++
++	@Override
++	public void serializeData(WriterBase writerBase) {
++		super.serializeData(writerBase);
++		if (!markerRailId.isEmpty()) {
++			writerBase.writeString("markerRailId", markerRailId);
++			writerBase.writeBoolean("markerEnabled", markerEnabled);
++		}
++	}
++
+ 	public UpdateDataRequest addSignalModification(SignalModification signalModification) {
+ 		signalModifications.add(signalModification);
+ 		return this;
+@@ -114,7 +139,25 @@ public final class UpdateDataRequest extends UpdateDataRequestSchema {
+ 			getAndRemoveMatchingLifts(data, lift);
+ 			update(lift, true, null, data.lifts, ObjectArrayList.of());
+ 		});
+-		rails.forEach(rail -> update(rail, true, data.railIdMap.get(rail.getHexId()), data.rails, updateDataResponse.getRails()));
++		final Rail existingMarkerTarget = data.railIdMap.get(markerRailId);
++		if (existingMarkerTarget != null && existingMarkerTarget.canBeRouteMarker()) {
++			existingMarkerTarget.setRouteMarker(markerEnabled);
++			updateDataResponse.getRails().add(existingMarkerTarget);
++		}
++		rails.forEach(rail -> {
++			final Rail existingRail = data.railIdMap.get(rail.getHexId());
++			if (rail.getHexId().equals(markerRailId)) {
++				// The connector supplies a new rail only as a fallback for empty track.
++				if (existingRail != null) {
++					return;
++				}
++				rail.setRouteMarker(markerEnabled);
++			} else if (existingRail != null) {
++				// Changing a style, shape or speed does not change the marker assignment.
++				rail.setRouteMarker(existingRail.isRouteMarker());
++			}
++			update(rail, true, existingRail, data.rails, updateDataResponse.getRails());
++		});
+ 		signalModifications.forEach(signalModification -> signalModification.applyModificationToRail(data, updateDataResponse.getRails()));
+ 
+ 		final ObjectArrayList<Siding> sidingsToInit = new ObjectArrayList<>();
+diff --git a/src/main/java/org/mtr/core/path/RouteMarkerPathFinder.java b/src/main/java/org/mtr/core/path/RouteMarkerPathFinder.java
+new file mode 100644
+index 0000000..e06b54d
+--- /dev/null
++++ b/src/main/java/org/mtr/core/path/RouteMarkerPathFinder.java
+@@ -0,0 +1,146 @@
++package org.mtr.core.path;
++
++import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
++import it.unimi.dsi.fastutil.objects.ObjectArrayList;
++import org.mtr.core.data.Data;
++import org.mtr.core.data.Position;
++import org.mtr.core.data.Rail;
++import org.mtr.core.data.SavedRailBase;
++import org.mtr.core.data.TransportMode;
++import org.mtr.core.tool.Angle;
++
++import javax.annotation.Nullable;
++import java.util.Collections;
++import java.util.Map;
++import java.util.PriorityQueue;
++
++/** Minimum travel time between two platforms, crossing each selected rail in order. */
++final class RouteMarkerPathFinder {
++
++	private final Data data;
++	private final Rail destinationRail;
++	private final ObjectArrayList<Rail> markers = new ObjectArrayList<>();
++	private final PriorityQueue<Step> pending = new PriorityQueue<>();
++	private final Object2LongOpenHashMap<Step> bestTimes = new Object2LongOpenHashMap<>();
++
++	RouteMarkerPathFinder(Data data, SavedRailBase<?, ?> start, SavedRailBase<?, ?> end, ObjectArrayList<String> markerIds) {
++		this.data = data;
++		final Position end1 = end.getRandomPosition();
++		destinationRail = Data.tryGet(data.positionsToRail, end1, end.getOtherPosition(end1));
++		if (destinationRail == null || start.getTransportMode() != TransportMode.TRAIN || end.getTransportMode() != TransportMode.TRAIN) {
++			return;
++		}
++		for (final String markerId : markerIds) {
++			final Rail marker = data.railIdMap.get(markerId);
++			if (marker == null || !marker.isRouteMarker()) {
++				return;
++			}
++			markers.add(marker);
++		}
++		final Position start1 = start.getRandomPosition();
++		final Position start2 = start.getOtherPosition(start1);
++		final Rail startRail = Data.tryGet(data.positionsToRail, start1, start2);
++		if (startRail != null) {
++			addStep(null, startRail, start1, start2);
++			addStep(null, startRail, start2, start1);
++		}
++	}
++
++	/** Expands one step so that the depot's existing per-tick generation budget still applies. */
++	@Nullable
++	ObjectArrayList<PathFinder.ConnectionDetails<SidingPathFinder.PositionAndAngle>> findPath() {
++		final Step step = pending.poll();
++		if (step == null) {
++			return new ObjectArrayList<>();
++		}
++		if (step.time == bestTimes.getLong(step)) {
++			if (step.rail == destinationRail && step.nextMarker == markers.size()) {
++				for (final Rail marker : markers) {
++					if (!marker.isRouteMarker()) {
++						return new ObjectArrayList<>();
++					}
++				}
++				final ObjectArrayList<PathFinder.ConnectionDetails<SidingPathFinder.PositionAndAngle>> path = new ObjectArrayList<>();
++				for (Step current = step; current != null; current = current.previous) {
++					if (Data.tryGet(data.positionsToRail, current.start, current.end) != current.rail) {
++						return new ObjectArrayList<>();
++					}
++					path.add(connection(current.end));
++					if (current.previous == null) {
++						path.add(connection(current.start));
++					}
++				}
++				Collections.reverse(path);
++				return path;
++			}
++			final Map<Position, Rail> connections = data.positionsToRail.get(step.end);
++			if (connections != null) {
++				final Angle heading = step.rail.getStartAngle(step.end).getOpposite();
++				connections.forEach((end, rail) -> {
++					if (rail.getTransportMode() == TransportMode.TRAIN && (heading == rail.getStartAngle(step.end) || rail.canTurnBack())) {
++						addStep(step, rail, step.end, end);
++					}
++				});
++			}
++		}
++		return null;
++	}
++
++	private void addStep(@Nullable Step previous, Rail rail, Position start, Position end) {
++		final double speed = rail.getSpeedLimitMetersPerMillisecond(start);
++		if (speed <= 0) {
++			return;
++		}
++		final int nextMarker = previous == null ? 0 : previous.nextMarker;
++		final boolean crossedMarker = nextMarker < markers.size() && rail == markers.get(nextMarker);
++		final long time = (previous == null ? 0 : previous.time) + Math.max(1, Math.round(rail.railMath.getLength() / speed));
++		final Step step = new Step(previous, rail, start, end, crossedMarker ? nextMarker + 1 : nextMarker, time);
++		if (time < bestTimes.getOrDefault(step, Long.MAX_VALUE)) {
++			bestTimes.put(step, time);
++			pending.add(step);
++		}
++	}
++
++	private static PathFinder.ConnectionDetails<SidingPathFinder.PositionAndAngle> connection(Position position) {
++		return new PathFinder.ConnectionDetails<>(new SidingPathFinder.PositionAndAngle(position, null), 0, 0, 0);
++	}
++
++	/** The same directed rail may need to be visited again after reaching a marker. */
++	private static final class Step implements Comparable<Step> {
++		@Nullable
++		final Step previous;
++		final Rail rail;
++		final Position start;
++		final Position end;
++		final int nextMarker;
++		final long time;
++
++		Step(@Nullable Step previous, Rail rail, Position start, Position end, int nextMarker, long time) {
++			this.previous = previous;
++			this.rail = rail;
++			this.start = start;
++			this.end = end;
++			this.nextMarker = nextMarker;
++			this.time = time;
++		}
++
++		@Override
++		public int compareTo(Step other) {
++			return Long.compare(time, other.time);
++		}
++
++		@Override
++		public boolean equals(Object object) {
++			if (!(object instanceof Step)) {
++				return false;
++			}
++			final Step other = (Step) object;
++			return nextMarker == other.nextMarker && start.equals(other.start) && end.equals(other.end);
++		}
++
++		@Override
++		public int hashCode() {
++			return (Integer.rotateLeft(start.hashCode(), 16) ^ end.hashCode()) * 31 + nextMarker;
++		}
++	}
++}
+diff --git a/src/main/java/org/mtr/core/path/SidingPathFinder.java b/src/main/java/org/mtr/core/path/SidingPathFinder.java
+index 32cad84..baab9cf 100644
+--- a/src/main/java/org/mtr/core/path/SidingPathFinder.java
++++ b/src/main/java/org/mtr/core/path/SidingPathFinder.java
+@@ -20,11 +20,17 @@ public final class SidingPathFinder<T extends AreaBase<T, U>, U extends SavedRai
+ 	private final Object2ObjectOpenHashMap<Position, Object2ObjectOpenHashMap<Position, Rail>> positionsToRail;
+ 	private final Object2ObjectOpenHashMap<Position, Rail> runwaysInbound;
+ 	private final ObjectOpenHashSet<Position> runwaysOutbound;
++	@Nullable
++	private final RouteMarkerPathFinder markerPathFinder;
+ 
+ 	public static final int AIRPLANE_SPEED = 300;
+ 	private static final int MAX_AIRPLANE_TURN_ARC = 128;
+ 
+ 	public SidingPathFinder(Data data, U startSavedRail, W endSavedRail, int stopIndex) {
++		this(data, startSavedRail, endSavedRail, stopIndex, null);
++	}
++
++	public SidingPathFinder(Data data, U startSavedRail, W endSavedRail, int stopIndex, @Nullable ObjectArrayList<String> markerIds) {
+ 		super(new PositionAndAngle(startSavedRail.getRandomPosition(), null), new PositionAndAngle(endSavedRail.getRandomPosition(), null));
+ 		transportMode = startSavedRail.getTransportMode();
+ 		positionsToRail = data.positionsToRail;
+@@ -33,6 +39,7 @@ public final class SidingPathFinder<T extends AreaBase<T, U>, U extends SavedRai
+ 		this.startSavedRail = startSavedRail;
+ 		this.endSavedRail = endSavedRail;
+ 		this.stopIndex = stopIndex;
++		markerPathFinder = markerIds == null || markerIds.isEmpty() ? null : new RouteMarkerPathFinder(data, startSavedRail, endSavedRail, markerIds);
+ 	}
+ 
+ 	@Override
+@@ -63,15 +70,17 @@ public final class SidingPathFinder<T extends AreaBase<T, U>, U extends SavedRai
+ 
+ 	@Nullable
+ 	private ObjectArrayList<PathData> tick(long cruisingAltitude) {
+-		final ObjectArrayList<ConnectionDetails<PositionAndAngle>> connectionDetailsList = findPath();
++		final ObjectArrayList<ConnectionDetails<PositionAndAngle>> connectionDetailsList = markerPathFinder == null ? findPath() : markerPathFinder.findPath();
+ 
+ 		if (connectionDetailsList == null) {
+ 			return null;
+ 		} else if (connectionDetailsList.isEmpty()) {
+ 			return new ObjectArrayList<>();
+ 		} else {
+-			padConnectionDetailsList(connectionDetailsList, startSavedRail, false);
+-			padConnectionDetailsList(connectionDetailsList, endSavedRail, true);
++			if (markerPathFinder == null) {
++				padConnectionDetailsList(connectionDetailsList, startSavedRail, false);
++				padConnectionDetailsList(connectionDetailsList, endSavedRail, true);
++			}
+ 
+ 			final ObjectArrayList<PathData> path = new ObjectArrayList<>();
+ 			for (int i = 1; i < connectionDetailsList.size(); i++) {
+@@ -223,7 +232,7 @@ public final class SidingPathFinder<T extends AreaBase<T, U>, U extends SavedRai
+ 		@Nullable
+ 		private final Angle angle;
+ 
+-		private PositionAndAngle(Position position, @Nullable Angle angle) {
++		PositionAndAngle(Position position, @Nullable Angle angle) {
+ 			this.position = position;
+ 			this.angle = angle;
+ 		}

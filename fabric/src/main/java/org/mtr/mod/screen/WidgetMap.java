@@ -17,6 +17,8 @@ import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.generated.lang.TranslationProvider;
 
+import javax.annotation.Nullable;
+import java.util.Comparator;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -30,11 +32,12 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 	private IntIntImmutablePair drawArea1, drawArea2;
 	private MapState mapState;
 	private boolean showStations;
+	private TranslationProvider.TranslationHolder routeHint = TranslationProvider.GUI_MTR_EDIT_ROUTE;
 
 	private final TransportMode transportMode;
 	private final OnDrawCorners onDrawCorners;
 	private final Runnable onDrawCornersMouseRelease;
-	private final Consumer<Long> onClickAddPlatformToRoute;
+	private final Object2ObjectAVLTreeMap<Position, ObjectArrayList<SelectableRail>> selectableRouteRails = new Object2ObjectAVLTreeMap<>();
 	private final Consumer<SavedRailBase<?, ?>> onClickEditSavedRail;
 	private final BiFunction<Double, Double, Boolean> isRestrictedMouseArea;
 	private final ClientWorld world;
@@ -48,11 +51,14 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 	private static final double SCALE_LOWER_LIMIT = 1 / 128D;
 
 	public WidgetMap(TransportMode transportMode, OnDrawCorners onDrawCorners, Runnable onDrawCornersMouseRelease, Consumer<Long> onClickAddPlatformToRoute, Consumer<SavedRailBase<?, ?>> onClickEditSavedRail, BiFunction<Double, Double, Boolean> isRestrictedMouseArea) {
+		this(transportMode, onDrawCorners, onDrawCornersMouseRelease, onClickAddPlatformToRoute, null, onClickEditSavedRail, isRestrictedMouseArea);
+	}
+
+	public WidgetMap(TransportMode transportMode, OnDrawCorners onDrawCorners, Runnable onDrawCornersMouseRelease, Consumer<Long> onClickAddPlatformToRoute, @Nullable Consumer<Rail> onClickAddMarkerToRoute, Consumer<SavedRailBase<?, ?>> onClickEditSavedRail, BiFunction<Double, Double, Boolean> isRestrictedMouseArea) {
 		super(0, 0, 0, 0);
 		this.transportMode = transportMode;
 		this.onDrawCorners = onDrawCorners;
 		this.onDrawCornersMouseRelease = onDrawCornersMouseRelease;
-		this.onClickAddPlatformToRoute = onClickAddPlatformToRoute;
 		this.onClickEditSavedRail = onClickEditSavedRail;
 		this.isRestrictedMouseArea = isRestrictedMouseArea;
 
@@ -73,6 +79,23 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 
 		flatPositionToPlatformMap = MinecraftClientData.getFlatPositionToSavedRails(MinecraftClientData.getDashboardInstance().platforms, transportMode);
 		flatPositionToSidingMap = MinecraftClientData.getFlatPositionToSavedRails(MinecraftClientData.getDashboardInstance().sidings, transportMode);
+
+		flatPositionToPlatformMap.forEach((position, platforms) -> platforms.forEach(platform -> addSelectableRail(new SelectableRail(
+				platform.getMidPosition(), platform.getName(), platform.getName(), ARGB_WHITE, () -> onClickAddPlatformToRoute.accept(platform.getId())
+		))));
+		for (final Rail rail : MinecraftClientData.getDashboardInstance().rails) {
+			if (onClickAddMarkerToRoute != null && rail.isRouteMarker() && rail.getTransportMode() == transportMode) {
+				final Position first = rail.getPosition1();
+				final Position second = rail.getPosition2();
+				final String description = TranslationProvider.GUI_MTR_ROUTE_MARKER_RAIL.getString(first.getX(), first.getY(), first.getZ(), second.getX(), second.getY(), second.getZ());
+				addSelectableRail(new SelectableRail(RouteEditorPoint.markerPosition(rail), "◆", description, ARGB_BLACK | RouteEditorPoint.MARKER_COLOR, () -> onClickAddMarkerToRoute.accept(rail)));
+			}
+		}
+		selectableRouteRails.values().forEach(points -> points.sort(Comparator.comparingLong(point -> point.position.getY())));
+	}
+
+	private void addSelectableRail(SelectableRail point) {
+		Data.put(selectableRouteRails, new Position(point.position.getX(), 0, point.position.getZ()), point, ObjectArrayList::new);
 	}
 
 	@Override
@@ -104,13 +127,23 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 		guiDrawing.beginDrawingRectangle();
 
 		if (showStations) {
-			flatPositionToPlatformMap.forEach((position, platforms) -> drawRectangleFromWorldCoords(guiDrawing, position.getX(), position.getZ(), position.getX() + 1, position.getZ() + 1, ARGB_WHITE));
+			if (mapState != MapState.EDITING_ROUTE) {
+				flatPositionToPlatformMap.forEach((position, platforms) -> drawRectangleFromWorldCoords(guiDrawing, position.getX(), position.getZ(), position.getX() + 1, position.getZ() + 1, ARGB_WHITE));
+			}
 			for (final Station station : MinecraftClientData.getDashboardInstance().stations) {
 				if (AreaBase.validCorners(station)) {
 					drawRectangleFromWorldCoords(guiDrawing, station.getMinX(), station.getMinZ(), station.getMaxX(), station.getMaxZ(), ARGB_BLACK_TRANSLUCENT + station.getColor());
 				}
 			}
-			mouseOnSavedRail(mouseWorldPos, (savedRail, x1, z1, x2, z2) -> drawRectangleFromWorldCoords(guiDrawing, x1, z1, x2, z2, ARGB_WHITE), true);
+			if (mapState == MapState.EDITING_ROUTE) {
+				selectableRouteRails.forEach((position, points) -> {
+					for (int i = 0; i < points.size(); i++) {
+						drawRectangleFromWorldCoords(guiDrawing, position.getX(), position.getZ() + (double) i / points.size(), position.getX() + 1, position.getZ() + (i + 1D) / points.size(), points.get(i).color);
+					}
+				});
+			} else {
+				mouseOnSavedRail(mouseWorldPos, (savedRail, x1, z1, x2, z2) -> drawRectangleFromWorldCoords(guiDrawing, x1, z1, x2, z2, ARGB_WHITE), true);
+			}
 		} else {
 			flatPositionToSidingMap.forEach((position, sidings) -> drawRectangleFromWorldCoords(guiDrawing, position.getX(), position.getZ(), position.getX() + 1, position.getZ() + 1, ARGB_WHITE));
 			for (final Depot depot : MinecraftClientData.getDashboardInstance().depots) {
@@ -134,11 +167,18 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 		if (mapState == MapState.EDITING_AREA) {
 			graphicsHolder.drawText(TranslationProvider.GUI_MTR_EDIT_AREA.getMutableText(), getX2() + TEXT_PADDING, getY2() + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		} else if (mapState == MapState.EDITING_ROUTE) {
-			graphicsHolder.drawText(TranslationProvider.GUI_MTR_EDIT_ROUTE.getMutableText(), getX2() + TEXT_PADDING, getY2() + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(routeHint.getMutableText(), getX2() + TEXT_PADDING, getY2() + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		}
 
 		if (scale >= 8) {
-			if (showStations) {
+			if (mapState == MapState.EDITING_ROUTE) {
+				selectableRouteRails.forEach((position, points) -> {
+					for (int i = 0; i < points.size(); i++) {
+						final SelectableRail point = points.get(i);
+						drawFromWorldCoords(position.getX() + 0.5, position.getZ() + (i + 0.5) / points.size(), (x, y) -> graphicsHolder.drawCenteredText(point.label, getX2() + x.intValue(), getY2() + y.intValue() - TEXT_HEIGHT / 2, ARGB_WHITE));
+					}
+				});
+			} else if (showStations) {
 				flatPositionToPlatformMap.forEach((position, platforms) -> drawSavedRail(graphicsHolder, position, platforms));
 			} else {
 				flatPositionToSidingMap.forEach((position, sidings) -> drawSavedRail(graphicsHolder, position, sidings));
@@ -151,6 +191,12 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 			drawAreas(graphicsHolder, MinecraftClientData.getDashboardInstance().depots);
 		}
 
+		if (mapState == MapState.EDITING_ROUTE && isMouseOver2(mouseX, mouseY)) {
+			final SelectableRail hovered = getSelectableRail(mouseWorldPos);
+			if (hovered != null) {
+				graphicsHolder.drawText(hovered.description, getX2() + TEXT_PADDING, getY2() + TEXT_PADDING + LINE_HEIGHT, hovered.color, false, GraphicsHolder.getDefaultLight());
+			}
+		}
 		drawMousePositionText(graphicsHolder, mouseWorldPos);
 	}
 
@@ -189,7 +235,10 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 					drawArea2 = null;
 				} else if (mapState == MapState.EDITING_ROUTE) {
 					final DoubleDoubleImmutablePair mouseWorldPos = coordsToWorldPos(mouseX - getX2(), mouseY - getY2());
-					mouseOnSavedRail(mouseWorldPos, (savedRail, x1, z1, x2, z2) -> onClickAddPlatformToRoute.accept(savedRail.getId()), true);
+					final SelectableRail point = getSelectableRail(mouseWorldPos);
+					if (point != null) {
+						point.select.run();
+					}
 				} else {
 					final DoubleDoubleImmutablePair mouseWorldPos = coordsToWorldPos(mouseX - getX2(), mouseY - getY2());
 					mouseOnSavedRail(mouseWorldPos, (savedRail, x1, z1, x2, z2) -> onClickEditSavedRail.accept(savedRail), showStations);
@@ -291,6 +340,10 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 		mapState = MapState.EDITING_ROUTE;
 	}
 
+	public void setRouteHint(boolean empty, boolean needsPlatform) {
+		routeHint = transportMode != TransportMode.TRAIN || empty ? TranslationProvider.GUI_MTR_EDIT_ROUTE : needsPlatform ? TranslationProvider.GUI_MTR_ROUTE_MARKER_ENDPOINTS : TranslationProvider.GUI_MTR_EDIT_ROUTE_MARKERS;
+	}
+
 	public void stopEditing() {
 		mapState = MapState.DEFAULT;
 	}
@@ -327,6 +380,12 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 				}
 			}
 		});
+	}
+
+	private SelectableRail getSelectableRail(DoubleDoubleImmutablePair mouse) {
+		final long z = (long) Math.floor(mouse.rightDouble());
+		final ObjectArrayList<SelectableRail> points = selectableRouteRails.get(new Position((long) Math.floor(mouse.leftDouble()), 0, z));
+		return points == null ? null : points.get(Math.min(points.size() - 1, (int) ((mouse.rightDouble() - z) * points.size())));
 	}
 
 	private IntIntImmutablePair coordsToWorldPos(int mouseX, int mouseY) {
@@ -397,6 +456,22 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 	@FunctionalInterface
 	private interface MouseOnSavedRailCallback {
 		void mouseOnSavedRailCallback(SavedRailBase<?, ?> savedRail, double x1, double z1, double x2, double z2);
+	}
+
+	private static final class SelectableRail {
+		final Position position;
+		final String label;
+		final String description;
+		final int color;
+		final Runnable select;
+
+		SelectableRail(Position position, String label, String description, int color, Runnable select) {
+			this.position = position;
+			this.label = label;
+			this.description = description;
+			this.color = color;
+			this.select = select;
+		}
 	}
 
 	private enum MapState {DEFAULT, EDITING_AREA, EDITING_ROUTE}

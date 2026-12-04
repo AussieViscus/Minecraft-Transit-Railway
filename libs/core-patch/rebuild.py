@@ -20,9 +20,14 @@ from zipfile import ZipFile
 PATCH_DIR = Path(__file__).resolve().parent
 LIBS = PATCH_DIR.parent
 JAR_NAME = "Transport-Simulation-Core-0.0.1.jar"
-PACKAGE = Path("org/mtr/core/data")
+PACKAGE = Path("org/mtr/core")
 SOURCE_DIR = Path("src/main/java") / PACKAGE
-ORIGINAL_CLASSES = ("Vehicle", "Siding", "VehicleExtraData")
+ORIGINAL_CLASSES = (
+    "data/Depot", "data/Rail", "data/RoutePlatformData", "data/Siding", "data/Vehicle",
+    "data/VehicleExtraData", "operation/ListDataResponse", "operation/UpdateDataRequest",
+    "path/SidingPathFinder",
+)
+NEW_CLASSES = ("data/RailSpeedLimit", "path/RouteMarkerPathFinder")
 UPSTREAM = "https://raw.githubusercontent.com/Minecraft-Transit-Railway"
 CORE_REV = "ecde7247f4200a417ff19dd257276f40e666d11b"
 MOD_REV = "92da2bc58bea88b1afff5bcffbd42c991dc937e5"
@@ -37,7 +42,7 @@ def download(url, destination, digest=None):
     destination.write_bytes(data)
 
 
-def compile_classes(work, names, classpath, javac):
+def compile_classes(work, names, classpath, javac, output):
     # Match the Java 8 APIs and relocated libraries used in the mod's core jar.
     compile_dir = work / "javac-src"
     compile_dir.mkdir(exist_ok=True)
@@ -50,15 +55,15 @@ def compile_classes(work, names, classpath, javac):
         source = source.replace(".removeFirst()", ".remove(0)").replace(".getFirst()", ".get(0)")
         source = source.replace("routePlatformInfoList.removeLast()", "routePlatformInfoList.remove(routePlatformInfoList.size() - 1)")
         file = compile_dir / (name + ".java")
+        file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(source, encoding="utf-8")
         sources.append(file)
-    output = work / "classes"
-    output.mkdir(exist_ok=True)
+    output.mkdir()
     subprocess.run([javac, "-encoding", "UTF-8", "-g", "-cp", classpath, "-d", output, *sources], check=True)
     return output
 
 
-def rebuild(work, javac):
+def rebuild(work, staging, javac):
     original = work / JAR_NAME
     download(f"{UPSTREAM}/Minecraft-Transit-Railway/{MOD_REV}/libs/{JAR_NAME}", original,
              "9c4b6d31072232d4d9849d0b1f0634f920b30efef631781c715f6f055d6747f4")
@@ -72,35 +77,36 @@ def rebuild(work, javac):
         dependencies.append(dependency)
     classpath = os.pathsep.join(map(str, dependencies))
 
-    (work / SOURCE_DIR).mkdir(parents=True)
     for name in ORIGINAL_CLASSES:
         path = SOURCE_DIR / (name + ".java")
+        (work / path).parent.mkdir(parents=True, exist_ok=True)
         download(f"{UPSTREAM}/Transport-Simulation-Core/{CORE_REV}/{path.as_posix()}", work / path)
 
     with ZipFile(original) as base:
-        output = compile_classes(work, ORIGINAL_CLASSES, classpath, javac)
+        output = compile_classes(work, ORIGINAL_CLASSES, classpath, javac, work / "original-classes")
         for file in output.rglob("*.class"):
             if base.read(file.relative_to(output).as_posix()) != file.read_bytes():
                 raise ValueError(f"Original {file.name} was not reproduced. Use JDK 8 javac.")
 
         subprocess.run(["git", "apply", PATCH_DIR / "core.patch"], cwd=work, check=True,
                        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(work.parent)})
-        names = (*ORIGINAL_CLASSES, "RailSpeedLimit")
-        output = compile_classes(work, names, classpath, javac)
-        changed = {(PACKAGE / (name + ".class")).as_posix() for name in ORIGINAL_CLASSES}
-        candidate = work / "patched.jar"
+        output = compile_classes(work, ORIGINAL_CLASSES + NEW_CLASSES, classpath, javac, work / "patched-classes")
+        classes = {file.relative_to(output).as_posix(): file for file in output.rglob("*.class")}
+        candidate = staging / JAR_NAME
         with ZipFile(candidate, "w") as target:
             for entry in base.infolist():
-                data = (output / entry.filename).read_bytes() if entry.filename in changed else base.read(entry)
+                replacement = classes.pop(entry.filename, None)
+                data = replacement.read_bytes() if replacement else base.read(entry)
                 target.writestr(copy(entry), data)
-            added = copy(base.getinfo((PACKAGE / "Vehicle.class").as_posix()))
-            added.filename = (PACKAGE / "RailSpeedLimit.class").as_posix()
-            target.writestr(added, (output / added.filename).read_bytes())
+            for name, file in sorted(classes.items()):
+                added = copy(base.getinfo((PACKAGE / "data/Vehicle.class").as_posix()))
+                added.filename = name
+                target.writestr(added, file.read_bytes())
 
     # Keep the original until the complete candidate has been written.
     os.replace(candidate, LIBS / JAR_NAME)
 
 
 if __name__ == "__main__":
-    with TemporaryDirectory(dir=PATCH_DIR) as temporary:
-        rebuild(Path(temporary), sys.argv[1] if len(sys.argv) > 1 else "javac")
+    with TemporaryDirectory() as temporary, TemporaryDirectory(dir=LIBS) as staging:
+        rebuild(Path(temporary), Path(staging), sys.argv[1] if len(sys.argv) > 1 else "javac")

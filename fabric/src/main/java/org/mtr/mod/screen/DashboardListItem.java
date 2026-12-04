@@ -33,6 +33,10 @@ public class DashboardListItem implements Comparable<DashboardListItem> {
 		return color;
 	}
 
+	public boolean canEdit() {
+		return true;
+	}
+
 	private String combineNameColorId() {
 		return (name + color + id).toLowerCase(Locale.ENGLISH);
 	}

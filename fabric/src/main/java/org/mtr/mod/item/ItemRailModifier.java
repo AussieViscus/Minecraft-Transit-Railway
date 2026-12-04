@@ -42,7 +42,9 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 
 	@Override
 	public void addTooltips(ItemStack stack, @Nullable World world, List<MutableText> tooltip, TooltipContext options) {
-		if (isConnector && railType != null && railType.canAccelerate) {
+		if (railType == RailType.ROUTE_MARKER) {
+			tooltip.add(TranslationProvider.TOOLTIP_MTR_ROUTE_MARKER_CONNECTOR.getMutableText(railType.speedLimit).formatted(TextFormatting.GRAY));
+		} else if (isConnector && railType != null && railType.canAccelerate) {
 			tooltip.add(TranslationProvider.TOOLTIP_MTR_RAIL_SPEED_LIMIT.getMutableText(railType.speedLimit).formatted(TextFormatting.GRAY));
 		}
 		super.addTooltips(stack, world, tooltip, options);
@@ -81,7 +83,7 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 
 	@Nullable
 	public Rail createRail(@Nullable UUID uuid, TransportMode transportMode, BlockState stateStart, BlockState stateEnd, BlockPos posStart, BlockPos posEnd, Angle facingStart, Angle facingEnd) {
-		if (railType != null && uuid != null) {
+		if (railType != null && uuid != null && (railType != RailType.ROUTE_MARKER || transportMode == TransportMode.TRAIN)) {
 			final boolean isValidContinuousMovement;
 			final RailType newRailType;
 
@@ -126,6 +128,7 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 			}
 
 			if (rail.isValid() && isValidContinuousMovement) {
+				rail.setRouteMarker(newRailType == RailType.ROUTE_MARKER);
 				return PacketUpdateLastRailStyles.SERVER_CACHE.getRailWithLastStyles(uuid, rail);
 			}
 		}
@@ -184,11 +187,8 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 		return ActionResult.SUCCESS;
 	}
 
-	private boolean canConnectToNode(BlockNode blockNode) {
-		if (blockNode.transportMode == TransportMode.AIRPLANE) {
-			return forAirplaneNode;
-		} else {
-			return blockNode.transportMode.continuousMovement ? forContinuousMovementNode : forNonContinuousMovementNode;
-		}
+	@Override
+	protected boolean canConnectToNode(BlockNode blockNode) {
+		return railType == RailType.ROUTE_MARKER ? blockNode.transportMode == TransportMode.TRAIN : super.canConnectToNode(blockNode);
 	}
 }

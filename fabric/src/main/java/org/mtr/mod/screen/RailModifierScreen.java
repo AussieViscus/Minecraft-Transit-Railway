@@ -28,6 +28,7 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension buttonShape;
 	private final ButtonWidgetExtension buttonStyle;
 	private final ButtonWidgetExtension buttonStyleFlip;
+	private final ButtonWidgetExtension buttonRouteMarker;
 	private final ButtonWidgetExtension buttonMinus2;
 	private final ButtonWidgetExtension buttonMinus1;
 	private final ButtonWidgetExtension buttonMinus0;
@@ -75,6 +76,13 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 				MinecraftClient.getInstance().openScreen(null);
 			}
 		});
+		buttonRouteMarker = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, (rail != null && rail.isRouteMarker() ? TranslationProvider.GUI_MTR_REMOVE_ROUTE_MARKER : TranslationProvider.GUI_MTR_MARK_FOR_ROUTES).getMutableText(), button -> {
+			if (rail != null && rail.canBeRouteMarker()) {
+				final UpdateDataRequest request = new UpdateDataRequest(MinecraftClientData.getInstance()).setRouteMarker(rail.getHexId(), !rail.isRouteMarker());
+				InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(request));
+				MinecraftClient.getInstance().openScreen(null);
+			}
+		});
 		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
 		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
 		buttonMinus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-0.1"), button -> update(radius - 0.1, true));
@@ -104,6 +112,9 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		addChild(new ClickableWidget(buttonShape));
 		addChild(new ClickableWidget(buttonStyle));
 		addChild(new ClickableWidget(buttonStyleFlip));
+		if (rail != null && rail.canBeRouteMarker()) {
+			addChild(new ClickableWidget(buttonRouteMarker));
+		}
 		addChild(new ClickableWidget(buttonMinus2));
 		addChild(new ClickableWidget(buttonMinus1));
 		addChild(new ClickableWidget(buttonMinus0));
@@ -132,7 +143,7 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
 		final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 		guiDrawing.beginDrawingRectangle();
-		guiDrawing.drawRectangle(0, 0, width, shape == Rail.Shape.QUADRATIC ? SQUARE_SIZE : SQUARE_SIZE * 2 + TEXT_FIELD_PADDING, ARGB_BACKGROUND);
+		guiDrawing.drawRectangle(0, 0, width, shapeControlsHeight() + (rail != null && rail.canBeRouteMarker() ? SQUARE_SIZE + TEXT_FIELD_PADDING : 0), ARGB_BACKGROUND);
 		guiDrawing.finishDrawingRectangle();
 		super.render(graphicsHolder, mouseX, mouseY, delta);
 		graphicsHolder.drawText(shapeText, TEXT_PADDING, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
@@ -147,7 +158,12 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		return false;
 	}
 
+	private int shapeControlsHeight() {
+		return shape == Rail.Shape.QUADRATIC ? SQUARE_SIZE : SQUARE_SIZE * 2 + TEXT_FIELD_PADDING;
+	}
+
 	private void update(double newRadius, boolean sendPacket) {
+		IDrawing.setPositionAndWidth(buttonRouteMarker, xStart, shapeControlsHeight() + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 8);
 		buttonShape.setMessage2((shape == Rail.Shape.QUADRATIC ? TranslationProvider.GUI_MTR_RAIL_SHAPE_QUADRATIC : TranslationProvider.GUI_MTR_RAIL_SHAPE_TWO_RADII).getText());
 		radius = Utilities.clamp(Utilities.round(newRadius, 2), 0, maxRadius);
 		textFieldRadius.setX2((shape == Rail.Shape.QUADRATIC ? width : xStart + SQUARE_SIZE * 6) + TEXT_FIELD_PADDING / 2);

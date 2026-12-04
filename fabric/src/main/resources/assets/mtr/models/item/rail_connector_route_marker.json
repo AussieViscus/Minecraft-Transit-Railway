@@ -1,0 +1,15 @@
+{
+	"parent": "item/generated",
+	"textures": {
+		"layer0": "item/map",
+		"layer1": "mtr:item/signal_connector"
+	},
+	"overrides": [
+		{
+			"predicate": {
+				"mtr:selected": 1
+			},
+			"model": "mtr:item/rail_connector_route_marker_selected"
+		}
+	]
+}
