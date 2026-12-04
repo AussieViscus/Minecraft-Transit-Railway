@@ -72,6 +72,45 @@ class RouteMarkerTest {
 	}
 
 	@Test
+	void returnServiceCanUseDifferentRailsBetweenTheSameTwoPlatforms() {
+		final Network network = new Network(save);
+		final Position returnJunction = node(75, -10);
+		final Rail returnMarker = Rail.newRail(node(0, 0), Angle.E, returnJunction, Angle.W, Rail.Shape.QUADRATIC, 0,
+				new ObjectArrayList<>(), 0, 80, false, false, true, false, true, TRAIN);
+		final Rail returnTrack = Rail.newRail(returnJunction, Angle.E, node(150, 0), Angle.W, Rail.Shape.QUADRATIC, 0,
+				new ObjectArrayList<>(), 0, 80, false, false, true, false, true, TRAIN);
+		returnMarker.setRouteMarker(true);
+		network.simulator.rails.addAll(Arrays.asList(returnMarker, returnTrack,
+				Rail.newTurnBackRail(node(180, 0), Angle.E, node(230, 0), Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), TRAIN)));
+		final Platform origin = network.route.getRoutePlatforms().get(0).platform;
+		network.arrival.getRouteMarkerIds().add(network.firstMarker.getHexId());
+		final RoutePlatformData returnStop = new RoutePlatformData(origin.getId());
+		returnStop.getRouteMarkerIds().add(returnMarker.getHexId());
+		network.route.getRoutePlatforms().add(returnStop);
+		network.generate();
+
+		assertEquals(Depot.GeneratedStatus.SUCCESSFUL, network.depot.getLastGeneratedStatus());
+		final ObjectArrayList<String> visits = new ObjectArrayList<>();
+		for (final PathData section : network.depot.getPath()) {
+			if (section.getRail() == network.firstMarker || section.getRail() == returnMarker) {
+				visits.add(section.getRail() == returnMarker ? "M2" : "M1");
+				assertEquals(0, section.getSavedRailBaseId());
+				assertEquals(0, section.getDwellTime());
+			} else if (section.getSavedRailBaseId() == network.end.getId()) {
+				visits.add("B");
+			} else if (section.getSavedRailBaseId() == origin.getId()) {
+				visits.add("A");
+			}
+		}
+		// The depot's main path begins on departure from A, after the siding approach.
+		assertEquals(Arrays.asList("M1", "B", "M2", "A"), visits);
+		final ObjectArrayList<SimplifiedRoute> passengerRoutes = new ObjectArrayList<>();
+		SimplifiedRoute.addToList(passengerRoutes, network.route);
+		assertEquals(Arrays.asList(origin.getId(), network.end.getId(), origin.getId()), passengerRoutes.get(0).getPlatforms()
+				.stream().map(SimplifiedRoutePlatform::getPlatformId).collect(Collectors.toList()));
+	}
+
+	@Test
 	void wrongOrderOrRemovedMarkerFailsGenerationOnTheAffectedLeg() {
 		final Network network = new Network(save);
 		network.arrival.getRouteMarkerIds().add(network.secondMarker.getHexId());
@@ -137,7 +176,8 @@ class RouteMarkerTest {
 			final Position start1 = node(-30, 0), split = node(0, 0), merge = node(150, 0), end2 = node(180, 0);
 			final Position via1 = node(50, 10), via2 = node(100, 10);
 			final Position yard1 = node(-90, 0), yard2 = node(-60, 0);
-			track(yard2, start1, 120);
+			simulator.rails.add(Rail.newRail(yard2, Angle.E, start1, Angle.W, Rail.Shape.QUADRATIC, 0,
+					new ObjectArrayList<>(), 120, 120, false, false, true, false, true, TRAIN));
 			fastTrack = track(split, merge, 160);
 			firstMarker = track(split, via1, 80);
 			secondMarker = track(via1, via2, 80);
@@ -182,6 +222,7 @@ class RouteMarkerTest {
 			Depot.generateDepots(simulator, ObjectArrayList.of(depot));
 			for (int tick = 0; tick < 100; tick++) {
 				depot.tick();
+				simulator.sidings.forEach(Siding::tick);
 			}
 		}
 

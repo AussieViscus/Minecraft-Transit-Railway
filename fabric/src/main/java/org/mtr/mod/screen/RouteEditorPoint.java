@@ -10,7 +10,7 @@ import org.mtr.mod.generated.lang.TranslationProvider;
 import javax.annotation.Nullable;
 
 /** One row in the dashboard's ordered list of stops and pass-through rails. */
-final class RouteEditorPoint extends DashboardListItem {
+public final class RouteEditorPoint extends DashboardListItem {
 
 	static final int MARKER_COLOR = 0xFFBE3D;
 	@Nullable final RoutePlatformData stop;
@@ -31,6 +31,17 @@ final class RouteEditorPoint extends DashboardListItem {
 		position = rail == null ? null : markerPosition(rail);
 	}
 
+	/** The passenger stop for this occurrence, or null for a pass-through rail. */
+	@Nullable
+	public RoutePlatformData getStop() {
+		return stop;
+	}
+
+	@Override
+	public boolean canDrawArea() {
+		return stop != null;
+	}
+
 	@Override
 	public String getName(boolean formatted) {
 		if (stop == null) {
@@ -43,11 +54,6 @@ final class RouteEditorPoint extends DashboardListItem {
 		final String customDestination = stop.getCustomDestination();
 		final String prefix = customDestination.isEmpty() ? "" : Route.destinationIsReset(customDestination) ? "\"" : "*";
 		return prefix + (platform.area == null ? "" : platform.area.getName() + " ") + "(" + platform.getName() + ")";
-	}
-
-	@Override
-	public boolean canEdit() {
-		return stop != null;
 	}
 
 	static Position markerPosition(Rail rail) {

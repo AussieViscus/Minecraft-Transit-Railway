@@ -344,6 +344,10 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 		routeHint = transportMode != TransportMode.TRAIN || empty ? TranslationProvider.GUI_MTR_EDIT_ROUTE : needsPlatform ? TranslationProvider.GUI_MTR_ROUTE_MARKER_ENDPOINTS : TranslationProvider.GUI_MTR_EDIT_ROUTE_MARKERS;
 	}
 
+	void setReplaceMarkerHint() {
+		routeHint = TranslationProvider.GUI_MTR_REPLACE_ROUTE_MARKER;
+	}
+
 	public void stopEditing() {
 		mapState = MapState.DEFAULT;
 	}

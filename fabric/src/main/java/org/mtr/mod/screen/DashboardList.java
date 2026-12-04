@@ -209,9 +209,11 @@ public class DashboardList implements IGui {
 			final int itemsToShow = itemsToShow();
 			final boolean hasSortFiltered = hasSort && dataSize == dataSorted.size();
 			if (hoverIndex >= 0 && hoverIndex + page * itemsToShow < dataSize) {
-				final boolean editable = hasEdit && dataFiltered.get(getHoverItemIndex()).canEdit();
+				final DashboardListItem item = dataFiltered.get(getHoverItemIndex());
+				final boolean editable = hasEdit && item.canEdit();
+				final boolean drawArea = hasDrawArea && item.canDrawArea();
 				buttonFind.visible = hasFind;
-				buttonDrawArea.visible = hasDrawArea;
+				buttonDrawArea.visible = drawArea;
 				buttonEdit.visible = editable;
 				buttonUp.visible = hasSortFiltered;
 				buttonDown.visible = hasSortFiltered;
@@ -222,7 +224,7 @@ public class DashboardList implements IGui {
 				buttonDown.active = hoverIndex + itemsToShow * page < dataSize - 1;
 
 				final int renderOffset = y + hoverIndex * SQUARE_SIZE + TOP_OFFSET;
-				IDrawing.setPositionAndWidth(buttonFind, x + width - SQUARE_SIZE * (1 + (hasDelete ? 1 : 0) + (hasAdd ? 1 : 0) + (hasSortFiltered ? 2 : 0) + (editable ? 1 : 0) + (hasDrawArea ? 1 : 0)), renderOffset, SQUARE_SIZE);
+				IDrawing.setPositionAndWidth(buttonFind, x + width - SQUARE_SIZE * (1 + (hasDelete ? 1 : 0) + (hasAdd ? 1 : 0) + (hasSortFiltered ? 2 : 0) + (editable ? 1 : 0) + (drawArea ? 1 : 0)), renderOffset, SQUARE_SIZE);
 				IDrawing.setPositionAndWidth(buttonDrawArea, x + width - SQUARE_SIZE * (1 + (hasDelete ? 1 : 0) + (hasAdd ? 1 : 0) + (hasSortFiltered ? 2 : 0) + (editable ? 1 : 0)), renderOffset, SQUARE_SIZE);
 				IDrawing.setPositionAndWidth(buttonEdit, x + width - SQUARE_SIZE * (1 + (hasDelete ? 1 : 0) + (hasAdd ? 1 : 0) + (hasSortFiltered ? 2 : 0)), renderOffset, SQUARE_SIZE);
 				IDrawing.setPositionAndWidth(buttonUp, x + width - SQUARE_SIZE * (2 + (hasDelete ? 1 : 0) + (hasAdd ? 1 : 0)), renderOffset, SQUARE_SIZE);
