@@ -13,26 +13,21 @@ class DrivingGuiRendererTest {
 
 	@Test
 	void trainDialUsesTheSidingMaximumAcrossTracksAndDrivingModes() {
-		for (final boolean manualAllowed : new boolean[]{true, false}) {
-			for (final int railLimit : new int[]{120, 50}) {
-				final VehicleExtraData train = trainSnapshot(115, railLimit, manualAllowed);
-				assertEquals(115, DrivingGuiRenderer.getSpeedometerMaximum(train, true));
-				if (manualAllowed) {
-					train.setIsCurrentlyManual(true);
-					assertEquals(115, DrivingGuiRenderer.getSpeedometerMaximum(train, true));
-				}
-			}
+		for (final int railLimit : new int[]{120, 50}) {
+			assertEquals(115, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(115, railLimit, true, true), true));
+			assertEquals(115, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(115, railLimit, true, false), true));
+			assertEquals(115, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(115, railLimit, false, false), true));
 		}
 	}
 
 	@Test
 	void trainDialDistinguishesUnsetOneAndFractionalSidingLimits() {
-		assertEquals(300, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(0, 50, true), true));
-		assertEquals(1, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(1, 50, true), true));
-		assertEquals(113.5, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(113.5, 120, false), true), 1E-10);
+		assertEquals(300, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(0, 50, true, false), true));
+		assertEquals(1, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(1, 50, true, false), true));
+		assertEquals(113.5, DrivingGuiRenderer.getSpeedometerMaximum(trainSnapshot(113.5, 120, false, false), true), 1E-10);
 	}
 
-	private static VehicleExtraData trainSnapshot(double sidingLimit, int railLimit, boolean manualAllowed) {
+	private static VehicleExtraData trainSnapshot(double sidingLimit, int railLimit, boolean manualAllowed, boolean currentlyManual) {
 		final JsonObject rail = new JsonObject();
 		rail.addProperty("endDistance", 1000);
 		rail.addProperty("speedLimit", railLimit);
@@ -41,6 +36,7 @@ class DrivingGuiRendererTest {
 		final JsonObject snapshot = new JsonObject();
 		snapshot.add("path", path);
 		snapshot.addProperty("isManualAllowed", manualAllowed);
+		snapshot.addProperty("isCurrentlyManual", currentlyManual);
 		snapshot.addProperty("maxManualSpeed", Utilities.kilometersPerHourToMetersPerMillisecond(sidingLimit));
 		return new VehicleExtraData(new JsonReader(snapshot));
 	}
