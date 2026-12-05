@@ -13,6 +13,7 @@ import org.mtr.mapping.mapper.DirectionHelper;
 import org.mtr.mapping.tool.HolderBase;
 import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
+import org.mtr.mod.client.RailNodeChunk;
 import org.mtr.mod.packet.PacketBlockRails;
 import org.mtr.mod.packet.PacketOpenBlockEntityScreen;
 import org.mtr.mod.packet.PacketTurnOnBlockEntity;
@@ -34,11 +35,12 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 	private static final int COOLDOWN_2 = COOLDOWN_1 + 15000;
 	private static final int COOLDOWN_3 = COOLDOWN_2 + 12000; 
 	private static final int ACCEPT_REDSTONE_COOLDOWN = 800;
+	private static final int NODE_RADIUS_XZ = 4;
 	private static final List<BlockPos> NODE_OFFSETS = new ArrayList<>();
 
 	static {
-		for (int z = -4; z <= 4; z++) {
-			for (int x = -4; x <= 4; x++) {
+		for (int z = -NODE_RADIUS_XZ; z <= NODE_RADIUS_XZ; z++) {
+			for (int x = -NODE_RADIUS_XZ; x <= NODE_RADIUS_XZ; x++) {
 				for (int y = -5; y <= 5; y++) NODE_OFFSETS.add(new BlockPos(x, y, z));
 			}
 		}
@@ -117,6 +119,10 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		private boolean outputRedstone;
 		public final boolean isDoubleSided;
 
+		private BlockPos[] renderNodes;
+		private Object[] nodeChunkRevisions;
+		private float nodeSearchAngle = Float.NaN;
+
 		private final IntAVLTreeSet signalColors1 = new IntAVLTreeSet();
 		private final IntAVLTreeSet signalColors2 = new IntAVLTreeSet();
 
@@ -134,6 +140,40 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		@Override
 		public double getRenderDistance2() {
 			return SIGNAL_RENDER_DISTANCE * SIGNAL_RENDER_DISTANCE;
+		}
+
+		/** Client render-thread lookup. Each face can have a cached null (no node). */
+		public BlockPos[] getRenderNodes(World world, float angle) {
+			final BlockPos pos = getPos2();
+			final int minChunkX = (pos.getX() - NODE_RADIUS_XZ) >> 4, maxChunkX = (pos.getX() + NODE_RADIUS_XZ) >> 4;
+			final int minChunkZ = (pos.getZ() - NODE_RADIUS_XZ) >> 4, maxChunkZ = (pos.getZ() + NODE_RADIUS_XZ) >> 4;
+			if (renderNodes == null) {
+				renderNodes = new BlockPos[isDoubleSided ? 2 : 1];
+				nodeChunkRevisions = new Object[(maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1)];
+			}
+
+			boolean changed = angle != nodeSearchAngle;
+			final ChunkManager chunks = world.getChunkManager();
+			int index = 0;
+			for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+				for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+					final WorldChunk chunk = chunks.getWorldChunk(chunkX, chunkZ, false);
+					final Object revision = chunk == null ? null : ((RailNodeChunk) chunk.data).mtr$getRailNodeIndex().getRevision();
+					if (nodeChunkRevisions[index] != revision) {
+						nodeChunkRevisions[index] = revision;
+						changed = true;
+					}
+					index++;
+				}
+			}
+
+			if (changed) {
+				nodeSearchAngle = angle;
+				for (int face = 0; face < renderNodes.length; face++) {
+					renderNodes[face] = getNodePos(world, pos, Direction.fromRotation(angle + face * 180 + 90));
+				}
+			}
+			return renderNodes;
 		}
 
 		@Override
