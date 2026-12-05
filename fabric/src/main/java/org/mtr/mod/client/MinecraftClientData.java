@@ -14,6 +14,7 @@ import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.data.PersistentVehicleData;
 import org.mtr.mod.data.VehicleExtension;
+import org.mtr.mod.render.RailRenderGeometry;
 import org.mtr.mod.screen.DashboardListItem;
 
 import javax.annotation.Nullable;
@@ -68,10 +69,11 @@ public final class MinecraftClientData extends ClientData {
 		positionsToRail.forEach((startPosition, railMap) -> railMap.forEach((endPosition, rail) -> {
 			final String hexId = rail.getHexId();
 			final RailWrapper railWrapper = railWrapperList.get(hexId);
-			if (railWrapper == null) {
-				railWrapperList.put(hexId, new RailWrapper(rail, hexId));
-			} else {
-				railWrapper.rail = rail;
+			if (railWrapper == null || railWrapper.rail != rail) {
+				final RailWrapper replacement = new RailWrapper(rail, new RailRenderGeometry(rail.railMath));
+				// Retain visibility until the new bounds are tested; pending workers still own the previous wrapper.
+				replacement.shouldRender = railWrapper != null && railWrapper.shouldRender;
+				railWrapperList.put(hexId, replacement);
 			}
 		}));
 
@@ -233,11 +235,17 @@ public final class MinecraftClientData extends ClientData {
 		public final String hexId;
 		public final Vec3d startVector;
 		public final Vec3d endVector;
-		private Rail rail;
+		public final RailRenderGeometry geometry;
+		private final Rail rail;
 
-		private RailWrapper(Rail rail, String hexId) {
+		public static RailWrapper preview(Rail rail) {
+			return new RailWrapper(rail, RailRenderGeometry.preview(rail.railMath));
+		}
+
+		private RailWrapper(Rail rail, RailRenderGeometry geometry) {
 			this.rail = rail;
-			this.hexId = hexId;
+			this.hexId = rail.getHexId();
+			this.geometry = geometry;
 			startVector = new Vec3d(rail.railMath.minX, rail.railMath.minY, rail.railMath.minZ);
 			endVector = new Vec3d(rail.railMath.maxX, rail.railMath.maxY, rail.railMath.maxZ);
 		}

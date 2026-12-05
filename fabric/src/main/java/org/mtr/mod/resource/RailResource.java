@@ -1,11 +1,18 @@
 package org.mtr.mod.resource;
 
 import org.mtr.core.serializer.ReaderBase;
+import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntArrayList;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair;
+import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mapping.mapper.TextHelper;
+import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.generated.resource.RailResourceSchema;
 import org.mtr.mod.render.DynamicVehicleModel;
+import org.mtr.mod.render.MainRenderer;
+import org.mtr.mod.render.QueuedRenderLayer;
+import org.mtr.mod.render.StoredMatrixTransformations;
 
 import javax.annotation.Nullable;
 
@@ -67,6 +74,46 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 
 	public double getModelYOffset() {
 		return modelYOffset;
+	}
+
+	public Placements newPlacements() {
+		return OptimizedRenderer.hasOptimizedRendering() ? new OptimizedPlacements() : this::render;
+	}
+
+	@FunctionalInterface
+	public interface Placements {
+		void render(StoredMatrixTransformations placement, int light);
+	}
+
+	/** The placements of one rail style in this pass, queued in their original order. */
+	private final class OptimizedPlacements implements Placements {
+
+		private final ObjectArrayList<StoredMatrixTransformations> transforms = new ObjectArrayList<>();
+		private final IntArrayList lights = new IntArrayList();
+		private boolean requestedModel;
+		private boolean hasModel;
+
+		@Override
+		public void render(StoredMatrixTransformations placement, int light) {
+			if (!requestedModel) {
+				requestedModel = true;
+				final OptimizedModelWrapper model = getOptimizedModel();
+				hasModel = model != null;
+				if (hasModel) {
+					MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphics, offset) -> {
+						for (int i = 0; i < transforms.size(); i++) {
+							transforms.get(i).transform(graphics, offset);
+							CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(model, graphics, lights.getInt(i));
+							graphics.pop();
+						}
+					});
+				}
+			}
+			if (hasModel) {
+				transforms.add(placement);
+				lights.add(light);
+			}
+		}
 	}
 
 	public static String getIdWithoutDirection(String id) {
