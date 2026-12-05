@@ -54,6 +54,7 @@ public class RenderRails implements IGui {
 	private static final Identifier ONE_WAY_RAIL_ARROW_TEXTURE = new Identifier(Init.MOD_ID, "textures/block/one_way_rail_arrow.png");
 	private static final int INVALID_NODE_CHECK_RADIUS = 16;
 	private static final ModelSmallCube MODEL_SMALL_CUBE = new ModelSmallCube(new Identifier(Init.MOD_ID, "textures/block/white.png"));
+	private static RailRenderPass activePass;
 
 	public static void render() {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
@@ -70,7 +71,6 @@ public class RenderRails implements IGui {
 		final Vec3d camera = new Vec3d(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped());
 		final RailRenderGeometry.View view = new RailRenderGeometry.View(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped(), renderCamera.getYaw(), renderCamera.getPitch(), MinecraftClientHelper.getRenderDistance() * 16);
 		final boolean holdingRailRelated = isHoldingRailRelated(clientPlayerEntity);
-		final RailLight railLight = new RailLight(clientWorld);
 
 		// Finding visible rails
 		final ObjectArrayList<RailWrapper> railsToRender = new ObjectArrayList<>();
@@ -145,51 +145,22 @@ public class RenderRails implements IGui {
 			}
 		}
 
-		railsToRender.forEach(wrapper -> {
-			final Rail rail = wrapper.getRail();
-			final RenderState renderState = holdingRailRelated ? hoverRails.contains(rail) ? RenderState.FLASHING : RenderState.COLORED : RenderState.NORMAL;
-			switch (rail.getTransportMode()) {
-				case TRAIN:
-					renderRailStandard(railLight, wrapper, view, renderState, 1);
-					if (renderState.hasColor) {
-						renderRailOneWayArrows(wrapper, view, 0.25F);
-						renderSignalsStandard(railLight, wrapper, view);
-					}
-					break;
-				case BOAT:
-					renderRailStandard(railLight, wrapper, view, renderState, 0.5F);
-					if (renderState.hasColor) {
-						renderRailOneWayArrows(wrapper, view, 0.25F);
-						renderSignalsStandard(railLight, wrapper, view);
-					}
-					break;
-				case CABLE_CAR:
-					if (rail.isPlatform() || rail.isSiding() || rail.getSpeedLimitKilometersPerHour(false) == RailType.CABLE_CAR_STATION.speedLimit || rail.getSpeedLimitKilometersPerHour(true) == RailType.CABLE_CAR_STATION.speedLimit) {
-						renderRailStandard(railLight, wrapper, view, 0.25F + SMALL_OFFSET, renderState, 0.25F, METAL_TEXTURE, 0.25F, 0, 0.75F, 1);
-					}
-					if (renderState.hasColor && !rail.isPlatform() && !rail.isSiding()) {
-						renderRailOneWayArrows(wrapper, view, 0.5F + SMALL_OFFSET);
-					}
-					final RailRenderGeometry.Samples cable = wrapper.geometry.samples(0.5, 0, 0);
-					MainRenderer.scheduleRender(QueuedRenderLayer.LINES, (graphicsHolder, offset) -> cable.forEachVisible(view, segment -> graphicsHolder.drawLineInWorld(
-							(float) (segment.x1 - offset.getXMapped()),
-							(float) (segment.y1 - offset.getYMapped() + 0.5),
-							(float) (segment.z1 - offset.getZMapped()),
-							(float) (segment.x3 - offset.getXMapped()),
-							(float) (segment.y2 - offset.getYMapped() + 0.5),
-							(float) (segment.z3 - offset.getZMapped()),
-							holdingRailRelated ? RailType.getRailColor(rail) : ARGB_BLACK
-					)));
-					break;
-				case AIRPLANE:
-					renderRailStandard(railLight, wrapper, view, 0.0625F + SMALL_OFFSET, renderState, 0.25F, IRON_BLOCK_TEXTURE, 0.25F, 0, 0.75F, 1);
-					if (renderState.hasColor) {
-						renderRailOneWayArrows(wrapper, view, 0.25F);
-						renderSignalsStandard(railLight, wrapper, view);
-					}
-					break;
+		// The render thread supplies the geometry for the original add-on injection points.
+		final RailRenderPass previousPass = activePass;
+		final RailRenderPass pass = new RailRenderPass(clientWorld, view);
+		try {
+			activePass = pass;
+			for (final RailWrapper wrapper : railsToRender) {
+				pass.geometry = wrapper.geometry;
+				final Rail rail = wrapper.getRail();
+				final RenderState renderState = holdingRailRelated ? hoverRails.contains(rail) ? RenderState.FLASHING : RenderState.COLORED : RenderState.NORMAL;
+				renderRail(clientWorld, rail, renderState);
 			}
-		});
+		} finally {
+			activePass = previousPass;
+			pass.geometry = null;
+			pass.modelTransform = null;
+		}
 
 		if (holdingRailRelated) {
 			// Render nodes
@@ -228,6 +199,51 @@ public class RenderRails implements IGui {
 		}
 	}
 
+	private static void renderRail(ClientWorld clientWorld, Rail rail, RenderState renderState) {
+		final RailRenderGeometry.View view = activePass.view;
+		switch (rail.getTransportMode()) {
+			case TRAIN:
+				renderRailStandard(clientWorld, rail, renderState, 1);
+				if (renderState.hasColor) {
+					renderRailOneWayArrows(rail, 0.25F);
+					renderSignalsStandard(clientWorld, rail);
+				}
+				break;
+			case BOAT:
+				renderRailStandard(clientWorld, rail, renderState, 0.5F);
+				if (renderState.hasColor) {
+					renderRailOneWayArrows(rail, 0.25F);
+					renderSignalsStandard(clientWorld, rail);
+				}
+				break;
+			case CABLE_CAR:
+				if (rail.isPlatform() || rail.isSiding() || rail.getSpeedLimitKilometersPerHour(false) == RailType.CABLE_CAR_STATION.speedLimit || rail.getSpeedLimitKilometersPerHour(true) == RailType.CABLE_CAR_STATION.speedLimit) {
+					renderRailStandard(clientWorld, rail, 0.25F + SMALL_OFFSET, renderState, 0.25F, METAL_TEXTURE, 0.25F, 0, 0.75F, 1);
+				}
+				if (renderState.hasColor && !rail.isPlatform() && !rail.isSiding()) {
+					renderRailOneWayArrows(rail, 0.5F + SMALL_OFFSET);
+				}
+				final RailRenderGeometry.Samples cable = activePass.geometry.samples(0.5, 0, 0);
+				MainRenderer.scheduleRender(QueuedRenderLayer.LINES, (graphicsHolder, offset) -> cable.forEachVisible(view, segment -> graphicsHolder.drawLineInWorld(
+						(float) (segment.x1 - offset.getXMapped()),
+						(float) (segment.y1 - offset.getYMapped() + 0.5),
+						(float) (segment.z1 - offset.getZMapped()),
+						(float) (segment.x3 - offset.getXMapped()),
+						(float) (segment.y2 - offset.getYMapped() + 0.5),
+						(float) (segment.z3 - offset.getZMapped()),
+						renderState.hasColor ? RailType.getRailColor(rail) : ARGB_BLACK
+				)));
+				break;
+			case AIRPLANE:
+				renderRailStandard(clientWorld, rail, 0.0625F + SMALL_OFFSET, renderState, 0.25F, IRON_BLOCK_TEXTURE, 0.25F, 0, 0.75F, 1);
+				if (renderState.hasColor) {
+					renderRailOneWayArrows(rail, 0.25F);
+					renderSignalsStandard(clientWorld, rail);
+				}
+				break;
+		}
+	}
+
 	public static boolean isHoldingRailRelated(ClientPlayerEntity clientPlayerEntity) {
 		return PlayerHelper.isHolding(new PlayerEntity(clientPlayerEntity.data),
 				item -> item.data instanceof ItemNodeModifierBase || item.data instanceof ItemBrush ||
@@ -238,14 +254,13 @@ public class RenderRails implements IGui {
 		);
 	}
 
-	private static void renderRailOneWayArrows(RailWrapper wrapper, RailRenderGeometry.View view, float yOffset) {
-		final Rail rail = wrapper.getRail();
+	private static void renderRailOneWayArrows(Rail rail, float yOffset) {
 		final long speedLimit1 = rail.getSpeedLimitKilometersPerHour(false);
 		final long speedLimit2 = rail.getSpeedLimitKilometersPerHour(true);
 
 		// Render one-way rail arrows
 		if (speedLimit1 == 0 || speedLimit2 == 0) {
-			final List<RailRenderGeometry.Segment> visible = wrapper.geometry.samples(1, -1, 1).visibleSegments(view);
+			final List<RailRenderGeometry.Segment> visible = activePass.geometry.samples(1, -1, 1).visibleSegments(activePass.view);
 			if (visible.isEmpty()) {
 				return;
 			}
@@ -256,12 +271,12 @@ public class RenderRails implements IGui {
 		}
 	}
 
-	private static void renderRailStandard(RailLight railLight, RailWrapper wrapper, RailRenderGeometry.View view, RenderState renderState, float railWidth) {
-		renderRailStandard(railLight, wrapper, view, 0.065625F, renderState, railWidth, renderState.hasColor ? RAIL_PREVIEW_TEXTURE : RAIL_TEXTURE, -1, -1, -1, -1);
+	private static void renderRailStandard(ClientWorld clientWorld, Rail rail, RenderState renderState, float railWidth) {
+		renderRailStandard(clientWorld, rail, 0.065625F, renderState, railWidth, renderState.hasColor ? RAIL_PREVIEW_TEXTURE : RAIL_TEXTURE, -1, -1, -1, -1);
 	}
 
-	private static void renderRailStandard(RailLight railLight, RailWrapper wrapper, RailRenderGeometry.View view, float yOffset, RenderState renderState, float railWidth, Identifier defaultTexture, float u1, float v1, float u2, float v2) {
-		final Rail rail = wrapper.getRail();
+	private static void renderRailStandard(ClientWorld clientWorld, Rail rail, float yOffset, RenderState renderState, float railWidth, Identifier defaultTexture, float u1, float v1, float u2, float v2) {
+		final RailRenderPass pass = activePass;
 		// Render rail models
 		final boolean[] renderType = {false, false}; // render default rail, rendered something
 		for (final String style : rail.getStyles()) {
@@ -277,11 +292,12 @@ public class RenderRails implements IGui {
 			} else {
 				final boolean flip = newStyle.endsWith("_2");
 				CustomResourceLoader.getRailById(RailResource.getIdWithoutDirection(newStyle), railResource -> {
-					final RailResource.Placements placements = railResource.newPlacements();
-					wrapper.geometry.samples(railResource.getRepeatInterval(), 0, 0).forEachVisibleModel(view, railResource.getModelYOffset(), flip, (segment, transform) -> {
-						placements.render(transform, railLight.get(segment));
-						renderType[1] = true;
-					});
+					final RailRenderGeometry.Samples samples = pass.geometry.samples(railResource.getRepeatInterval(), 0, 0);
+					railResource.batchPlacements(() -> samples.forEachVisibleModel(pass.view, railResource.getModelYOffset(), flip, (segment, transform) -> {
+						pass.modelTransform = transform;
+						lambda$renderRailStandard$16(clientWorld, railResource, flip, renderType, segment.lightPosition(),
+								segment.x1, segment.z1, segment.x2, segment.z2, segment.x3, segment.z3, segment.x4, segment.z4, segment.y1, segment.y2);
+					}));
 				});
 			}
 		}
@@ -291,21 +307,28 @@ public class RenderRails implements IGui {
 			final int color = renderState.hasColor ? renderState == RenderState.FLASHING ? MainRenderer.getFlashingColor(RailType.getRailColor(rail), 1) : RailType.getRailColor(rail) : ARGB_WHITE;
 
 			final Identifier texture = renderType[1] && !renderType[0] ? IRON_BLOCK_TEXTURE : defaultTexture;
-			final List<RailRenderGeometry.Segment> visible = wrapper.geometry.samples(0.5, -railWidth, railWidth).visibleSegments(view);
+			final List<RailRenderGeometry.Segment> visible = pass.geometry.samples(0.5, -railWidth, railWidth).visibleSegments(pass.view);
 			if (visible.isEmpty()) {
 				return;
 			}
 			MainRenderer.scheduleRender(texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> visible.forEach(segment -> {
 				final float textureOffset = (((int) (segment.x1 + segment.z1)) % 4) * 0.25F;
-				final int light = renderState.hasColor ? GraphicsHolder.getDefaultLight() : railLight.get(segment);
+				final int light = renderState.hasColor ? GraphicsHolder.getDefaultLight() : pass.getLight(segment.lightPosition());
 				IDrawing.drawTexture(graphicsHolder, segment.x1, segment.y1 + yOffset, segment.z1, segment.x2, segment.y1 + yOffset + SMALL_OFFSET, segment.z2, segment.x3, segment.y2 + yOffset, segment.z3, segment.x4, segment.y2 + yOffset + SMALL_OFFSET, segment.z4, offset, u1 < 0 ? 0 : u1, v1 < 0 ? 0.1875F + textureOffset : v1, u2 < 0 ? 1 : u2, v2 < 0 ? 0.3125F + textureOffset : v2, Direction.UP, color, light);
 				IDrawing.drawTexture(graphicsHolder, segment.x2, segment.y1 + yOffset + SMALL_OFFSET, segment.z2, segment.x1, segment.y1 + yOffset, segment.z1, segment.x4, segment.y2 + yOffset + SMALL_OFFSET, segment.z4, segment.x3, segment.y2 + yOffset, segment.z3, offset, u1 < 0 ? 0 : u1, v1 < 0 ? 0.1875F + textureOffset : v1, u2 < 0 ? 1 : u2, v2 < 0 ? 0.3125F + textureOffset : v2, Direction.UP, color, light);
 			}));
 		}
 	}
 
-	private static void renderSignalsStandard(RailLight railLight, RailWrapper wrapper, RailRenderGeometry.View view) {
-		final Rail rail = wrapper.getRail();
+	// Rail-banking add-ons redirect this model submission and use the original segment coordinates.
+	// Keep the historical compiler-generated name and descriptor stable across compiler versions.
+	private static void lambda$renderRailStandard$16(ClientWorld clientWorld, RailResource railResource, boolean flip, boolean[] renderType, BlockPos blockPos, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2) {
+		railResource.render(activePass.modelTransform, activePass.getLight(blockPos));
+		renderType[1] = true;
+	}
+
+	private static void renderSignalsStandard(ClientWorld clientWorld, Rail rail) {
+		final RailRenderPass pass = activePass;
 		final IntArrayList colors = new IntArrayList(rail.getSignalColors());
 		Collections.sort(colors);
 		final float width = 1F / 16;
@@ -321,31 +344,33 @@ public class RenderRails implements IGui {
 			final float u1 = width * i + 1 - width * colors.size() / 2;
 			final float u2 = u1 + width;
 
-			final List<RailRenderGeometry.Segment> visible = wrapper.geometry.samples(1, u1 - 1, u2 - 1).visibleSegments(view);
+			final List<RailRenderGeometry.Segment> visible = pass.geometry.samples(1, u1 - 1, u2 - 1).visibleSegments(pass.view);
 			if (visible.isEmpty()) {
 				continue;
 			}
 			MainRenderer.scheduleRender(WOOL_TEXTURE, false, shouldFlash ? QueuedRenderLayer.EXTERIOR : QueuedRenderLayer.LIGHT, (graphicsHolder, offset) -> visible.forEach(segment -> {
-				final int light = shouldFlash ? GraphicsHolder.getDefaultLight() : railLight.get(segment);
+				final int light = shouldFlash ? GraphicsHolder.getDefaultLight() : pass.getLight(segment.lightPosition());
 				IDrawing.drawTexture(graphicsHolder, segment.x1, segment.y1 + 0.125, segment.z1, segment.x2, segment.y1 + 0.125 + SMALL_OFFSET, segment.z2, segment.x3, segment.y2 + 0.125, segment.z3, segment.x4, segment.y2 + 0.125 + SMALL_OFFSET, segment.z4, offset, u1, 0, u2, 1, Direction.UP, color, light);
 				IDrawing.drawTexture(graphicsHolder, segment.x4, segment.y2 + 0.125 + SMALL_OFFSET, segment.z4, segment.x3, segment.y2 + 0.125, segment.z3, segment.x2, segment.y1 + 0.125 + SMALL_OFFSET, segment.z2, segment.x1, segment.y1 + 0.125, segment.z1, offset, u1, 0, u2, 1, Direction.UP, color, light);
 			}));
 		}
 	}
 
-	/** Consecutive half-block placements often share a light sample. A new instance belongs to each render pass. */
-	private static final class RailLight {
+	private static final class RailRenderPass {
 
 		private final ClientWorld world;
+		private final RailRenderGeometry.View view;
+		private RailRenderGeometry geometry;
+		private StoredMatrixTransformations modelTransform;
 		private BlockPos previous;
 		private int light;
 
-		private RailLight(ClientWorld world) {
+		private RailRenderPass(ClientWorld world, RailRenderGeometry.View view) {
 			this.world = world;
+			this.view = view;
 		}
 
-		private int get(RailRenderGeometry.Segment segment) {
-			final BlockPos position = segment.lightPosition();
+		private int getLight(BlockPos position) {
 			if (previous == null || !position.data.equals(previous.data)) {
 				light = LightmapTextureManager.pack(world.getLightLevel(LightType.getBlockMapped(), position), world.getLightLevel(LightType.getSkyMapped(), position));
 				previous = position;

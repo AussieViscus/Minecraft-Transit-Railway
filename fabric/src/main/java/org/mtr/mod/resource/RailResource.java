@@ -20,6 +20,8 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 
 	public final boolean shouldPreload;
 	private final CachedResource<ObjectObjectImmutablePair<OptimizedModelWrapper, DynamicVehicleModel>> cachedRailResource;
+	@Nullable
+	private Placements activePlacements;
 
 	public RailResource(ReaderBase readerBase, ResourceProvider resourceProvider) {
 		super(readerBase, resourceProvider);
@@ -78,6 +80,26 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 
 	public Placements newPlacements() {
 		return OptimizedRenderer.hasOptimizedRendering() ? new OptimizedPlacements() : this::render;
+	}
+
+	/** Collect the final transforms after any add-on has adjusted the individual model submissions. */
+	public void batchPlacements(Runnable submit) {
+		final Placements previous = activePlacements;
+		try {
+			activePlacements = OptimizedRenderer.hasOptimizedRendering() ? new OptimizedPlacements() : null;
+			submit.run();
+		} finally {
+			activePlacements = previous;
+		}
+	}
+
+	@Override
+	public void render(StoredMatrixTransformations placement, int light) {
+		if (activePlacements == null) {
+			StoredModelResourceBase.super.render(placement, light);
+		} else {
+			activePlacements.render(placement, light);
+		}
 	}
 
 	@FunctionalInterface
