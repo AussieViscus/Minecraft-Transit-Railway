@@ -100,8 +100,9 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 				final int occupiedAspect = entity.getActualAspect(aspectState.isOccupied(filterColors), isBackSide);
 				render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
 
-				if (occupiedAspect > 0 && occupiedAspect < aspects) {
-					redstoneLevel = Math.max(redstoneLevel, (4 - occupiedAspect) * 5);
+				final int redstoneAspect = entity.getRedstoneAspect(occupiedAspect, isBackSide);
+				if (redstoneAspect > 0 && redstoneAspect < aspects) {
+					redstoneLevel = Math.max(redstoneLevel, (4 - redstoneAspect) * 5);
 				}
 
 				(isBackSide ? railIds2 : railIds1).addAll(aspectState.railIds);

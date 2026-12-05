@@ -23,8 +23,10 @@ public final class SignalNetwork {
 
 	private final Simulator simulator;
 	private final Map<Position, Map<Position, Approach>> approaches = new HashMap<>();
+	private final Map<Position, Map<Position, Approach>> recentPassages = new HashMap<>();
 	private long lastIndexMillis = Long.MIN_VALUE;
 	private static final long NO_VEHICLE = Long.MIN_VALUE;
+	private static final int PASSAGE_DISTANCE = 8;
 
 	public SignalNetwork(Simulator simulator) {
 		this.simulator = simulator;
@@ -35,17 +37,48 @@ public final class SignalNetwork {
 	}
 
 	public int distanceToStop(Position node, float angle, IntAVLTreeSet filter) {
+		return sampleFace(node, angle, filter, false);
+	}
+
+	/** Low two bits are the displayed distance. Bits 2-3 carry the ordinary distance for redstone when requested. */
+	public int sampleFace(Position node, float angle, IntAVLTreeSet filter, boolean includeRedstone) {
 		final Map<Position, Rail> rails = simulator.positionsToRail.get(node);
-		if (rails == null) return SignalBlocks.CLEAR;
+		if (rails == null) return includeRedstone ? SignalBlocks.CLEAR | SignalBlocks.CLEAR << 2 : SignalBlocks.CLEAR;
 		refreshApproaches();
 		final Map<Position, Approach> atNode = approaches.getOrDefault(node, Collections.emptyMap());
+		final Map<Position, Approach> passedAtNode = recentPassages.getOrDefault(node, Collections.emptyMap());
 		Approach nearest = null;
-		for (Map.Entry<Position, Approach> edge : atNode.entrySet()) {
-			final Rail rail = rails.get(edge.getKey());
-			if (rail != null && rail.getSpeedLimitMetersPerMillisecond(node) > 0 && matches(rail, node, angle, filter) && edge.getValue().closerThan(nearest)) nearest = edge.getValue();
+		Approach passing = null;
+		int headIndex = -1;
+		for (Map.Entry<Position, Rail> edge : rails.entrySet()) {
+			final Approach ahead = atNode.get(edge.getKey());
+			final Approach behind = passedAtNode.get(edge.getKey());
+			if (ahead == null && behind == null) continue;
+			final Rail rail = edge.getValue();
+			if (rail.getSpeedLimitMetersPerMillisecond(node) <= 0 || !matches(rail, node, angle, filter)) continue;
+			if (ahead != null && ahead.closerThan(nearest)) nearest = ahead;
+			// An approach can cross the node between refreshes of the shared index.
+			Approach candidate = ahead;
+			int head = ahead == null ? -1 : ahead.passingHeadIndex();
+			if (head < 0 && behind != null) {
+				candidate = behind;
+				head = behind.passingHeadIndex();
+			}
+			if (head >= 0 && candidate.closerThan(passing)) {
+				passing = candidate;
+				headIndex = head;
+			}
 		}
-		if (nearest != null) return routedDistance(nearest.vehicle, nearest.index);
 
+		int ordinary = 0;
+		if (passing == null || includeRedstone) {
+			ordinary = nearest == null ? passiveDistance(node, angle, filter, rails) : routedDistance(nearest.vehicle, nearest.index);
+		}
+		final int display = passing == null ? ordinary : routedDistance(passing.vehicle, passing.index, headIndex);
+		return display | (includeRedstone ? ordinary << 2 : 0);
+	}
+
+	private int passiveDistance(Position node, float angle, IntAVLTreeSet filter, Map<Position, Rail> rails) {
 		final SignalBlocks.Occupancy spans = (from, to, rail) -> occupied(from, to, rail, NO_VEHICLE);
 		final SignalBlocks.ColorOccupancy blocks = new SignalBlocks.ColorOccupancy(simulator.positionsToRail, spans);
 		int distance = SignalBlocks.CLEAR;
@@ -76,27 +109,34 @@ public final class SignalNetwork {
 	}
 
 	int routedDistance(Vehicle vehicle, int entryIndex) {
+		return routedDistance(vehicle, entryIndex, -1);
+	}
+
+	private int routedDistance(Vehicle vehicle, int entryIndex, int passingHeadIndex) {
 		final List<PathData> path = vehicle.vehicleExtraData.immutablePath;
-		final Set<String> approachRailIds = approachRailIds(path, entryIndex);
+		final Set<String> ownRailIds = ownRailIds(path, entryIndex, passingHeadIndex);
 		final long vehicleId = vehicle.getId();
 		final SignalBlocks.ColorOccupancy blocks = new SignalBlocks.ColorOccupancy(simulator.positionsToRail,
-				(from, to, rail) -> occupied(from, to, rail, approachRailIds.contains(rail.getHexId()) ? vehicleId : NO_VEHICLE));
+				(from, to, rail) -> occupied(from, to, rail, ownRailIds.contains(rail.getHexId()) ? vehicleId : NO_VEHICLE));
 		final ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions = positions(vehicle.getTransportMode());
 		return SignalBlocks.onRoute(path, entryIndex, index -> {
 			final PathData part = path.get(index);
 			final Rail rail = part.getRail();
 			final Position from = part.getOrderedPosition1();
 			final Position to = part.getOrderedPosition2();
-			return part.isSignalBlocked(vehicleId, Rail.BlockReservation.DO_NOT_RESERVE) || occupied(from, to, rail, NO_VEHICLE) || blocks.occupied(from, rail);
+			return part.isSignalBlocked(vehicleId, Rail.BlockReservation.DO_NOT_RESERVE) ||
+					occupied(from, to, rail, index <= passingHeadIndex ? vehicleId : NO_VEHICLE) || blocks.occupied(from, rail);
 		}, index -> ((VehicleAccessor) vehicle).mtr$checkSignal(index, positions, false, false));
 	}
 
-	/** The train may occupy its own approach behind the post. Its tail on a conflicting leg before a turnback still counts. */
-	private static Set<String> approachRailIds(List<PathData> path, int entryIndex) {
+	/** Ignore this train on its approach and on rails just entered. Its tail on a conflicting leg still counts. */
+	private static Set<String> ownRailIds(List<PathData> path, int entryIndex, int passingHeadIndex) {
 		final PathData entry = path.get(entryIndex);
 		final IntAVLTreeSet colors = entry.getSignalColors();
-		if (colors.isEmpty()) return Collections.emptySet();
+		if (colors.isEmpty() && passingHeadIndex < entryIndex) return Collections.emptySet();
 		final Set<String> railIds = new HashSet<>();
+		for (int i = entryIndex; i <= passingHeadIndex; i++) railIds.add(path.get(i).getRail().getHexId());
+		if (colors.isEmpty()) return railIds;
 		final Position post = startOf(entry);
 		for (int i = entryIndex - 1; i >= 0; i--) {
 			final PathData before = path.get(i);
@@ -132,25 +172,31 @@ public final class SignalNetwork {
 		if (lastIndexMillis != Long.MIN_VALUE && now >= lastIndexMillis && now - lastIndexMillis < 250) return;
 		lastIndexMillis = now;
 		approaches.clear();
+		recentPassages.clear();
 		for (Siding siding : simulator.sidings) {
 			for (Vehicle vehicle : ((SidingAccessor) (Object) siding).mtr$getVehicles()) {
-				if (!vehicle.getIsOnRoute()) continue;
-				final double progress = ((VehicleSchemaAccessor) vehicle).mtr$getRailProgress();
-				final List<PathData> path = vehicle.vehicleExtraData.immutablePath;
-				final int current = Math.max(0, Utilities.getIndexFromConditionalList(vehicle.vehicleExtraData.immutablePath, progress));
-				for (int index = current; index < path.size(); index++) {
-					final PathData part = path.get(index);
-					final double distance = part.getStartDistance() - progress;
-					if (distance >= 0) {
-						final Position from = startOf(part);
-						final Position to = part.reversePositions ? part.getOrderedPosition1() : part.getOrderedPosition2();
-						final Map<Position, Approach> atNode = approaches.computeIfAbsent(from, ignored -> new HashMap<>());
-						final Approach approach = new Approach(vehicle, index, distance);
-						if (approach.closerThan(atNode.get(to))) atNode.put(to, approach);
-					}
-					if (index > current && part.getDwellTime() > 0) break;
-				}
+				if (vehicle.getIsOnRoute()) indexApproaches(vehicle);
 			}
+		}
+	}
+
+	void indexApproaches(Vehicle vehicle) {
+		final double progress = ((VehicleSchemaAccessor) vehicle).mtr$getRailProgress();
+		final List<PathData> path = vehicle.vehicleExtraData.immutablePath;
+		final int current = Math.max(0, Utilities.getIndexFromConditionalList(path, progress));
+		int first = current;
+		while (first > 0 && path.get(first - 1).getStartDistance() > progress - PASSAGE_DISTANCE) first--;
+		for (int index = first; index < path.size(); index++) {
+			final PathData part = path.get(index);
+			final double distance = part.getStartDistance() - progress;
+			if (distance > -PASSAGE_DISTANCE) {
+				final Position from = startOf(part);
+				final Position to = part.reversePositions ? part.getOrderedPosition1() : part.getOrderedPosition2();
+				final Map<Position, Approach> atNode = (distance >= 0 ? approaches : recentPassages).computeIfAbsent(from, ignored -> new HashMap<>());
+				final Approach approach = new Approach(vehicle, index, Math.abs(distance));
+				if (approach.closerThan(atNode.get(to))) atNode.put(to, approach);
+			}
+			if (index > current && part.getDwellTime() > 0) break;
 		}
 	}
 
@@ -167,6 +213,28 @@ public final class SignalNetwork {
 
 		boolean closerThan(Approach other) {
 			return other == null || distance < other.distance || distance == other.distance && vehicle.getId() < other.vehicle.getId();
+		}
+
+		int passingHeadIndex() {
+			final List<PathData> path = vehicle.vehicleExtraData.immutablePath;
+			final double progress = ((VehicleSchemaAccessor) vehicle).mtr$getRailProgress();
+			final double entry = path.get(index).getStartDistance();
+			if (index == 0 || progress < entry || progress >= entry + PASSAGE_DISTANCE) return -1;
+			int head = index;
+			while (head + 1 < path.size() && path.get(head + 1).getStartDistance() <= progress) head++;
+			final double tailAtEntry = entry - vehicle.vehicleExtraData.getTotalVehicleLength();
+			for (int i = head; i > 0 && path.get(i).getStartDistance() > tailAtEntry; i--) {
+				final PathData previous = path.get(i - 1);
+				// Core advances progress by the train length when swapping cabs at a turnback.
+				if (previous.isOppositeRail(path.get(i))) return -1;
+				// On a tight loop the tail may already occupy the very rail the head is entering.
+				if (i <= index) {
+					for (int crossed = index; crossed <= head; crossed++) {
+						if (previous.isSameRail(path.get(crossed)) || previous.isOppositeRail(path.get(crossed))) return -1;
+					}
+				}
+			}
+			return head;
 		}
 	}
 }

@@ -243,6 +243,10 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
     			}
 			}
 
+		public int getRedstoneAspect(int displayedAspect, boolean isBackSide) {
+			return displayedAspect;
+		}
+
 		public void checkForRedstoneUpdate(int redstoneLevel, ObjectArrayList<String> railIds1, ObjectArrayList<String> railIds2) {
 			final int newRedstoneLevel = getOutputRedstone() ? redstoneLevel : 0;
 			if (oldRedstoneLevel != newRedstoneLevel) {
