@@ -39,12 +39,12 @@ public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk 
 	}
 
 	@Override
-	public int[] mtr$getRailNodes(int sectionY) {
+	public RailNodeIndex mtr$getRailNodeIndex() {
 		if (mtr$railNodeIndex == null) {
 			final @chunkType@ chunk = (@chunkType@) (Object) this;
 			mtr$railNodeIndex = new RailNodeIndex(@firstSectionY@, chunk.@sections@().length, this::mtr$scanRailNodes);
 		}
-		return mtr$railNodeIndex.getOrBuild(sectionY);
+		return mtr$railNodeIndex;
 	}
 
 	@Unique

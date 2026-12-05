@@ -10,6 +10,7 @@ import org.mtr.mod.Init;
 import org.mtr.mod.packet.PacketOpenBlockEntityScreen;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 
 public abstract class BlockTrainSensorBase extends BlockExtension implements BlockWithEntity {
@@ -31,7 +32,10 @@ public abstract class BlockTrainSensorBase extends BlockExtension implements Blo
 	}
 
 	public static boolean matchesFilter(World world, BlockPos pos, long routeId, double speed) {
-		final BlockEntity entity = world.getBlockEntity(pos);
+		return matchesFilter(world.getBlockEntity(pos), routeId, speed);
+	}
+
+	public static boolean matchesFilter(@Nullable BlockEntity entity, long routeId, double speed) {
 		return entity != null && entity.data instanceof BlockEntityBase && ((BlockEntityBase) entity.data).matchesFilter(routeId, speed);
 	}
 

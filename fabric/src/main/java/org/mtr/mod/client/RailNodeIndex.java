@@ -11,6 +11,7 @@ public final class RailNodeIndex {
 	private final int firstSectionY;
 	private final int[][] sections;
 	private final IntFunction<int[]> scanner;
+	private Object revision;
 
 	public RailNodeIndex(int firstSectionY, int sectionCount, IntFunction<int[]> scanner) {
 		this.firstSectionY = firstSectionY;
@@ -33,7 +34,16 @@ public final class RailNodeIndex {
 		final int index = sectionY - firstSectionY;
 		if (index >= 0 && index < sections.length) {
 			sections[index] = null;
+			revision = null;
 		}
+	}
+
+	/** Identifies this chunk's current node membership without retaining the chunk. */
+	public Object getRevision() {
+		if (revision == null) {
+			revision = new Object();
+		}
+		return revision;
 	}
 
 	/** Pack palette coordinates in YZX order, with X in the low four bits. */

@@ -61,9 +61,10 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 		final ObjectArrayList<String> railIds1 = new ObjectArrayList<>();
 		final ObjectArrayList<String> railIds2 = new ObjectArrayList<>();
 
-		for (int i = 0; i < (entity.isDoubleSided ? 2 : 1); i++) {
+		final BlockPos[] nodes = entity.getRenderNodes(world, angle);
+		for (int i = 0; i < nodes.length; i++) {
 			final float newAngle = angle + i * 180;
-			final AspectState aspectState = getAspectState(pos, newAngle + 90);
+			final AspectState aspectState = nodes[i] == null ? null : getAspectAtNode(nodes[i], newAngle + 90);
 
 			if (aspectState != null) {
 				final boolean isBackSide = i == 1;
