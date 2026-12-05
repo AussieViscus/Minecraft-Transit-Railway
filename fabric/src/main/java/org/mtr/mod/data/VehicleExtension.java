@@ -215,14 +215,18 @@ public class VehicleExtension extends Vehicle implements Utilities {
 					final BlockPos offsetBlockPos = Init.newBlockPos(headPosition.x + xOffset, headPosition.y + yOffset, headPosition.z + zOffset);
 					final BlockState blockState = clientWorld.getBlockState(offsetBlockPos);
 					final Block block = blockState.getBlock();
-					if (BlockTrainSensorBase.matchesFilter(new World(clientWorld.data), offsetBlockPos, thisRouteId, speed)) {
-						if (block.data instanceof BlockTrainRedstoneSensor && IBlock.getStatePropertySafe(blockState, BlockTrainRedstoneSensor.POWERED) < 2) {
+					final boolean triggerSensor = block.data instanceof BlockTrainRedstoneSensor && IBlock.getStatePropertySafe(blockState, BlockTrainRedstoneSensor.POWERED) < 2;
+					final boolean triggerAnnouncer = block.data instanceof BlockTrainAnnouncer && VehicleRidingMovement.isRiding(id);
+					if (!triggerSensor && !triggerAnnouncer) {
+						continue;
+					}
+
+					final BlockEntity blockEntity = clientWorld.getBlockEntity(offsetBlockPos);
+					if (BlockTrainSensorBase.matchesFilter(blockEntity, thisRouteId, speed)) {
+						if (triggerSensor) {
 							InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketTurnOnBlockEntity(offsetBlockPos));
-						} else if (block.data instanceof BlockTrainAnnouncer && VehicleRidingMovement.isRiding(id)) {
-							final BlockEntity blockEntity = clientWorld.getBlockEntity(offsetBlockPos);
-							if (blockEntity != null && blockEntity.data instanceof BlockTrainAnnouncer.BlockEntity) {
-								((BlockTrainAnnouncer.BlockEntity) blockEntity.data).announce();
-							}
+						} else if (blockEntity.data instanceof BlockTrainAnnouncer.BlockEntity) {
+							((BlockTrainAnnouncer.BlockEntity) blockEntity.data).announce();
 						}
 					}
 				}
