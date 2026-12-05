@@ -11,6 +11,7 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectImmutableList;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mod.client.Oscillation;
 import org.mtr.mod.client.ScrollingText;
+import org.mtr.mod.render.DoorwayCache;
 import org.mtr.mod.resource.DoorAnimationType;
 import org.mtr.mod.resource.Interpolation;
 import org.mtr.mod.resource.VehicleResource;
@@ -34,6 +35,7 @@ public final class PersistentVehicleData {
 	private final ObjectArrayList<VehicleSoundBase> vehicleSoundBaseList = new ObjectArrayList<>();
 	private final ObjectArrayList<ObjectArrayList<ScrollingText>> scrollingTexts = new ObjectArrayList<>();
 	private final ObjectArrayList<Oscillation> oscillations = new ObjectArrayList<>();
+	private final ObjectArrayList<DoorwayCache> doorwayCaches = new ObjectArrayList<>();
 	private final Object2ObjectOpenHashMap<String, DoorMovementInterpolation> doorMovementInterpolations = new Object2ObjectOpenHashMap<>();
 
 	public PersistentVehicleData(ObjectImmutableList<VehicleCar> immutableVehicleCars, TransportMode transportMode) {
@@ -149,9 +151,14 @@ public final class PersistentVehicleData {
 	}
 
 	public void dispose() {
+		doorwayCaches.clear();
 		for (VehicleSoundBase sounds : vehicleSoundBaseList) {
 			sounds.dispose();
 		}
+	}
+
+	public DoorwayCache getDoorwayCache(int carNumber) {
+		return getElement(doorwayCaches, carNumber, DoorwayCache::new);
 	}
 
 	private static <T> T getElement(ObjectArrayList<T> list, int index, Supplier<T> supplier) {

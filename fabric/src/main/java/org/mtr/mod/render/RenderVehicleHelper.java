@@ -7,6 +7,8 @@ import org.mtr.mod.Init;
 import org.mtr.mod.Items;
 import org.mtr.mod.block.BlockPSDAPGDoorBase;
 import org.mtr.mod.block.PlatformHelper;
+import org.mtr.mod.client.DoorwayChunk;
+import org.mtr.mod.resource.VehicleResourceCache;
 
 public class RenderVehicleHelper {
 
@@ -24,6 +26,50 @@ public class RenderVehicleHelper {
 			return false;
 		}
 
+		final DoorwayCache.Bounds bounds = getBounds(doorway, positionAndRotation);
+		boolean canOpenDoors = false;
+		for (double checkX = bounds.minX; checkX <= bounds.maxX; checkX++) {
+			for (double checkY = bounds.minY; checkY <= bounds.maxY; checkY++) {
+				for (double checkZ = bounds.minZ; checkZ <= bounds.maxZ; checkZ++) {
+					final BlockPos pos = Init.newBlockPos(checkX, checkY, checkZ);
+					final byte type = classify(clientWorld, pos);
+					if (type == DoorwayCache.GATE) {
+						updateGate(clientWorld, pos, doorValue);
+					}
+					canOpenDoors |= type != DoorwayCache.OTHER;
+				}
+			}
+		}
+		return canOpenDoors;
+	}
+
+	static void prepareDoorways(DoorwayCache cache, ClientWorld world, VehicleResourceCache resource, PositionAndRotation pose) {
+		final ClientChunkManager chunks = world.getChunkManager();
+		cache.prepare(resource.doorways, resource.doorways.size(), pose.position.x, pose.position.y, pose.position.z, pose.yaw, pose.pitch,
+				index -> getBounds(resource.doorways.get(index), pose),
+				(chunkX, chunkZ) -> {
+					final WorldChunk chunk = chunks.getWorldChunk(chunkX, chunkZ, false);
+					return chunk == null ? 0 : ((DoorwayChunk) chunk.data).mtr$getDoorwayRevision();
+				}, (x, y, z) -> classify(world, new BlockPos(x, y, z)));
+	}
+
+	static void updateGate(ClientWorld world, BlockPos pos, double value) {
+		final BlockEntity blockEntity = world.getBlockEntity(pos);
+		if (blockEntity != null && blockEntity.data instanceof BlockPSDAPGDoorBase.BlockEntityBase) {
+			((BlockPSDAPGDoorBase.BlockEntityBase) blockEntity.data).setDoorValue(value);
+		}
+	}
+
+	private static byte classify(ClientWorld world, BlockPos pos) {
+		final BlockState state = world.getBlockState(pos);
+		final Block block = state.getBlock();
+		if (block.data instanceof PlatformHelper) {
+			return DoorwayCache.PLATFORM;
+		}
+		return block.data instanceof BlockPSDAPGDoorBase && state.get(new Property<>(BlockPSDAPGDoorBase.UNLOCKED.data)) ? DoorwayCache.GATE : DoorwayCache.OTHER;
+	}
+
+	private static DoorwayCache.Bounds getBounds(Box doorway, PositionAndRotation positionAndRotation) {
 		final Vector3d doorwayPosition1 = positionAndRotation.transformForwards(new Vector3d(doorway.getMinXMapped(), doorway.getMaxYMapped(), doorway.getMinZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
 		final Vector3d doorwayPosition2 = positionAndRotation.transformForwards(new Vector3d(doorway.getMaxXMapped(), doorway.getMaxYMapped(), doorway.getMinZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
 		final Vector3d doorwayPosition3 = positionAndRotation.transformForwards(new Vector3d(doorway.getMaxXMapped(), doorway.getMaxYMapped(), doorway.getMaxZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
@@ -34,28 +80,7 @@ public class RenderVehicleHelper {
 		final double maxY = Math.max(Math.max(doorwayPosition1.getYMapped(), doorwayPosition2.getYMapped()), Math.max(doorwayPosition3.getYMapped(), doorwayPosition4.getYMapped()));
 		final double minZ = Math.min(Math.min(doorwayPosition1.getZMapped(), doorwayPosition2.getZMapped()), Math.min(doorwayPosition3.getZMapped(), doorwayPosition4.getZMapped()));
 		final double maxZ = Math.max(Math.max(doorwayPosition1.getZMapped(), doorwayPosition2.getZMapped()), Math.max(doorwayPosition3.getZMapped(), doorwayPosition4.getZMapped()));
-		boolean canOpenDoors = false;
-
-		for (double checkX = minX - CHECK_DOOR_RADIUS_XZ; checkX <= maxX + CHECK_DOOR_RADIUS_XZ; checkX++) {
-			for (double checkY = minY - CHECK_DOOR_RADIUS_Y; checkY <= maxY + CHECK_DOOR_RADIUS_Y; checkY++) {
-				for (double checkZ = minZ - CHECK_DOOR_RADIUS_XZ; checkZ <= maxZ + CHECK_DOOR_RADIUS_XZ; checkZ++) {
-					final BlockPos checkPos = Init.newBlockPos(checkX, checkY, checkZ);
-					final BlockState blockState = clientWorld.getBlockState(checkPos);
-					final Block block = blockState.getBlock();
-					if (block.data instanceof PlatformHelper) {
-						canOpenDoors = true;
-					} else if (block.data instanceof BlockPSDAPGDoorBase && blockState.get(new Property<>(BlockPSDAPGDoorBase.UNLOCKED.data))) {
-						canOpenDoors = true;
-						final BlockEntity blockEntity = clientWorld.getBlockEntity(checkPos);
-						if (blockEntity != null && blockEntity.data instanceof BlockPSDAPGDoorBase.BlockEntityBase) {
-							((BlockPSDAPGDoorBase.BlockEntityBase) blockEntity.data).setDoorValue(doorValue);
-						}
-					}
-				}
-			}
-		}
-
-		return canOpenDoors;
+		return new DoorwayCache.Bounds(minX - CHECK_DOOR_RADIUS_XZ, maxX + CHECK_DOOR_RADIUS_XZ, minY - CHECK_DOOR_RADIUS_Y, maxY + CHECK_DOOR_RADIUS_Y, minZ - CHECK_DOOR_RADIUS_XZ, maxZ + CHECK_DOOR_RADIUS_XZ);
 	}
 
 	public static double getDoorBlockedAmount(Box doorway, double playerX, double playerY, double playerZ) {
