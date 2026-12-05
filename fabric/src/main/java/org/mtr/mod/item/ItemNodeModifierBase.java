@@ -67,16 +67,14 @@ public abstract class ItemNodeModifierBase extends ItemBlockClickingBase {
 	protected boolean clickCondition(ItemUsageContext context) {
 		final World world = context.getWorld();
 		final Block blockStart = world.getBlockState(context.getBlockPos()).getBlock();
-		if (blockStart.data instanceof BlockNode) {
-			final BlockNode blockNode = (BlockNode) blockStart.data;
-			if (blockNode.transportMode == TransportMode.AIRPLANE) {
-				return forAirplaneNode;
-			} else {
-				return blockNode.transportMode.continuousMovement ? forContinuousMovementNode : forNonContinuousMovementNode;
-			}
-		} else {
-			return false;
+		return blockStart.data instanceof BlockNode && canConnectToNode((BlockNode) blockStart.data);
+	}
+
+	protected boolean canConnectToNode(BlockNode blockNode) {
+		if (blockNode.transportMode == TransportMode.AIRPLANE) {
+			return forAirplaneNode;
 		}
+		return blockNode.transportMode.continuousMovement ? forContinuousMovementNode : forNonContinuousMovementNode;
 	}
 
 	protected abstract void onConnect(World world, ItemStack stack, TransportMode transportMode, BlockState stateStart, BlockState stateEnd, BlockPos posStart, BlockPos posEnd, Angle facingStart, Angle facingEnd, @Nullable ServerPlayerEntity player);

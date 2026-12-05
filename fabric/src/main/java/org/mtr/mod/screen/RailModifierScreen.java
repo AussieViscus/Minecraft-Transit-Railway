@@ -28,6 +28,7 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension buttonShape;
 	private final ButtonWidgetExtension buttonStyle;
 	private final ButtonWidgetExtension buttonStyleFlip;
+	private final ButtonWidgetExtension buttonRouteMarker;
 	private final ButtonWidgetExtension buttonMinus2;
 	private final ButtonWidgetExtension buttonMinus1;
 	private final ButtonWidgetExtension buttonMinus0;
@@ -75,6 +76,13 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 				MinecraftClient.getInstance().openScreen(null);
 			}
 		});
+		buttonRouteMarker = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, (rail != null && rail.isRouteMarker() ? TranslationProvider.GUI_MTR_REMOVE_ROUTE_MARKER : TranslationProvider.GUI_MTR_MARK_FOR_ROUTES).getMutableText(), button -> {
+			if (rail != null && rail.canBeRouteMarker()) {
+				final UpdateDataRequest request = new UpdateDataRequest(MinecraftClientData.getInstance()).setRouteMarker(rail.getHexId(), !rail.isRouteMarker());
+				InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(request));
+				MinecraftClient.getInstance().openScreen(null);
+			}
+		});
 		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
 		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
 		buttonMinus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-0.1"), button -> update(radius - 0.1, true));
@@ -93,6 +101,7 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		IDrawing.setPositionAndWidth(buttonShape, xStart, 0, SQUARE_SIZE * 6);
 		IDrawing.setPositionAndWidth(buttonStyle, xStart + buttonsWidth - SQUARE_SIZE * 6, 0, SQUARE_SIZE * 3);
 		IDrawing.setPositionAndWidth(buttonStyleFlip, xStart + buttonsWidth - SQUARE_SIZE * 3, 0, SQUARE_SIZE * 3);
+		IDrawing.setPositionAndWidth(buttonRouteMarker, TEXT_PADDING, height - SQUARE_SIZE - TEXT_PADDING, SQUARE_SIZE * 8);
 		IDrawing.setPositionAndWidth(buttonMinus2, xStart, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
 		IDrawing.setPositionAndWidth(buttonMinus1, xStart + SQUARE_SIZE * 2, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
 		IDrawing.setPositionAndWidth(buttonMinus0, xStart + SQUARE_SIZE * 4, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
@@ -104,6 +113,9 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		addChild(new ClickableWidget(buttonShape));
 		addChild(new ClickableWidget(buttonStyle));
 		addChild(new ClickableWidget(buttonStyleFlip));
+		if (rail != null && rail.canBeRouteMarker()) {
+			addChild(new ClickableWidget(buttonRouteMarker));
+		}
 		addChild(new ClickableWidget(buttonMinus2));
 		addChild(new ClickableWidget(buttonMinus1));
 		addChild(new ClickableWidget(buttonMinus0));

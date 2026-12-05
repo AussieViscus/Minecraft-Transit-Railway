@@ -26,7 +26,8 @@ public enum RailType implements IGui {
 	STONE2(50, MapColor.getGreenMapped(), false, true, true, Rail.Shape.QUADRATIC),
 	EMERALD2(70, MapColor.getBlueMapped(), false, true, true, Rail.Shape.QUADRATIC),
 	SMELTEDIRON(90, MapColor.getLightGrayMapped(), false, true, true, Rail.Shape.QUADRATIC),
-	SLOWOBSIDIAN(110, MapColor.getBlackMapped(), false, true, true, Rail.Shape.QUADRATIC);
+	SLOWOBSIDIAN(110, MapColor.getBlackMapped(), false, true, true, Rail.Shape.QUADRATIC),
+	ROUTE_MARKER(300, MapColor.getMagentaMapped(), false, true, true, Rail.Shape.QUADRATIC);
 
 	public final int speedLimit;
 	public final int color;
@@ -53,6 +54,8 @@ public enum RailType implements IGui {
 			return TURN_BACK.color;
 		} else if (rail.canConnectRemotely()) {
 			return RUNWAY.color;
+		} else if (rail.isRouteMarker()) {
+			return ROUTE_MARKER.color;
 		} else {
 			for (final RailType railType : values()) {
 				if (railType.speedLimit == Math.max(rail.getSpeedLimitKilometersPerHour(false), rail.getSpeedLimitKilometersPerHour(true))) {

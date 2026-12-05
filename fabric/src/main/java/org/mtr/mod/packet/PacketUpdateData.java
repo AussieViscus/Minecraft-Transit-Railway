@@ -59,7 +59,11 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 	}
 
 	public static void sendDirectlyToServerRail(ServerWorld serverWorld, Rail rail) {
-		new PacketUpdateData(new UpdateDataRequest(new MinecraftClientData()).addRail(rail)).runServerOutbound(serverWorld, null);
+		final UpdateDataRequest request = new UpdateDataRequest(new MinecraftClientData()).addRail(rail);
+		if (rail.isRouteMarker()) {
+			request.setRouteMarker(rail.getHexId(), true);
+		}
+		new PacketUpdateData(request).runServerOutbound(serverWorld, null);
 	}
 
 	public static void sendDirectlyToServerSignalModification(ServerWorld serverWorld, SignalModification signalModification) {

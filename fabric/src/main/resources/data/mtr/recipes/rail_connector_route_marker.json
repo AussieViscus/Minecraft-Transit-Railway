@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		{
+			"item": "mtr:rail_connector_300"
+		},
+		{
+			"item": "minecraft:map"
+		}
+	],
+	"result": {
+		"item": "mtr:rail_connector_route_marker"
+	}
+}
