@@ -24,6 +24,8 @@ import org.mtr.mod.block.PlatformHelper;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.client.RailNodeChunk;
+import org.mtr.mod.client.RailNodeIndex;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.data.RailType;
@@ -38,7 +40,6 @@ import org.mtr.mod.resource.RailResource;
 
 import javax.annotation.Nullable;
 import java.util.Collections;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 public class RenderRails implements IGui {
@@ -188,19 +189,28 @@ public class RenderRails implements IGui {
 			// Render nodes
 			MinecraftClientData.getInstance().positionsToRail.keySet().forEach(position -> {
 				final BlockPos blockPos = Init.positionToBlockPos(position);
-				renderNode(clientWorld.getBlockState(blockPos), blockPos, () -> true, GraphicsHolder.getDefaultLight());
+				final BlockState state = clientWorld.getBlockState(blockPos);
+				if (state.getBlock().data instanceof BlockNode) {
+					renderNode(state, blockPos, GraphicsHolder.getDefaultLight());
+				}
 			});
 
-			// Render nodes with the connected block state but isn't actually connected
-			for (int x = -INVALID_NODE_CHECK_RADIUS; x <= INVALID_NODE_CHECK_RADIUS; x++) {
-				for (int y = -INVALID_NODE_CHECK_RADIUS; y <= INVALID_NODE_CHECK_RADIUS; y++) {
-					for (int z = -INVALID_NODE_CHECK_RADIUS; z <= INVALID_NODE_CHECK_RADIUS; z++) {
-						final BlockPos blockPos = clientPlayerEntity.getBlockPos().add(x, y, z);
-						final BlockState blockState = clientWorld.getBlockState(blockPos);
-						renderNode(blockState, blockPos, () -> blockState.get(new Property<>(BlockNode.IS_CONNECTED.data)) && !MinecraftClientData.getInstance().positionsToRail.containsKey(Init.blockPosToPosition(blockPos)), MainRenderer.getFlashingLight());
+			// Flash nodes that say they are connected but have no rail in the client graph.
+			final BlockPos center = clientPlayerEntity.getBlockPos();
+			final ClientChunkManager chunks = clientWorld.getChunkManager();
+			final int flashingLight = MainRenderer.getFlashingLight();
+			RailNodeIndex.forEachNearby(center.getX(), center.getY(), center.getZ(), INVALID_NODE_CHECK_RADIUS, (chunkX, chunkZ) -> {
+				final WorldChunk chunk = chunks.getWorldChunk(chunkX, chunkZ, false);
+				return chunk == null ? null : (RailNodeChunk) chunk.data;
+			}, (x, y, z) -> {
+				final BlockPos blockPos = new BlockPos(x, y, z);
+				if (!MinecraftClientData.getInstance().positionsToRail.containsKey(Init.blockPosToPosition(blockPos))) {
+					final BlockState state = clientWorld.getBlockState(blockPos);
+					if (state.getBlock().data instanceof BlockNode && state.get(new Property<>(BlockNode.IS_CONNECTED.data))) {
+						renderNode(state, blockPos, flashingLight);
 					}
 				}
-			}
+			});
 		}
 
 		if (!OptimizedRenderer.renderingShadows()) {
@@ -335,16 +345,14 @@ public class RenderRails implements IGui {
 		}, interval, offsetRadius1, offsetRadius2);
 	}
 
-	private static void renderNode(BlockState blockState, BlockPos blockPos, BooleanSupplier shouldRender, int light) {
-		if (blockState.getBlock().data instanceof BlockNode && shouldRender.getAsBoolean()) {
-			final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(blockPos.getX() + 0.5, blockPos.getY(), blockPos.getZ() + 0.5);
-			storedMatrixTransformations.add(graphicsHolder -> {
-				graphicsHolder.rotateYDegrees((blockState.get(new Property<>(BlockNode.FACING.data)) ? -90 : 0) + (blockState.get(new Property<>(BlockNode.IS_45.data)) ? -45 : 0) + (blockState.get(new Property<>(BlockNode.IS_22_5.data)) ? -22.5F : 0));
-				graphicsHolder.scale(4, 0.5F, 0.5F);
-				graphicsHolder.translate(-0.5, 0, -0.5);
-			});
-			MODEL_SMALL_CUBE.render(storedMatrixTransformations, light);
-		}
+	private static void renderNode(BlockState blockState, BlockPos blockPos, int light) {
+		final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(blockPos.getX() + 0.5, blockPos.getY(), blockPos.getZ() + 0.5);
+		storedMatrixTransformations.add(graphicsHolder -> {
+			graphicsHolder.rotateYDegrees((blockState.get(new Property<>(BlockNode.FACING.data)) ? -90 : 0) + (blockState.get(new Property<>(BlockNode.IS_45.data)) ? -45 : 0) + (blockState.get(new Property<>(BlockNode.IS_22_5.data)) ? -22.5F : 0));
+			graphicsHolder.scale(4, 0.5F, 0.5F);
+			graphicsHolder.translate(-0.5, 0, -0.5);
+		});
+		MODEL_SMALL_CUBE.render(storedMatrixTransformations, light);
 	}
 
 	private static void renderRailStats(BlockPos renderPos, @Nullable BlockPos otherPos, double railLength, double closerRadius, double otherRadius) {

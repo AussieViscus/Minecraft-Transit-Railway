@@ -1,0 +1,62 @@
+package org.mtr.mixin;
+
+import @chunkPackage@.@chunkType@;
+import @chunkPackage@.@sectionType@;
+import @positionPackage@.BlockPos;
+import @statePackage@.BlockState;
+import org.mtr.mod.block.BlockNode;
+import org.mtr.mod.client.RailNodeChunk;
+import org.mtr.mod.client.RailNodeIndex;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(@chunkType@.class)
+public abstract class RailNodeChunkMixin implements RailNodeChunk {
+
+	@Unique
+	private RailNodeIndex mtr$railNodeIndex;
+
+	@Override
+	public int[] mtr$getRailNodes(int sectionY) {
+		if (mtr$railNodeIndex == null) {
+			final @chunkType@ chunk = (@chunkType@) (Object) this;
+			mtr$railNodeIndex = new RailNodeIndex(@firstSectionY@, chunk.@sections@().length, this::mtr$scanRailNodes);
+		}
+		return mtr$railNodeIndex.getOrBuild(sectionY);
+	}
+
+	@Unique
+	private int[] mtr$scanRailNodes(int sectionY) {
+		final @chunkType@ chunk = (@chunkType@) (Object) this;
+		// Debug worlds synthesize block states independently of section palettes.
+		if (chunk.@debugWorld@) {
+			final int startX = chunk.getPos().x << 4;
+			final int startZ = chunk.getPos().z << 4;
+			final int startY = sectionY << 4;
+			return RailNodeIndex.scan((x, y, z) -> chunk.getBlockState(new BlockPos(startX + x, startY + y, startZ + z)).getBlock() instanceof BlockNode);
+		}
+		final @sectionType@ section = chunk.@sections@()[@sectionIndex@];
+		if (section == null || !section.@paletteMatches@(state -> state.getBlock() instanceof BlockNode)) {
+			return RailNodeIndex.EMPTY;
+		}
+		return RailNodeIndex.scan((x, y, z) -> section.getBlockState(x, y, z).getBlock() instanceof BlockNode);
+	}
+
+	@Inject(method = "setBlockState", at = @At("RETURN"))
+	private void mtr$onBlockChanged(BlockPos pos, BlockState state, boolean moved, CallbackInfoReturnable<BlockState> callback) {
+		final BlockState previous = callback.getReturnValue();
+		if (mtr$railNodeIndex != null && previous != null && (previous.getBlock() instanceof BlockNode) != (state.getBlock() instanceof BlockNode)) {
+			mtr$railNodeIndex.invalidate(pos.getY() >> 4);
+		}
+	}
+
+	// A chunk-data packet may replace the palettes in an already loaded chunk.
+	@Inject(method = "@loadFromPacket@", at = @At("RETURN"))
+	private void mtr$onChunkData(CallbackInfo callback) {
+		mtr$railNodeIndex = null;
+	}
+}
