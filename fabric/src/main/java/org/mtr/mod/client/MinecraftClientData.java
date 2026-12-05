@@ -15,12 +15,10 @@ import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.data.PersistentVehicleData;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.render.RailRenderGeometry;
-import org.mtr.mod.render.RenderVehicles;
 import org.mtr.mod.screen.DashboardListItem;
 
 import javax.annotation.Nullable;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -37,10 +35,7 @@ public final class MinecraftClientData extends ClientData {
 	public final ObjectArrayList<DashboardListItem> railActions = new ObjectArrayList<>();
 
 	private final LongAVLTreeSet routeIdsWithDisabledAnnouncements = new LongAVLTreeSet();
-	private final Object2IntOpenHashMap<UUID> riderCounts = new Object2IntOpenHashMap<>();
 
-	// Vehicle paths use the rail shape and speed sent by the simulator, even outside loaded chunks.
-	private static final ClientData EMPTY_PATH_NETWORK = new ClientData();
 	private static MinecraftClientData instance = new MinecraftClientData();
 	private static MinecraftClientData dashboardInstance = new MinecraftClientData();
 
@@ -61,7 +56,14 @@ public final class MinecraftClientData extends ClientData {
 		checkAndRemoveFromMap(vehicleIdToPersistentVehicleData, vehicles, NameColorDataBase::getId);
 
 		checkAndRemoveFromMap(liftWrapperList, lifts, Lift::getId);
-		lifts.forEach(this::updateLiftWrapper);
+		lifts.forEach(lift -> {
+			final LiftWrapper liftWrapper = liftWrapperList.get(lift.getId());
+			if (liftWrapper == null) {
+				liftWrapperList.put(lift.getId(), new LiftWrapper(lift));
+			} else {
+				liftWrapper.lift = lift;
+			}
+		});
 
 		checkAndRemoveFromMap(railWrapperList, rails, Rail::getHexId);
 		positionsToRail.forEach((startPosition, railMap) -> railMap.forEach((endPosition, rail) -> {
@@ -76,53 +78,6 @@ public final class MinecraftClientData extends ClientData {
 		}));
 
 		simplifiedRoutes.forEach(simplifiedRoute -> simplifiedRouteIdMap.put(simplifiedRoute.getId(), simplifiedRoute));
-	}
-
-	public void updateVehicleCaches(@Nullable VehicleExtension previous, @Nullable VehicleExtension current) {
-		if (current != null) {
-			PathData.writePathCache(current.vehicleExtraData.immutablePath, EMPTY_PATH_NETWORK, current.getTransportMode());
-			current.vehicleExtraData.iterateRidingEntities(rider -> {
-				if (riderCounts.addTo(rider.uuid, 1) == 0) {
-					EntityHelper.HIDDEN_PLAYERS.add(rider.uuid);
-				}
-			});
-		}
-
-		if (previous != null) {
-			previous.vehicleExtraData.iterateRidingEntities(rider -> {
-				if (riderCounts.addTo(rider.uuid, -1) == 1) {
-					riderCounts.removeInt(rider.uuid);
-					EntityHelper.HIDDEN_PLAYERS.remove(rider.uuid);
-				}
-			});
-			if (current == null) {
-				previous.dispose();
-				vehicleIdToPersistentVehicleData.remove(previous.getId());
-			}
-		}
-	}
-
-	public void removeDismountedPlayerInterpolations() {
-		RenderVehicles.RIDING_PLAYER_INTERPOLATIONS.removeIf(interpolation -> !riderCounts.containsKey(interpolation.uuid));
-	}
-
-	public void updateLiftCaches(@Nullable Lift previous, @Nullable Lift current) {
-		if (current != null) {
-			liftIdMap.put(current.getId(), current);
-			updateLiftWrapper(current);
-		} else if (previous != null) {
-			liftIdMap.remove(previous.getId());
-			liftWrapperList.remove(previous.getId());
-		}
-	}
-
-	private void updateLiftWrapper(Lift lift) {
-		final LiftWrapper liftWrapper = liftWrapperList.get(lift.getId());
-		if (liftWrapper == null) {
-			liftWrapperList.put(lift.getId(), new LiftWrapper(lift));
-		} else {
-			liftWrapper.lift = lift;
-		}
 	}
 
 	@Nullable
@@ -189,8 +144,6 @@ public final class MinecraftClientData extends ClientData {
 	}
 
 	public static void reset() {
-		EntityHelper.HIDDEN_PLAYERS.clear();
-		RenderVehicles.RIDING_PLAYER_INTERPOLATIONS.clear();
 		MinecraftClientData.instance = new MinecraftClientData();
 		MinecraftClientData.dashboardInstance = new MinecraftClientData();
 	}

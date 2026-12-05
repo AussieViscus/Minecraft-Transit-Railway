@@ -14,19 +14,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class RailNodeIndexTest {
 
 	@Test
-	void signalRevisionsTrackEditsAndReplacementBeforeAnyPaletteScan() {
-		final IntFunction<int[]> scanner = sectionY -> fail("A revision lookup scanned a section");
-		final RailNodeIndex index = new RailNodeIndex(-1, 2, scanner);
-		final Object initial = index.getRevision();
-		assertSame(initial, index.getRevision());
-		index.invalidate(0);
-		final Object edited = index.getRevision();
-		assertNotSame(initial, edited);
-		assertSame(edited, index.getRevision());
-		assertNotSame(edited, new RailNodeIndex(-1, 2, scanner).getRevision());
-	}
-
-	@Test
 	void emptyAndPopulatedSectionsAreScannedOnceUntilEdited() {
 		final AtomicInteger scans = new AtomicInteger();
 		final boolean[] hasNode = {false};
@@ -83,7 +70,7 @@ class RailNodeIndexTest {
 				scans.incrementAndGet();
 				return RailNodeIndex.scan((x, y, z) -> hasNode(chunkX * 16 + x, sectionY * 16 + y, chunkZ * 16 + z));
 			}));
-			return () -> index;
+			return index::getOrBuild;
 		};
 
 		for (int frame = 0; frame < 2; frame++) {

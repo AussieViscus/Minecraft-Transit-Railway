@@ -3,7 +3,7 @@ package org.mtr.mod.resource;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.serializer.ReaderBase;
 import org.mtr.core.tool.Utilities;
-import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import org.mtr.libraries.it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.*;
 import org.mtr.mapping.holder.Box;
 import org.mtr.mapping.holder.MutableText;
@@ -34,7 +34,8 @@ public final class VehicleResource extends VehicleResourceSchema {
 	public final boolean shouldPreload;
 	@Nullable
 	private final LegacyVehicleSupplier<ObjectArrayList<VehicleModel>> extraModelsSupplier;
-	private final Long2ObjectOpenHashMap<CachedResource<VehicleModels>> cachedVehicleResource = new Long2ObjectOpenHashMap<>();
+	private final Int2ObjectAVLTreeMap<Int2ObjectAVLTreeMap<ObjectArrayList<VehicleModel>>> allModels = new Int2ObjectAVLTreeMap<>();
+	private final Int2ObjectAVLTreeMap<Int2ObjectAVLTreeMap<CachedResource<CachedResource<CachedResource<VehicleResourceCacheHolder>>>>> cachedVehicleResource = new Int2ObjectAVLTreeMap<>();
 
 	private static final boolean[][] CHRISTMAS_LIGHT_STAGES = {
 			{true, false, false, false},
@@ -196,21 +197,11 @@ public final class VehicleResource extends VehicleResourceSchema {
 
 	@Nullable
 	public VehicleResourceCache getCachedVehicleResource(int carNumber, int totalCars, boolean force) {
-		final long key = getModelKey(carNumber, totalCars);
-		final CachedResource<VehicleModels> cache = cachedVehicleResource.get(key);
-		final VehicleModels data1;
-		if (cache == null) {
-			if (!CachedResource.canFetch(force)) {
-				return null;
-			}
-			final CachedResource<VehicleModels> newCache = cachedVehicleResourceInitializer(carNumber, totalCars, force, key);
-			data1 = newCache.getData(force);
-			cachedVehicleResource.put(key, newCache);
-		} else {
-			data1 = cache.getData(force);
-		}
+		final int newCarNumber = extraModelsSupplier == null ? 0 : carNumber;
+		final int newTotalCars = extraModelsSupplier == null ? 0 : totalCars;
+		final CachedResource<CachedResource<VehicleResourceCacheHolder>> data1 = cachedVehicleResource.computeIfAbsent(newCarNumber, key -> new Int2ObjectAVLTreeMap<>()).computeIfAbsent(newTotalCars, key -> cachedVehicleResourceInitializer(newCarNumber, newTotalCars, force)).getData(force);
 		if (data1 != null) {
-			final CachedResource<VehicleResourceCacheHolder> data2 = data1.cache.getData(force);
+			final CachedResource<VehicleResourceCacheHolder> data2 = data1.getData(force);
 			if (data2 != null) {
 				final VehicleResourceCacheHolder data3 = data2.getData(force);
 				if (data3 != null) {
@@ -374,14 +365,8 @@ public final class VehicleResource extends VehicleResourceSchema {
 		if (extraModelsSupplier == null) {
 			return models;
 		} else {
-			final CachedResource<VehicleModels> cache = cachedVehicleResource.get(getModelKey(carNumber, totalCars));
-			final VehicleModels vehicleModels = cache == null ? null : cache.getIfPresent();
-			return vehicleModels == null ? new ObjectArrayList<>() : vehicleModels.allModels;
+			return allModels.getOrDefault(carNumber, new Int2ObjectAVLTreeMap<>()).getOrDefault(totalCars, new ObjectArrayList<>());
 		}
-	}
-
-	private long getModelKey(int carNumber, int totalCars) {
-		return extraModelsSupplier == null ? 0 : ((long) carNumber << 32) | (totalCars & 0xFFFFFFFFL);
 	}
 
 	public static boolean matchesCondition(VehicleExtension vehicle, PartCondition partCondition, boolean noOpenDoorways) {
@@ -410,10 +395,12 @@ public final class VehicleResource extends VehicleResourceSchema {
 		});
 	}
 
-	private CachedResource<VehicleModels> cachedVehicleResourceInitializer(int carNumber, int totalCars, boolean force, long key) {
+	private CachedResource<CachedResource<CachedResource<VehicleResourceCacheHolder>>> cachedVehicleResourceInitializer(int carNumber, int totalCars, boolean force) {
 		final int modelLifespan = shouldPreload ? Integer.MAX_VALUE : VehicleModel.MODEL_LIFESPAN;
 		return new CachedResource<>(() -> {
-			final ObjectArrayList<VehicleModel> allModelsList = new ObjectArrayList<>(models);
+			final ObjectArrayList<VehicleModel> allModelsList = allModels.computeIfAbsent(carNumber, key -> new Int2ObjectAVLTreeMap<>()).computeIfAbsent(totalCars, key -> new ObjectArrayList<>());
+			allModelsList.clear();
+			allModelsList.addAll(models);
 
 			if (extraModelsSupplier != null) {
 				final long startMillis = System.currentTimeMillis();
@@ -429,7 +416,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 			modelsToInitialize.addAll(bogie1Models);
 			modelsToInitialize.addAll(bogie2Models);
 
-			return new VehicleModels(allModelsList, new CachedResource<>(() -> {
+			return new CachedResource<>(() -> {
 				for (final VehicleModel vehicleModel : modelsToInitialize) {
 					final DynamicVehicleModel dynamicVehicleModel = vehicleModel.cachedModel.getData(force);
 					if (dynamicVehicleModel == null) {
@@ -474,8 +461,8 @@ public final class VehicleResource extends VehicleResourceSchema {
 					final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsBogie2 = writeToOptimizedModels(materialGroupsBogie2Model, objModelsBogie2Model, modelLifespan);
 					return new VehicleResourceCacheHolder(new ObjectImmutableList<>(floors), new ObjectImmutableList<>(doorways), optimizedModels, optimizedModelsDoorsClosed, optimizedModelsBogie1, optimizedModelsBogie2);
 				}, modelLifespan);
-			}, modelLifespan));
-		}, modelLifespan, () -> cachedVehicleResource.remove(key));
+			}, modelLifespan);
+		}, modelLifespan);
 	}
 
 	private Supplier<VehicleSoundBase> createVehicleSoundBaseInitializer() {
@@ -572,17 +559,6 @@ public final class VehicleResource extends VehicleResourceSchema {
 				consumer.accept(dynamicVehicleModel);
 			}
 		});
-	}
-
-	private static final class VehicleModels {
-
-		private final ObjectArrayList<VehicleModel> allModels;
-		private final CachedResource<CachedResource<VehicleResourceCacheHolder>> cache;
-
-		private VehicleModels(ObjectArrayList<VehicleModel> allModels, CachedResource<CachedResource<VehicleResourceCacheHolder>> cache) {
-			this.allModels = allModels;
-			this.cache = cache;
-		}
 	}
 
 	private static class VehicleResourceCacheHolder {

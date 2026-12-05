@@ -1,6 +1,7 @@
 package org.mtr.mod.packet;
 
 import org.mtr.core.data.NameColorDataBase;
+import org.mtr.core.data.PathData;
 import org.mtr.core.operation.VehicleLiftResponse;
 import org.mtr.core.serializer.JsonReader;
 import org.mtr.core.serializer.ReaderBase;
@@ -8,19 +9,21 @@ import org.mtr.core.serializer.SerializedDataBase;
 import org.mtr.core.serializer.WriterBase;
 import org.mtr.core.servlet.OperationProcessor;
 import org.mtr.core.tool.Utilities;
-import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArraySet;
+import org.mtr.mapping.mapper.EntityHelper;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
+import org.mtr.mod.render.RenderVehicles;
 
 import javax.annotation.Nonnull;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongConsumer;
+import java.util.function.ToLongFunction;
 
 public final class PacketUpdateVehiclesLifts extends PacketRequestResponseBase {
 
@@ -40,15 +43,26 @@ public final class PacketUpdateVehiclesLifts extends PacketRequestResponseBase {
 	protected void runClientInbound(JsonReader jsonReader) {
 		final MinecraftClientData minecraftClientData = MinecraftClientData.getInstance();
 		final VehicleLiftResponse vehicleLiftResponse = new VehicleLiftResponse(jsonReader, minecraftClientData);
-		if (updateVehiclesOrLifts(minecraftClientData.vehicles, vehicleLiftResponse::iterateVehiclesToKeep, vehicleLiftResponse::iterateVehiclesToUpdate, vehicleUpdate -> new VehicleExtension(vehicleUpdate, minecraftClientData), minecraftClientData::updateVehicleCaches)) {
-			minecraftClientData.removeDismountedPlayerInterpolations();
-		}
-		updateVehiclesOrLifts(minecraftClientData.lifts, vehicleLiftResponse::iterateLiftsToKeep, vehicleLiftResponse::iterateLiftsToUpdate, Function.identity(), minecraftClientData::updateLiftCaches);
+		final boolean hasUpdate1 = updateVehiclesOrLifts(minecraftClientData.vehicles, vehicleLiftResponse::iterateVehiclesToKeep, vehicleLiftResponse::iterateVehiclesToUpdate, VehicleExtension::dispose, vehicleUpdate -> vehicleUpdate.getVehicle().getId(), vehicleUpdate -> new VehicleExtension(vehicleUpdate, minecraftClientData));
+		final boolean hasUpdate2 = updateVehiclesOrLifts(minecraftClientData.lifts, vehicleLiftResponse::iterateLiftsToKeep, vehicleLiftResponse::iterateLiftsToUpdate, (removedLift) -> {
+		}, NameColorDataBase::getId, lift -> lift);
 
 		vehicleLiftResponse.iterateSignalBlockUpdates(signalBlockUpdate -> {
 			minecraftClientData.railIdToPreBlockedSignalColors.put(signalBlockUpdate.getRailId(), signalBlockUpdate.getPreBlockedSignalColors());
 			minecraftClientData.railIdToCurrentlyBlockedSignalColors.put(signalBlockUpdate.getRailId(), signalBlockUpdate.getCurrentlyBlockedSignalColors());
 		});
+
+		if (hasUpdate1 || hasUpdate2) {
+			if (hasUpdate1) {
+				EntityHelper.HIDDEN_PLAYERS.clear();
+				minecraftClientData.vehicles.forEach(vehicle -> {
+					PathData.writePathCache(vehicle.vehicleExtraData.immutablePath, new MinecraftClientData(), vehicle.getTransportMode());
+					vehicle.vehicleExtraData.iterateRidingEntities(vehicleRidingEntity -> EntityHelper.HIDDEN_PLAYERS.add(vehicleRidingEntity.uuid));
+				});
+				RenderVehicles.RIDING_PLAYER_INTERPOLATIONS.removeIf(ridingPlayerInterpolation -> EntityHelper.HIDDEN_PLAYERS.stream().noneMatch(uuid -> uuid.equals(ridingPlayerInterpolation.uuid)));
+			}
+			minecraftClientData.sync();
+		}
 	}
 
 	@Override
@@ -80,30 +94,29 @@ public final class PacketUpdateVehiclesLifts extends PacketRequestResponseBase {
 		return PacketRequestResponseBase.ResponseType.NONE;
 	}
 
-	private static <T extends NameColorDataBase, U> boolean updateVehiclesOrLifts(ObjectArraySet<T> dataSet, Consumer<LongConsumer> iterateKeep, Consumer<Consumer<U>> iterateUpdate, Function<U, T> createInstance, BiConsumer<T, T> onChange) {
-		final LongOpenHashSet keepIds = new LongOpenHashSet();
+	private static <T extends NameColorDataBase, U> boolean updateVehiclesOrLifts(ObjectArraySet<T> dataSet, Consumer<LongConsumer> iterateKeep, Consumer<Consumer<U>> iterateUpdate, Consumer<T> onRemove, ToLongFunction<U> getId, Function<U, T> createInstance) {
+		final LongAVLTreeSet keepIds = new LongAVLTreeSet();
 		iterateKeep.accept(keepIds::add);
 
-		final Long2ObjectLinkedOpenHashMap<T> updates = new Long2ObjectLinkedOpenHashMap<>();
-		iterateUpdate.accept(update -> {
-			final T item = createInstance.apply(update);
-			updates.put(item.getId(), item);
+		final LongAVLTreeSet updateIds = new LongAVLTreeSet();
+		final ObjectArrayList<U> dataSetToUpdate = new ObjectArrayList<>();
+		iterateUpdate.accept(dataToUpdate -> {
+			dataSetToUpdate.add(dataToUpdate);
+			updateIds.add(getId.applyAsLong(dataToUpdate));
 		});
 
-		final Long2ObjectOpenHashMap<T> previousItems = new Long2ObjectOpenHashMap<>();
+		final Long2ObjectOpenHashMap<T> removedItems = new Long2ObjectOpenHashMap<>();
 		final boolean itemRemoved = dataSet.removeIf(data -> {
-			if (keepIds.contains(data.getId()) && !updates.containsKey(data.getId())) {
-				return false;
+			boolean shouldBeRemoved = !keepIds.contains(data.getId());
+			if (shouldBeRemoved) {
+				removedItems.put(data.getId(), data);
 			}
-			previousItems.put(data.getId(), data);
-			return true;
+			return shouldBeRemoved || updateIds.contains(data.getId());
 		});
-		for (final T item : updates.values()) {
-			dataSet.add(item);
-			onChange.accept(previousItems.remove(item.getId()), item);
-		}
-		previousItems.values().forEach(item -> onChange.accept(item, null));
+		dataSetToUpdate.forEach(dataToUpdate -> dataSet.add(createInstance.apply(dataToUpdate)));
+		dataSet.forEach(e -> removedItems.remove(e.getId()));
+		removedItems.values().forEach(onRemove);
 
-		return itemRemoved || !updates.isEmpty();
+		return !dataSetToUpdate.isEmpty() || itemRemoved;
 	}
 }

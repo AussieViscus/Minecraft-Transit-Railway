@@ -209,12 +209,8 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		if (vehicle == null || VehicleResource.matchesCondition(vehicle, condition, openDoorways.isEmpty())) {
 			switch (type) {
 				case NORMAL:
-					final boolean optimized = OptimizedRenderer.hasOptimizedRendering();
-					if (optimized && openDoorways.isEmpty()) {
-						return; // The baked car mesh already includes the closed doors.
-					}
 					final ObjectIntImmutablePair<QueuedRenderLayer> renderProperties = getRenderProperties(renderStage, light, vehicle);
-					if (optimized) {
+					if (OptimizedRenderer.hasOptimizedRendering()) {
 						MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, renderProperties, openDoorways, light, graphicsHolder, offset));
 					} else {
 						MainRenderer.scheduleRender(texture, false, renderProperties.left(), (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, renderProperties, openDoorways, light, graphicsHolder, offset));
