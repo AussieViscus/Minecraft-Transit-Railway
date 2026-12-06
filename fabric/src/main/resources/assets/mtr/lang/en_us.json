@@ -194,6 +194,8 @@
 	"gui.mtr.lamp_unlit": "Unlit",
 	"gui.mtr.top_lamp": "Top lamp",
 	"gui.mtr.middle_lamp": "Middle lamp",
+	"gui.mtr.second_lamp": "Second lamp",
+	"gui.mtr.third_lamp": "Third lamp",
 	"gui.mtr.bottom_lamp": "Bottom lamp",
 	"gui.mtr.signal_stop": "Stop",
 	"gui.mtr.signal_next_stop": "Next block at Stop",

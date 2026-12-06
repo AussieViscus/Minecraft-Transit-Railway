@@ -8,6 +8,7 @@ import org.mtr.mod.data.SignalAppearance.State;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mtr.mod.data.SignalAppearance.Layout.FOUR;
 import static org.mtr.mod.data.SignalAppearance.Layout.THREE;
 import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
 
@@ -95,6 +96,45 @@ class SignalAppearanceTest {
 				assertEquals(expected[distance][lamp], appearance.getColor(state, lamp));
 			}
 		}
+	}
+
+	@Test
+	void fourLampDefaultsMatchTheOriginalLampPositions() {
+		final SignalAppearance appearance = FOUR.read(new CompoundTag());
+		assertSame(FOUR.defaults, appearance);
+		final int off = SignalAppearance.UNLIT;
+		final int[][] expected = {
+				{off, off, off, SignalAppearance.RED},
+				{off, off, SignalAppearance.YELLOW, off},
+				{SignalAppearance.YELLOW, off, SignalAppearance.YELLOW, off},
+				{off, SignalAppearance.GREEN, off, off}
+		};
+		for (int distance = 0; distance < expected.length; distance++) {
+			for (int lamp = 0; lamp < FOUR.lampCount; lamp++) {
+				assertEquals(expected[distance][lamp], appearance.getColor(State.forDistance(distance), lamp));
+			}
+		}
+	}
+
+	@Test
+	void fourLampCustomAndDefaultPresetsCoexistWithSmallerHeads() {
+		final CompoundTag brush = new CompoundTag();
+		TWO.defaults.copyToBrush(brush);
+		THREE.defaults.copyToBrush(brush);
+		assertNull(FOUR.fromBrush(brush));
+
+		final int[] colors = FOUR.defaults.toArray();
+		for (int i = 0; i < colors.length; i++) colors[i] = 0x123400 + i;
+		FOUR.fromArray(colors).copyToBrush(brush);
+		final CompoundTag block = new CompoundTag();
+		FOUR.fromBrush(brush.copy()).write(block);
+		assertArrayEquals(colors, FOUR.read(block.copy()).toArray());
+
+		FOUR.defaults.copyToBrush(brush);
+		FOUR.fromBrush(brush).write(block);
+		assertSame(FOUR.defaults, FOUR.read(block));
+		assertSame(TWO.defaults, TWO.fromBrush(brush));
+		assertSame(THREE.defaults, THREE.fromBrush(brush));
 	}
 
 	@Test

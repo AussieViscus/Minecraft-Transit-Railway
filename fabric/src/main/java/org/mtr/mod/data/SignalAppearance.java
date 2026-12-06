@@ -43,7 +43,15 @@ public final class SignalAppearance {
 				UNLIT, YELLOW, UNLIT,
 				GREEN, UNLIT, UNLIT,
 				GREEN, UNLIT, UNLIT,
-				GREEN, UNLIT, UNLIT);
+				GREEN, UNLIT, UNLIT),
+		FOUR(4, "mtr_four_aspect_lamps",
+				UNLIT, UNLIT, UNLIT, RED,
+				UNLIT, UNLIT, YELLOW, UNLIT,
+				YELLOW, UNLIT, YELLOW, UNLIT,
+				UNLIT, UNLIT, YELLOW, UNLIT,
+				YELLOW, UNLIT, YELLOW, UNLIT,
+				UNLIT, GREEN, UNLIT, UNLIT,
+				UNLIT, GREEN, UNLIT, UNLIT);
 
 		public final int lampCount;
 		public final SignalAppearance defaults;

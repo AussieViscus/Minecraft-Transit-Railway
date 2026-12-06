@@ -7,6 +7,7 @@ import org.mtr.mod.Init;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalLightDisplay;
 
 public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> extends RenderSignalBase<T> {
 
@@ -29,16 +30,19 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 		return new RenderConfigurableSignalLight<>(dispatcher, 15, 0.09375F, 0.71875F, 0.40625F, 0.09375F);
 	}
 
+	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> fourAspect(Argument dispatcher) {
+		return new RenderConfigurableSignalLight<>(dispatcher, 16, 0.09375F, 0.78125F, 0.53125F, 0.28125F, 0.03125F);
+	}
+
 	@Override
 	protected void render(StoredMatrixTransformations transformations, T entity, float tickDelta, int occupiedAspect, boolean isBackSide) {
-		final SignalAppearance appearance = entity.getAppearance();
-		final SignalAppearance.State state = SignalAppearance.State.forDistance(occupiedAspect - 1);
-		if (!appearance.hasLitLamp(state)) return;
+		final SignalLightDisplay display = entity.getLightDisplay(isBackSide);
+		if (!display.hasLitLamp()) return;
 
 		MainRenderer.scheduleRender(WHITE, false, QueuedRenderLayer.LIGHT, (graphics, offset) -> {
 			transformations.transform(graphics, offset);
 			for (int lamp = 0; lamp < lampY.length; lamp++) {
-				final int rgb = appearance.getColor(state, lamp);
+				final int rgb = display.getColor(lamp);
 				if (rgb != SignalAppearance.UNLIT) {
 					final float y = lampY[lamp];
 					IDrawing.drawTexture(graphics, -halfWidth, y, -0.19375F, halfWidth, y + halfWidth * 2, -0.19375F, Direction.UP, ARGB_BLACK | rgb, GraphicsHolder.getDefaultLight());

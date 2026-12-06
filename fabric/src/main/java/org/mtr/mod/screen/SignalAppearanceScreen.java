@@ -111,6 +111,9 @@ final class SignalAppearanceScreen extends MTRScreenBase implements IGui {
 		graphics.drawCenteredText(TranslationProvider.GUI_MTR_TOP_LAMP.getMutableText(), left + column / 2, TEXT_PADDING, ARGB_WHITE);
 		if (lampCount == 3) {
 			graphics.drawCenteredText(TranslationProvider.GUI_MTR_MIDDLE_LAMP.getMutableText(), left + 3 * column / 2, TEXT_PADDING, ARGB_WHITE);
+		} else if (lampCount == 4) {
+			graphics.drawCenteredText(TranslationProvider.GUI_MTR_SECOND_LAMP.getMutableText(), left + 3 * column / 2, TEXT_PADDING, ARGB_WHITE);
+			graphics.drawCenteredText(TranslationProvider.GUI_MTR_THIRD_LAMP.getMutableText(), left + 5 * column / 2, TEXT_PADDING, ARGB_WHITE);
 		}
 		graphics.drawCenteredText(TranslationProvider.GUI_MTR_BOTTOM_LAMP.getMutableText(), left + lampCount * column - column / 2, TEXT_PADDING, ARGB_WHITE);
 		for (int i = 0; i < STATES.length; i++) {
