@@ -15,6 +15,15 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 
 	public static final BooleanProperty EXTENDED = BooleanProperty.of("extended");
 	private static final BooleanProperty RESTORE_POLE = BooleanProperty.of("restore_pole");
+	// Upper head's offset in model pixels at 0, 22.5, 45 and 67.5 degrees within each quarter turn.
+	// The opposite head has the same clearance at the mirrored angle.
+	private static final float[] TALL_HEAD_OFFSETS = {2.625F, 3.5545F, 2.625F, 1.912F};
+	private static final float[] COMPACT_HEAD_OFFSETS = {4.625F, 3.7805F, 3.6887F, 3.5237F};
+
+	public static float getHeadOffset(boolean extended, boolean upper, int rotationStep) {
+		final float[] offsets = extended ? TALL_HEAD_OFFSETS : COMPACT_HEAD_OFFSETS;
+		return upper ? offsets[Math.floorMod(rotationStep, 4)] : -offsets[Math.floorMod(-rotationStep, 4)];
+	}
 
 	final Variant variant;
 	private final VoxelShape[] outlines = new VoxelShape[16];
@@ -39,6 +48,15 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	@Nullable
 	@Override
 	public BlockState getPlacementState2(ItemPlacementContext context) {
+		final Direction side = context.getSide();
+		final boolean upperHalf = context.getHitPos().getYMapped() >= context.getBlockPos().getY() + 0.5;
+		final Variant mount = variant.forDirection(side == Direction.UP || (side != Direction.DOWN && upperHalf));
+		final BlockVictorianSignal block = (BlockVictorianSignal) Blocks.VICTORIAN_SIGNALS.get(mount).get().data;
+		return block.getAssemblyPlacementState(context);
+	}
+
+	@Nullable
+	private BlockState getAssemblyPlacementState(ItemPlacementContext context) {
 		final World world = context.getWorld();
 		final BlockPos pos = context.getBlockPos();
 		final BlockPos other = pos.offset(variant.extensionDirection());
@@ -116,6 +134,12 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 
 	@Nonnull
 	@Override
+	public ItemStack getPickStack2(BlockView world, BlockPos pos, BlockState state) {
+		return variant.getItemStack();
+	}
+
+	@Nonnull
+	@Override
 	public VoxelShape getOutlineShape2(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
 		if (isExtended(state)) return variant.halfOutline(state, !variant.extendsUp);
 		final float angle = getAngle(state);
@@ -124,23 +148,10 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			final double sin = Math.sin(Math.toRadians(angle));
 			final double cos = Math.cos(Math.toRadians(angle));
 			final VoxelShape body = super.getOutlineShape2(state, world, pos, context);
-			final VoxelShape front = VoxelShapes.union(body, headOutline(sin, cos));
-			outlines[index] = variant.doubleSided ? VoxelShapes.union(front, headOutline(-sin, -cos)) : front;
+			final VoxelShape front = VoxelShapes.union(body, variant.compactFaceOutline(index, sin, cos));
+			outlines[index] = variant.doubleSided ? VoxelShapes.union(front, variant.compactFaceOutline(index, -sin, -cos)) : front;
 		}
 		return outlines[index];
-	}
-
-	private VoxelShape headOutline(double sin, double cos) {
-		// The targets and visors project from the edge of the pole (2 px) to the lip (7 px).
-		final double halfWidth = variant.offset ? 5.625 : 3.375;
-		final double x = 8 + 4.5 * sin;
-		final double z = 8 - 4.5 * cos;
-		final double halfX = halfWidth * Math.abs(cos) + 2.5 * Math.abs(sin);
-		final double halfZ = halfWidth * Math.abs(sin) + 2.5 * Math.abs(cos);
-		return Block.createCuboidShape(
-				Math.max(0, x - halfX), variant.hasCaution() ? 0.125 : 2.25, Math.max(0, z - halfZ),
-				Math.min(16, x + halfX), 15.9375, Math.min(16, z + halfZ)
-		);
 	}
 
 	@Nonnull
@@ -176,22 +187,22 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	}
 
 	public enum Variant implements StringIdentifiable {
-		CENTERED(Layout.TWO, false, false, false),
-		CENTERED_DOUBLE(Layout.TWO, false, true, false),
-		OFFSET(Layout.TWO, true, false, false),
-		OFFSET_DOUBLE(Layout.TWO, true, true, false),
-		CAUTION_CENTERED(Layout.VR_CAUTION, false, false, false),
-		CAUTION_CENTERED_DOUBLE(Layout.VR_CAUTION, false, true, false),
-		CAUTION_OFFSET(Layout.VR_CAUTION, true, false, false),
-		CAUTION_OFFSET_DOUBLE(Layout.VR_CAUTION, true, true, false),
-		CENTERED_UP(Layout.TWO, false, false, true),
-		CENTERED_DOUBLE_UP(Layout.TWO, false, true, true),
-		OFFSET_UP(Layout.TWO, true, false, true),
-		OFFSET_DOUBLE_UP(Layout.TWO, true, true, true),
-		CAUTION_CENTERED_UP(Layout.VR_CAUTION, false, false, true),
-		CAUTION_CENTERED_DOUBLE_UP(Layout.VR_CAUTION, false, true, true),
-		CAUTION_OFFSET_UP(Layout.VR_CAUTION, true, false, true),
-		CAUTION_OFFSET_DOUBLE_UP(Layout.VR_CAUTION, true, true, true);
+		CENTERED(Layout.TWO, false, false),
+		CENTERED_DOUBLE(Layout.TWO, false, true),
+		OFFSET(Layout.TWO, true, false),
+		OFFSET_DOUBLE(Layout.TWO, true, true),
+		CAUTION_CENTERED(Layout.VR_CAUTION, false, false),
+		CAUTION_CENTERED_DOUBLE(Layout.VR_CAUTION, false, true),
+		CAUTION_OFFSET(Layout.VR_CAUTION, true, false),
+		CAUTION_OFFSET_DOUBLE(Layout.VR_CAUTION, true, true),
+		CENTERED_UP(CENTERED),
+		CENTERED_DOUBLE_UP(CENTERED_DOUBLE),
+		OFFSET_UP(OFFSET),
+		OFFSET_DOUBLE_UP(OFFSET_DOUBLE),
+		CAUTION_CENTERED_UP(CAUTION_CENTERED),
+		CAUTION_CENTERED_DOUBLE_UP(CAUTION_CENTERED_DOUBLE),
+		CAUTION_OFFSET_UP(CAUTION_OFFSET),
+		CAUTION_OFFSET_DOUBLE_UP(CAUTION_OFFSET_DOUBLE);
 
 		public final Identifier identifier;
 		public final boolean offset;
@@ -199,13 +210,25 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		private final boolean doubleSided;
 		private final Layout layout;
 		private final String name;
+		private final Variant canonical;
+		private Variant upwardMount;
 		private final VoxelShape[][] halfOutlines = new VoxelShape[2][16];
 
-		Variant(Layout layout, boolean offset, boolean doubleSided, boolean extendsUp) {
+		Variant(Layout layout, boolean offset, boolean doubleSided) {
+			this(layout, offset, doubleSided, null);
+		}
+
+		Variant(Variant canonical) {
+			this(canonical.layout, canonical.offset, canonical.doubleSided, canonical);
+			canonical.upwardMount = this;
+		}
+
+		Variant(Layout layout, boolean offset, boolean doubleSided, @Nullable Variant canonical) {
 			this.layout = layout;
 			this.offset = offset;
 			this.doubleSided = doubleSided;
-			this.extendsUp = extendsUp;
+			this.canonical = canonical == null ? this : canonical;
+			extendsUp = canonical != null;
 			name = (hasCaution() ? "caution_" : "") + (offset ? "offset" : "centered") + (doubleSided ? "_2" : "_1") + (extendsUp ? "_up" : "");
 			identifier = new Identifier(Init.MOD_ID, "signal_light_vr_2_aspect_" + name);
 		}
@@ -214,6 +237,18 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		@Override
 		public String asString2() {
 			return name;
+		}
+
+		public Variant canonical() {
+			return canonical;
+		}
+
+		private Variant forDirection(boolean up) {
+			return up ? canonical.upwardMount : canonical;
+		}
+
+		ItemStack getItemStack() {
+			return new ItemStack(new ItemConvertible(Blocks.VICTORIAN_SIGNALS.get(canonical).get().data));
 		}
 
 		Direction extensionDirection() {
@@ -231,14 +266,21 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			if (half[index] == null) {
 				final double sin = Math.sin(Math.toRadians(angle));
 				final double cos = Math.cos(Math.toRadians(angle));
-				final VoxelShape front = VoxelShapes.union(BlockStationColorPole.getStationPoleShape(), faceOutline(upper, sin, cos));
-				half[index] = doubleSided ? VoxelShapes.union(front, faceOutline(upper, -sin, -cos)) : front;
+				final VoxelShape front = VoxelShapes.union(BlockStationColorPole.getStationPoleShape(), faceOutline(upper, index, sin, cos));
+				half[index] = doubleSided ? VoxelShapes.union(front, faceOutline(upper, index, -sin, -cos)) : front;
 			}
 			return half[index];
 		}
 
-		private VoxelShape faceOutline(boolean upper, double sin, double cos) {
-			final double lateral = offset ? (upper ? 1.875 : -1.875) : 0;
+		private VoxelShape compactFaceOutline(int rotationStep, double sin, double cos) {
+			final double upper = offset ? getHeadOffset(false, true, rotationStep) : 0;
+			final double lower = offset ? getHeadOffset(false, false, rotationStep) : 0;
+			final VoxelShape heads = VoxelShapes.union(projectedBox(sin, cos, upper, 3.375, 7, 9.1875, 15.9375), projectedBox(sin, cos, lower, 3.375, 7, 2.25, 9));
+			return hasCaution() ? VoxelShapes.union(heads, projectedBox(sin, cos, 0, 1, 5.25, 0.125, 2.125)) : heads;
+		}
+
+		private VoxelShape faceOutline(boolean upper, int rotationStep, double sin, double cos) {
+			final double lateral = offset ? getHeadOffset(true, upper, rotationStep) : 0;
 			final VoxelShape head = projectedBox(sin, cos, lateral, 5.375, 7.025, 4.125, 14.875);
 			return !upper && hasCaution() ? VoxelShapes.union(head, projectedBox(sin, cos, 0, 1.1, 4.4125, 0.275, 2.475)) : head;
 		}

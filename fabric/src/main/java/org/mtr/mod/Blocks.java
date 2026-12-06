@@ -121,7 +121,11 @@ public final class Blocks {
 		SIGNAL_LIGHT_4_ASPECT_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_light_4_aspect_1"), () -> new Block(new BlockSignalLight4Aspect1(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_LIGHT_4_ASPECT_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_light_4_aspect_2"), () -> new Block(new BlockSignalLight4Aspect2(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		for (BlockVictorianSignal.Variant variant : BlockVictorianSignal.Variant.values()) {
-			VICTORIAN_SIGNALS.put(variant, registerBlockWithBlockItem(variant.identifier, () -> new Block(new BlockVictorianSignal(createDefaultBlockSettings(true), variant)), CreativeModeTabs.RAILWAY_FACILITIES));
+			final Supplier<Block> signal = () -> new Block(new BlockVictorianSignal(createDefaultBlockSettings(true), variant));
+			// Keep old upward item stacks usable. The catalogue has one item per signal design.
+			VICTORIAN_SIGNALS.put(variant, variant == variant.canonical()
+					? registerBlockWithBlockItem(variant.identifier, signal, CreativeModeTabs.RAILWAY_FACILITIES)
+					: registerBlockWithBlockItem(variant.identifier, signal));
 		}
 		VICTORIAN_SIGNAL_EXTENSION = registerBlock(new Identifier(Init.MOD_ID, "signal_light_vr_extension"), () -> new Block(new BlockVictorianSignalExtension(createDefaultBlockSettings(true))));
 		SIGNAL_SEMAPHORE_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_1"), () -> new Block(new BlockSignalSemaphore1(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);

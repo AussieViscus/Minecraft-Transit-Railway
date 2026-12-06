@@ -1,9 +1,14 @@
 {
 	"type": "minecraft:crafting_shapeless",
 	"ingredients": [
-		{
-			"item": "mtr:signal_light_vr_2_aspect_offset_2"
-		},
+		[
+			{
+				"item": "mtr:signal_light_vr_2_aspect_offset_2"
+			},
+			{
+				"item": "mtr:signal_light_vr_2_aspect_offset_2_up"
+			}
+		],
 		{
 			"item": "minecraft:redstone_torch"
 		}

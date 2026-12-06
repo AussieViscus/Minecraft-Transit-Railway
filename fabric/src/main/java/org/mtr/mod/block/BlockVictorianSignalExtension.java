@@ -95,7 +95,7 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 	@Nonnull
 	@Override
 	public ItemStack getPickStack2(BlockView world, BlockPos pos, BlockState state) {
-		return new ItemStack(new ItemConvertible(Blocks.VICTORIAN_SIGNALS.get(IBlock.getStatePropertySafe(state, VARIANT)).get().data));
+		return IBlock.getStatePropertySafe(state, VARIANT).getItemStack();
 	}
 
 	@Nonnull

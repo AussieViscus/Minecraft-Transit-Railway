@@ -6,7 +6,7 @@
 			"entries": [
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_caution_centered_2_up"
+					"name": "mtr:signal_light_vr_2_aspect_caution_centered_2"
 				}
 			],
 			"conditions": [

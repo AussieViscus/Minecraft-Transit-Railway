@@ -19,7 +19,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_centered_1_up",
+					"name": "mtr:signal_light_vr_2_aspect_centered_1",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",
@@ -45,7 +45,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_centered_2_up",
+					"name": "mtr:signal_light_vr_2_aspect_centered_2",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",
@@ -71,7 +71,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_offset_1_up",
+					"name": "mtr:signal_light_vr_2_aspect_offset_1",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",
@@ -97,7 +97,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_offset_2_up",
+					"name": "mtr:signal_light_vr_2_aspect_offset_2",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",
@@ -123,7 +123,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_caution_centered_1_up",
+					"name": "mtr:signal_light_vr_2_aspect_caution_centered_1",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",
@@ -149,7 +149,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_caution_centered_2_up",
+					"name": "mtr:signal_light_vr_2_aspect_caution_centered_2",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",
@@ -175,7 +175,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_caution_offset_1_up",
+					"name": "mtr:signal_light_vr_2_aspect_caution_offset_1",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",
@@ -201,7 +201,7 @@
 				},
 				{
 					"type": "minecraft:item",
-					"name": "mtr:signal_light_vr_2_aspect_caution_offset_2_up",
+					"name": "mtr:signal_light_vr_2_aspect_caution_offset_2",
 					"conditions": [
 						{
 							"condition": "minecraft:block_state_property",

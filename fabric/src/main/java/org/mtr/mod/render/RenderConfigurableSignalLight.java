@@ -23,17 +23,17 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 
 	private final Identifier texture;
 	private final QueuedRenderLayer layer;
-	private final Lamp[] lamps;
+	private final Lamp[][] lamps;
 	@Nullable
-	private final Lamp[] extendedLamps;
+	private final Lamp[][] extendedLamps;
 	private final boolean extendsUp;
 
 	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp... lamps) {
-		this(dispatcher, indicatorHeight, texture, lamps, null, false);
+		this(dispatcher, indicatorHeight, texture, new Lamp[][]{lamps}, null, false);
 	}
 
-	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp[] lamps, @Nullable Lamp[] extendedLamps, boolean extendsUp) {
-		super(dispatcher, indicatorHeight, lamps.length);
+	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp[][] lamps, @Nullable Lamp[][] extendedLamps, boolean extendsUp) {
+		super(dispatcher, indicatorHeight, lamps[0].length);
 		this.texture = texture;
 		layer = texture == VR_LENS ? QueuedRenderLayer.LIGHT_TRANSLUCENT : QueuedRenderLayer.LIGHT;
 		this.lamps = lamps;
@@ -54,21 +54,32 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 	}
 
 	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> victorian(Argument dispatcher, boolean offset, boolean caution, boolean extendsUp) {
-		final Lamp[] compact = new Lamp[caution ? 3 : 2];
-		final float compactX = offset ? 2.25F : 0;
-		compact[0] = new Lamp(-compactX, 12.5625F, 1.8125F, COMPACT_VR_LENS_DEPTH);
-		compact[1] = new Lamp(compactX, 5.625F, 1.8125F, COMPACT_VR_LENS_DEPTH);
-
-		// Both mounting directions draw relative to the upper cell. Local negative X is the viewer's right.
-		final Lamp[] tall = new Lamp[compact.length];
-		final float tallX = offset ? 1.875F : 0;
-		tall[0] = new Lamp(-tallX, 9.5F, 2.875F, TALL_VR_LENS_DEPTH);
-		tall[1] = new Lamp(tallX, 9.5F - 16, 2.875F, TALL_VR_LENS_DEPTH);
-		if (caution) {
-			compact[2] = new Lamp(0, 1.125F, 0.9375F, COMPACT_VR_LENS_DEPTH);
-			tall[2] = new Lamp(0, 1.375F - 16, 1.03125F, TALL_VR_LENS_DEPTH);
+		final int rotations = offset ? 4 : 1;
+		final Lamp[][] compact = new Lamp[rotations][];
+		final Lamp[][] tall = new Lamp[rotations][];
+		for (int rotation = 0; rotation < rotations; rotation++) {
+			compact[rotation] = victorianLamps(false, offset, caution, rotation);
+			tall[rotation] = victorianLamps(true, offset, caution, rotation);
 		}
 		return new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, compact, tall, extendsUp);
+	}
+
+	private static Lamp[] victorianLamps(boolean tall, boolean offset, boolean caution, int rotation) {
+		// Both mounting directions draw relative to the upper cell. Local negative X is the viewer's right.
+		final float upperX = offset ? -BlockVictorianSignal.getHeadOffset(tall, true, rotation) : 0;
+		final float lowerX = offset ? -BlockVictorianSignal.getHeadOffset(tall, false, rotation) : 0;
+		final float depth = tall ? TALL_VR_LENS_DEPTH : COMPACT_VR_LENS_DEPTH;
+		final float diameter = tall ? 2.875F : 1.8125F;
+		final Lamp upper = new Lamp(upperX, tall ? 9.5F : 12.5625F, diameter, depth);
+		final Lamp lower = new Lamp(lowerX, tall ? 9.5F - 16 : 5.625F, diameter, depth);
+		return caution
+				? new Lamp[]{upper, lower, new Lamp(0, tall ? 1.375F - 16 : 1.125F, tall ? 1.03125F : 0.9375F, depth)}
+				: new Lamp[]{upper, lower};
+	}
+
+	private Lamp[] getLamps(BlockState state) {
+		final Lamp[][] layouts = extendedLamps != null && BlockVictorianSignal.isExtended(state) ? extendedLamps : lamps;
+		return layouts.length == 1 ? layouts[0] : layouts[Math.floorMod(Math.round(BlockVictorianSignal.getAngle(state) / 22.5F), layouts.length)];
 	}
 
 	@Override
@@ -86,7 +97,7 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 		final SignalLightDisplay display = entity.getLightDisplay(isBackSide);
 		if (!display.hasLitLamp()) return;
 
-		final Lamp[] visibleLamps = extendedLamps != null && BlockVictorianSignal.isExtended(entity.getCachedState2()) ? extendedLamps : lamps;
+		final Lamp[] visibleLamps = getLamps(entity.getCachedState2());
 		MainRenderer.scheduleRender(texture, false, layer, (graphics, offset) -> {
 			transformations.transform(graphics, offset);
 			for (int i = 0; i < visibleLamps.length; i++) {
