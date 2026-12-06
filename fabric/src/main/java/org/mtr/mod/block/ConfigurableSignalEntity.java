@@ -12,8 +12,10 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	private SignalAppearance appearance;
 	// Two bits per face: local Stop, one ahead, two ahead, clear.
 	private int distances;
+	private int redstoneDistances;
 	private boolean samplePending;
 	private static final String KEY_DISTANCES = "signal_distances";
+	private static final String KEY_REDSTONE_DISTANCES = "signal_redstone_distances";
 
 	protected ConfigurableSignalEntity(BlockEntityType<?> type, boolean doubleSided, SignalAppearance.Layout layout, BlockPos pos, BlockState state) {
 		super(type, doubleSided, pos, state);
@@ -35,6 +37,11 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	}
 
 	@Override
+	public int getRedstoneAspect(int displayedAspect, boolean isBackSide) {
+		return 1 + ((redstoneDistances >> (isBackSide ? 2 : 0)) & 3);
+	}
+
+	@Override
 	public void blockEntityTick() {
 		final World world = getWorld2();
 		if (world == null || world.isClient() || samplePending) return;
@@ -49,23 +56,31 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		final Position back = isDoubleSided ? node(world, pos, angle + 180) : null;
 		final IntAVLTreeSet frontFilter = new IntAVLTreeSet(getSignalColors(false));
 		final IntAVLTreeSet backFilter = new IntAVLTreeSet(getSignalColors(true));
+		final boolean outputRedstone = getOutputRedstone();
 		samplePending = true;
 		network.run(() -> {
-			int result = 0;
+			int frontSample = 0;
+			int backSample = 0;
 			try {
-				if (front != null) result = network.distanceToStop(front, angle, frontFilter);
-				if (back != null) result |= network.distanceToStop(back, angle + 180, backFilter) << 2;
+				if (front != null) frontSample = network.sampleFace(front, angle, frontFilter, outputRedstone);
+				if (back != null) backSample = network.sampleFace(back, angle + 180, backFilter, outputRedstone);
 			} finally {
-				final int sample = result;
+				final int visual = packDistances(frontSample, backSample);
+				final int redstone = outputRedstone ? packDistances(frontSample >> 2, backSample >> 2) : visual;
 				server.execute(() -> {
 					samplePending = false;
-					if (!isRemoved2() && distances != sample) {
-						distances = sample;
+					if (!isRemoved2() && (distances != visual || redstoneDistances != redstone)) {
+						distances = visual;
+						redstoneDistances = redstone;
 						markDirty2();
 					}
 				});
 			}
 		});
+	}
+
+	private static int packDistances(int front, int back) {
+		return (front & 3) | ((back & 3) << 2);
 	}
 
 	private static Position node(World world, BlockPos pos, float angle) {
@@ -78,6 +93,7 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		super.readCompoundTag(tag);
 		appearance = appearance.layout.read(tag);
 		distances = tag.getInt(KEY_DISTANCES) & 15;
+		redstoneDistances = tag.contains(KEY_REDSTONE_DISTANCES) ? tag.getInt(KEY_REDSTONE_DISTANCES) & 15 : distances;
 	}
 
 	@Override
@@ -85,5 +101,7 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		super.writeCompoundTag(tag);
 		appearance.write(tag);
 		tag.putInt(KEY_DISTANCES, distances);
+		if (redstoneDistances == distances) tag.remove(KEY_REDSTONE_DISTANCES);
+		else tag.putInt(KEY_REDSTONE_DISTANCES, redstoneDistances);
 	}
 }

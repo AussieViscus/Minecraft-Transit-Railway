@@ -73,6 +73,26 @@ public class BuildTools {
 		CreateClientWorldRenderingMixin.create(minecraftVersion, loader, mixinPath, "org.mtr.mixin");
 		CreatePlayerTeleportationStateAccessor.create(minecraftVersion, loader, mixinPath, "org.mtr.mixin");
 		CreatePlayerRendererOffsetMixin.create(minecraftVersion, loader, mixinPath, "org.mtr.mixin");
+		createRailNodeChunkMixin(mixinPath);
+	}
+
+	private void createRailNodeChunkMixin(Path mixinPath) throws IOException {
+		final boolean fabric = loader.equals("fabric");
+		final boolean legacy = majorVersion == 16;
+		final String chunkPackage = fabric || legacy ? "net.minecraft.world.chunk" : "net.minecraft.world.level.chunk";
+		final String source = IOUtils.toString(BuildTools.class.getResource("/RailNodeChunkMixin.java.template"), StandardCharsets.UTF_8)
+				.replace("@chunkPackage@", chunkPackage)
+				.replace("@chunkType@", fabric ? "WorldChunk" : legacy ? "Chunk" : "LevelChunk")
+				.replace("@sectionType@", fabric || legacy ? "ChunkSection" : "LevelChunkSection")
+				.replace("@positionPackage@", fabric || legacy ? "net.minecraft.util.math" : "net.minecraft.core")
+				.replace("@statePackage@", fabric || legacy ? "net.minecraft.block" : "net.minecraft.world.level.block.state")
+				.replace("@sections@", fabric ? "getSectionArray" : "getSections")
+				.replace("@firstSectionY@", legacy ? "0" : fabric ? "chunk.getBottomSectionCoord()" : "chunk.getMinSection()")
+				.replace("@sectionIndex@", legacy ? "sectionY" : fabric ? "chunk.sectionCoordToIndex(sectionY)" : "chunk.getSectionIndexFromSectionY(sectionY)")
+				.replace("@debugWorld@", fabric ? "getWorld().isDebugWorld()" : "getLevel().isDebug()")
+				.replace("@paletteMatches@", fabric ? "hasAny" : "maybeHas")
+				.replace("@loadFromPacket@", fabric ? "loadFromPacket" : "replaceWithPacketData");
+		Files.writeString(mixinPath.resolve("RailNodeChunkMixin.java"), source, StandardCharsets.UTF_8);
 	}
 
 	public String getFabricVersion() {

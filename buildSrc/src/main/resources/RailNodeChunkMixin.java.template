@@ -1,0 +1,92 @@
+package org.mtr.mixin;
+
+import @chunkPackage@.@chunkType@;
+import @chunkPackage@.@sectionType@;
+import @positionPackage@.BlockPos;
+import @statePackage@.BlockState;
+import org.mtr.mod.block.BlockNode;
+import org.mtr.mod.block.BlockPSDAPGDoorBase;
+import org.mtr.mod.block.PlatformHelper;
+import org.mtr.mod.client.DoorwayChunk;
+import org.mtr.mod.client.RailNodeChunk;
+import org.mtr.mod.client.RailNodeIndex;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.concurrent.atomic.AtomicLong;
+
+@Mixin(@chunkType@.class)
+public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk {
+
+	@Unique
+	private RailNodeIndex mtr$railNodeIndex;
+
+	@Unique
+	private static final AtomicLong mtr$nextDoorwayRevision = new AtomicLong();
+	@Unique
+	private long mtr$doorwayRevision;
+
+	@Override
+	public long mtr$getDoorwayRevision() {
+		if (mtr$doorwayRevision == 0) {
+			mtr$doorwayRevision = mtr$nextDoorwayRevision.incrementAndGet();
+		}
+		return mtr$doorwayRevision;
+	}
+
+	@Override
+	public RailNodeIndex mtr$getRailNodeIndex() {
+		if (mtr$railNodeIndex == null) {
+			final @chunkType@ chunk = (@chunkType@) (Object) this;
+			mtr$railNodeIndex = new RailNodeIndex(@firstSectionY@, chunk.@sections@().length, this::mtr$scanRailNodes);
+		}
+		return mtr$railNodeIndex;
+	}
+
+	@Unique
+	private int[] mtr$scanRailNodes(int sectionY) {
+		final @chunkType@ chunk = (@chunkType@) (Object) this;
+		// Debug worlds synthesize block states independently of section palettes.
+		if (chunk.@debugWorld@) {
+			final int startX = chunk.getPos().x << 4;
+			final int startZ = chunk.getPos().z << 4;
+			final int startY = sectionY << 4;
+			return RailNodeIndex.scan((x, y, z) -> chunk.getBlockState(new BlockPos(startX + x, startY + y, startZ + z)).getBlock() instanceof BlockNode);
+		}
+		final @sectionType@ section = chunk.@sections@()[@sectionIndex@];
+		if (section == null || !section.@paletteMatches@(state -> state.getBlock() instanceof BlockNode)) {
+			return RailNodeIndex.EMPTY;
+		}
+		return RailNodeIndex.scan((x, y, z) -> section.getBlockState(x, y, z).getBlock() instanceof BlockNode);
+	}
+
+	@Inject(method = "setBlockState", at = @At("RETURN"))
+	private void mtr$onBlockChanged(BlockPos pos, BlockState state, boolean moved, CallbackInfoReturnable<BlockState> callback) {
+		final BlockState previous = callback.getReturnValue();
+		if (previous == null || previous == state) {
+			return;
+		}
+		if (mtr$railNodeIndex != null && (previous.getBlock() instanceof BlockNode) != (state.getBlock() instanceof BlockNode)) {
+			mtr$railNodeIndex.invalidate(pos.getY() >> 4);
+		}
+		if (mtr$doorwayRevision != 0 && (mtr$affectsDoorway(previous) || mtr$affectsDoorway(state))) {
+			mtr$doorwayRevision = 0;
+		}
+	}
+
+	@Unique
+	private static boolean mtr$affectsDoorway(BlockState state) {
+		return state.getBlock() instanceof PlatformHelper || state.getBlock() instanceof BlockPSDAPGDoorBase;
+	}
+
+	// A chunk-data packet may replace the palettes in an already loaded chunk.
+	@Inject(method = "@loadFromPacket@", at = @At("RETURN"))
+	private void mtr$onChunkData(CallbackInfo callback) {
+		mtr$railNodeIndex = null;
+		mtr$doorwayRevision = 0;
+	}
+}

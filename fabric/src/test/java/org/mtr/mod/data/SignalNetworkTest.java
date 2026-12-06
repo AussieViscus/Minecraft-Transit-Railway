@@ -11,6 +11,7 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.*;
 import org.mtr.mixin.signal.SimulatorAccessor;
 import org.mtr.mixin.signal.VehicleAccessor;
+import org.mtr.mixin.signal.VehicleSchemaAccessor;
 
 import java.lang.reflect.Method;
 import java.nio.file.Path;
@@ -23,6 +24,146 @@ class SignalNetworkTest {
 
 	private static final Position POST = new Position(16, 0, 0);
 	private static final Position NEXT = new Position(32, 0, 0);
+
+	@Test
+	void onlyThePassedFaceWaitsForEightBlocksOfHeadTravel(@TempDir Path save) {
+		for (Angle direction : new Angle[]{Angle.E, Angle.W}) {
+			final TestSimulator simulator = new TestSimulator(save.resolve(direction.name()));
+			final int step = direction == Angle.E ? 1 : -1;
+			final GateTestVehicle train = makeTrain(simulator, step, new int[]{0, 16, 32, 48, 64, 80, 96});
+			final Position s1 = new Position(step * 32, 0, 0);
+			final Position s2 = new Position(step * 48, 0, 0);
+			final Position s3 = new Position(step * 64, 0, 0);
+			final Position behind = new Position(step * 16, 0, 0);
+			final IntAVLTreeSet all = new IntAVLTreeSet();
+			final float forward = direction.angleDegrees;
+			final float opposing = direction.getOpposite().angleDegrees;
+
+			train.moveTo(31, simulator);
+			final SignalNetwork signals = indexTrain(simulator, train, s1, forward);
+			assertEquals(SignalBlocks.CLEAR, signals.distanceToStop(s1, forward, all));
+			for (double progress : new double[]{32.1, 39.99, 40, 41}) {
+				train.moveTo(progress, simulator);
+				final int expected = progress < 40 ? SignalBlocks.CLEAR : 0;
+				assertEquals(expected, signals.distanceToStop(s1, forward, all), "Driver-facing S1 at " + progress);
+				final int face = signals.sampleFace(s1, forward, all, true);
+				assertEquals(expected, face & 3, "Visual aspect");
+				assertEquals(0, face >> 2 & 3, "Redstone reads actual occupancy throughout");
+				assertEquals(0, signals.distanceToStop(s2, opposing, all), "Opposing S2");
+				assertEquals(1, signals.distanceToStop(s3, opposing, all), "Opposing S3 warns immediately");
+				assertEquals(0, signals.distanceToStop(s1, opposing, all), "Other side of S1 sees the tail");
+				assertEquals(0, signals.distanceToStop(behind, forward, all), "Following signal sees the tail");
+			}
+
+			train.moveTo(34, simulator);
+			final SignalNetwork justEntered = indexTrain(simulator, train, s1, forward);
+			simulator.addTrain(s2, s3, train.getId() + 1);
+			assertEquals(1, justEntered.distanceToStop(s1, forward, all), "A train ahead still gives caution");
+			simulator.addTrain(s1, s2, train.getId() + 2);
+			assertEquals(0, justEntered.distanceToStop(s1, forward, all), "Another train on the protected rail still gives stop");
+		}
+	}
+
+	@Test
+	void bufferContinuesOverShortRailsOfAColouredSection(@TempDir Path save) {
+		final TestSimulator simulator = new TestSimulator(save);
+		final GateTestVehicle train = makeTrain(simulator, 1, new int[]{0, 16, 32, 36, 48, 64, 80, 96}, 2, 3);
+		final Position entry = new Position(32, 0, 0);
+		final Position junction = new Position(36, 0, 0);
+		final Position exit = new Position(48, 0, 0);
+		final IntAVLTreeSet filter = new IntAVLTreeSet(new int[]{1});
+		train.moveTo(39.99, simulator);
+		final SignalNetwork signals = indexTrain(simulator, train, entry, Angle.E.angleDegrees);
+		assertEquals(SignalBlocks.CLEAR, signals.distanceToStop(entry, Angle.E.angleDegrees, filter), "Head is on the second rail");
+		assertEquals(0, signals.distanceToStop(exit, Angle.W.angleDegrees, filter));
+		simulator.addTrain(junction, exit, train.getId() + 1);
+		assertEquals(0, signals.distanceToStop(entry, Angle.E.angleDegrees, filter), "Another occupant on the second rail");
+		train.moveTo(40, simulator);
+		assertEquals(0, signals.distanceToStop(entry, Angle.E.angleDegrees, filter), "Eight blocks from the original entry");
+	}
+
+	@Test
+	void anotherTrainsReservationStopsThePassedFace(@TempDir Path save) {
+		final TestSimulator simulator = new TestSimulator(save);
+		final GateTestVehicle train = makeTrain(simulator, 1, new int[]{0, 16, 32, 48, 64, 80}, 2);
+		final PathData entry = train.vehicleExtraData.immutablePath.get(2);
+		assertFalse(entry.isSignalBlocked(train.getId() + 1, Rail.BlockReservation.CURRENTLY_RESERVE));
+		train.moveTo(34, simulator);
+		assertTrue(entry.isSignalBlocked(train.getId(), Rail.BlockReservation.DO_NOT_RESERVE));
+		final SignalNetwork signals = indexTrain(simulator, train, NEXT, Angle.E.angleDegrees);
+		assertEquals(0, signals.distanceToStop(NEXT, Angle.E.angleDegrees, new IntAVLTreeSet(new int[]{1})));
+	}
+
+	@Test
+	void swappingEndsAtATurnbackDoesNotCountAsPassingThePost(@TempDir Path save) {
+		final TestSimulator simulator = new TestSimulator(save);
+		final Position start = new Position(0, 0, 0);
+		final Rail siding = simulator.addRail(start, POST, 80, 80);
+		final Rail platform = simulator.addRail(POST, NEXT, 80, 80);
+		final GateTestVehicle train = makeTrain(simulator, 4, ObjectArrayList.of(
+				new PathData(siding, 0, 0, 0, 0, 16, start, Angle.E, POST, Angle.W),
+				new PathData(platform, 777, 1000, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+				new PathData(platform, 0, 0, 0, 32, 48, NEXT, Angle.W, POST, Angle.E),
+				new PathData(siding, 0, 0, 0, 48, 64, POST, Angle.W, start, Angle.E)));
+		// At the turnback the head jumps forward by the car length while the physical train stays on the platform.
+		train.moveTo(32 + train.vehicleExtraData.getTotalVehicleLength(), simulator);
+		final SignalNetwork signals = indexTrain(simulator, train, NEXT, Angle.W.angleDegrees);
+		assertEquals(0, signals.distanceToStop(NEXT, Angle.W.angleDegrees, new IntAVLTreeSet()));
+	}
+
+	@Test
+	void reenteringARailAlreadyOccupiedByTheTailKeepsTheFaceAtStop(@TempDir Path save) {
+		final TestSimulator simulator = new TestSimulator(save);
+		final Position start = new Position(0, 0, 0);
+		final Position fork = new Position(22, 0, 0);
+		final Position bend = new Position(19, 0, 4);
+		final Rail siding = simulator.addRail(start, POST, 80, 80);
+		final Rail repeated = simulator.addRail(POST, fork, 80, 80);
+		final Rail outgoing = simulator.addRail(fork, bend, 80, 80);
+		final Rail returning = simulator.addRail(bend, POST, 80, 80);
+		final Rail exit = simulator.addRail(fork, NEXT, 80, 80);
+		final GateTestVehicle train = makeTrain(simulator, 16, ObjectArrayList.of(
+				new PathData(siding, 0, 0, 0, 0, 16, start, Angle.E, POST, Angle.W),
+				new PathData(repeated, 0, 0, 0, 16, 22, POST, Angle.E, fork, Angle.W),
+				new PathData(outgoing, 0, 0, 0, 22, 27, fork, Angle.W, bend, Angle.E),
+				new PathData(returning, 0, 0, 0, 27, 32, bend, Angle.W, POST, Angle.E),
+				new PathData(repeated, 0, 0, 0, 32, 38, POST, Angle.E, fork, Angle.W),
+				new PathData(exit, 0, 0, 0, 38, 48, fork, Angle.E, NEXT, Angle.W)));
+		train.moveTo(31, simulator);
+		final SignalNetwork signals = indexTrain(simulator, train, POST, Angle.E.angleDegrees);
+		final IntAVLTreeSet all = new IntAVLTreeSet();
+		assertEquals(0, signals.distanceToStop(POST, Angle.E.angleDegrees, all), "Tail still occupies the first traversal");
+		train.moveTo(33, simulator);
+		assertEquals(0, signals.distanceToStop(POST, Angle.E.angleDegrees, all), "Head has entered the same rail again");
+	}
+
+	private static GateTestVehicle makeTrain(TestSimulator simulator, int step, int[] distances, int... colouredEdges) {
+		final Angle direction = step > 0 ? Angle.E : Angle.W;
+		final ObjectArrayList<PathData> path = new ObjectArrayList<>();
+		final IntAVLTreeSet coloured = new IntAVLTreeSet(colouredEdges);
+		for (int i = 0; i + 1 < distances.length; i++) {
+			final Position from = new Position(step * distances[i], 0, 0);
+			final Position to = new Position(step * distances[i + 1], 0, 0);
+			final Rail rail = simulator.addRail(from, to, 80, 80, coloured.contains(i) ? new int[]{1} : new int[]{});
+			path.add(new PathData(rail, 0, 0, 0, distances[i], distances[i + 1], from, direction, to, direction.getOpposite()));
+		}
+		return makeTrain(simulator, 10, path);
+	}
+
+	private static GateTestVehicle makeTrain(TestSimulator simulator, int length, ObjectArrayList<PathData> path) {
+		final ObjectArrayList<VehicleCar> cars = ObjectArrayList.of(new VehicleCar("test", length, 2, -1, 1, 0, 0));
+		final VehicleExtraData data = VehicleExtraData.create(1, 2, 16, cars, ObjectArrayList.of(path.get(0)),
+				new ObjectArrayList<>(path.subList(1, path.size() - 1)), ObjectArrayList.of(path.get(path.size() - 1)), path.get(0), false, 1, 1, false, 80, 0);
+		return new GateTestVehicle(data, simulator);
+	}
+
+	private static SignalNetwork indexTrain(TestSimulator simulator, GateTestVehicle train, Position entry, float angle) {
+		final SignalNetwork signals = new SignalNetwork(simulator);
+		// Core's final Siding gets its vehicle accessor from Mixin in-game. Populate the same index directly in JUnit.
+		signals.distanceToStop(entry, angle, new IntAVLTreeSet());
+		signals.indexApproaches(train);
+		return signals;
+	}
 
 	@Test
 	void occupiedIncomingBranchBesideTheOutgoingBranchStopsTheSignal(@TempDir Path save) {
@@ -212,10 +353,13 @@ class SignalNetworkTest {
 
 		void placeTrain(Position from, Position to, long id) {
 			frame.clear();
-			final VehiclePosition occupied = new VehiclePosition();
-			occupied.addSegment(2, 12, id);
+			addTrain(from, to, id);
+		}
+
+		void addTrain(Position from, Position to, long id) {
 			final boolean reverse = from.compareTo(to) > 0;
-			frame.computeIfAbsent(reverse ? to : from, unused -> new Object2ObjectAVLTreeMap<>()).put(reverse ? from : to, occupied);
+			frame.computeIfAbsent(reverse ? to : from, unused -> new Object2ObjectAVLTreeMap<>())
+					.computeIfAbsent(reverse ? from : to, unused -> new VehiclePosition()).addSegment(2, 12, id);
 		}
 
 		@Override
@@ -225,9 +369,20 @@ class SignalNetworkTest {
 	}
 
 	// Forward the Mixin invoker to Core's actual reservation and exit-clearance check in plain JUnit.
-	private static final class GateTestVehicle extends Vehicle implements VehicleAccessor {
+	private static final class GateTestVehicle extends Vehicle implements VehicleAccessor, VehicleSchemaAccessor {
 		GateTestVehicle(VehicleExtraData data, Simulator simulator) {
 			super(data, null, TransportMode.TRAIN, simulator);
+		}
+
+		void moveTo(double progress, TestSimulator simulator) {
+			railProgress = progress;
+			simulator.frame.clear();
+			initVehiclePositions(simulator.frame);
+		}
+
+		@Override
+		public double mtr$getRailProgress() {
+			return railProgress;
 		}
 
 		@Override

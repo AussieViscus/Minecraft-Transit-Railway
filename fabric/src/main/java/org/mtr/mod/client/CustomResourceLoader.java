@@ -70,6 +70,8 @@ public class CustomResourceLoader {
 	}
 
 	public static void reload() {
+		CachedResource.clearAll();
+		MinecraftClientData.getInstance().railWrapperList.values().forEach(wrapper -> wrapper.geometry.clear());
 		MINECRAFT_MODEL_RESOURCES.clear();
 		MINECRAFT_TEXTURE_RESOURCES.clear();
 		RESOURCE_CACHE.clear();

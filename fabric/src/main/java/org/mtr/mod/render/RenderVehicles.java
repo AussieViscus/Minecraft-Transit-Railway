@@ -154,22 +154,26 @@ public class RenderVehicles implements IGui {
 								}
 							});
 							openDoorways = new ObjectArrayList<>();
-							vehicleResourceCache.doorways.forEach(doorway -> {
-								final double[] doorBlockedAmount = {0};
-								doorHoldingPlayerOffsetPositions.forEach(doorHoldingPlayerOffset -> {
+							final DoorwayCache doorwayCache = vehicle.persistentVehicleData.getDoorwayCache(carNumber);
+							RenderVehicleHelper.prepareDoorways(doorwayCache, clientWorld, vehicleResourceCache, absoluteVehicleCarPositionAndRotation);
+							final DoorwayCache.GateUpdater updateGate = (x, y, z, value) -> RenderVehicleHelper.updateGate(clientWorld, new BlockPos(x, y, z), value);
+							for (int doorwayIndex = 0; doorwayIndex < vehicleResourceCache.doorways.size(); doorwayIndex++) {
+								final Box doorway = vehicleResourceCache.doorways.get(doorwayIndex);
+								double doorBlockedAmount = 0;
+								for (final Vector3d doorHoldingPlayerOffset : doorHoldingPlayerOffsetPositions) {
 									final double thisDoorBlockedAmount = RenderVehicleHelper.getDoorBlockedAmount(doorway, doorHoldingPlayerOffset.getXMapped(), doorHoldingPlayerOffset.getYMapped(), doorHoldingPlayerOffset.getZMapped());
 									if (thisDoorBlockedAmount > 0 && doorHoldingPlayerOffset == offsetVector) {
 										VehicleRidingMovement.overrideDoors();
 									}
-									if (thisDoorBlockedAmount > doorBlockedAmount[0]) {
-										doorBlockedAmount[0] = thisDoorBlockedAmount;
+									if (thisDoorBlockedAmount > doorBlockedAmount) {
+										doorBlockedAmount = thisDoorBlockedAmount;
 									}
-								});
-								final boolean canOpenDoors = RenderVehicleHelper.canOpenDoors(doorway, absoluteVehicleCarPositionAndRotation, Math.max(doorBlockedAmount[0], vehicle.persistentVehicleData.getDoorValue() * 2));
-								if ((doorBlockedAmount[0] > 0 || vehicle.persistentVehicleData.checkCanOpenDoors()) && canOpenDoors) {
-									openDoorways.add(new ObjectDoubleImmutablePair<>(doorway, doorBlockedAmount[0]));
 								}
-							});
+								final boolean canOpenDoors = doorwayCache.apply(doorwayIndex, Math.max(doorBlockedAmount, vehicle.persistentVehicleData.getDoorValue() * 2), updateGate);
+								if ((doorBlockedAmount > 0 || vehicle.persistentVehicleData.checkCanOpenDoors()) && canOpenDoors) {
+									openDoorways.add(new ObjectDoubleImmutablePair<>(doorway, doorBlockedAmount));
+								}
+							}
 						}
 						final double oscillationAmount = vehicle.persistentVehicleData.getOscillation(carNumber).getAmount() * Config.getClient().getVehicleOscillationMultiplier();
 

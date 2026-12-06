@@ -61,9 +61,10 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 		final ObjectArrayList<String> railIds1 = new ObjectArrayList<>();
 		final ObjectArrayList<String> railIds2 = new ObjectArrayList<>();
 
-		for (int i = 0; i < (entity.isDoubleSided ? 2 : 1); i++) {
+		final BlockPos[] nodes = entity.getRenderNodes(world, angle);
+		for (int i = 0; i < nodes.length; i++) {
 			final float newAngle = angle + i * 180;
-			final AspectState aspectState = getAspectState(pos, newAngle + 90);
+			final AspectState aspectState = nodes[i] == null ? null : getAspectAtNode(nodes[i], newAngle + 90);
 
 			if (aspectState != null) {
 				final boolean isBackSide = i == 1;
@@ -99,8 +100,9 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 				final int occupiedAspect = entity.getActualAspect(aspectState.isOccupied(filterColors), isBackSide);
 				render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
 
-				if (occupiedAspect > 0 && occupiedAspect < aspects) {
-					redstoneLevel = Math.max(redstoneLevel, (4 - occupiedAspect) * 5);
+				final int redstoneAspect = entity.getRedstoneAspect(occupiedAspect, isBackSide);
+				if (redstoneAspect > 0 && redstoneAspect < aspects) {
+					redstoneLevel = Math.max(redstoneLevel, (4 - redstoneAspect) * 5);
 				}
 
 				(isBackSide ? railIds2 : railIds1).addAll(aspectState.railIds);
