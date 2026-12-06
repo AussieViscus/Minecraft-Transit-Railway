@@ -114,9 +114,9 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		super.readCompoundTag(tag);
 		appearance = appearance.layout.read(tag);
 		distances = tag.getInt(KEY_DISTANCES) & 15;
-		// Apply Danger on receipt, even between client ticks or during an intermediate hold.
+		// Latch Stop on receipt. Lamp blackouts advance on client ticks so they stay visible for a full tick.
 		for (int face = 0; face < displays.length; face++) {
-			if (displays[face] != null && distanceForFace(face) == 0) displays[face].showStop(appearance);
+			if (displays[face] != null && distanceForFace(face) == 0) displays[face].requestStop();
 		}
 		redstoneDistances = tag.contains(KEY_REDSTONE_DISTANCES) ? tag.getInt(KEY_REDSTONE_DISTANCES) & 15 : distances;
 	}

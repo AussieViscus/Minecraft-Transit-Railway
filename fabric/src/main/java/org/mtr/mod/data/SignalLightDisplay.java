@@ -20,11 +20,12 @@ public final class SignalLightDisplay {
 		setAllLamps(appearance, State.forDistance(distance));
 	}
 
-	public void showStop(SignalAppearance appearance) {
+	/** Interrupt the current step. The next client tick starts the Stop flicker from the visible colours. */
+	public void requestStop() {
+		if (distance == 0) return;
 		distance = 0;
 		darkenedLamp = -1;
 		ticksUntilChange = 0;
-		setAllLamps(appearance, State.STOP);
 	}
 
 	private void setAllLamps(SignalAppearance appearance, State state) {
@@ -34,10 +35,7 @@ public final class SignalLightDisplay {
 	}
 
 	public void tick(SignalAppearance appearance, int targetDistance) {
-		if (targetDistance == 0) {
-			showStop(appearance);
-			return;
-		}
+		if (targetDistance == 0) requestStop();
 		if (ticksUntilChange > 0 && --ticksUntilChange > 0) return;
 
 		if (darkenedLamp >= 0) {

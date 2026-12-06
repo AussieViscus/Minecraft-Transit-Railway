@@ -12,6 +12,7 @@ class SignalLightDisplayTest {
 
 	private static final int STOP = 0;
 	private static final int ONE_AHEAD = 1;
+	private static final int TWO_AHEAD = 2;
 	private static final int PROCEED = 3;
 
 	private SignalAppearance appearance = TWO.defaults;
@@ -59,21 +60,58 @@ class SignalLightDisplayTest {
 	}
 
 	@Test
-	void dangerOverridesEveryPhaseAndClearsThePreviousTransition() {
-		final int[] colors = TWO.defaults.toArray();
-		colors[0] = UNLIT;
-		colors[1] = 0x880000;
-		appearance = TWO.fromArray(colors);
-		// Interrupt any tick of the descent from Proceed to One Ahead, including its final state.
-		for (int elapsed = 0; elapsed < 50; elapsed++) {
-			display = new SignalLightDisplay(appearance, PROCEED);
-			for (int tick = 0; tick < elapsed; tick++) display.tick(appearance, ONE_AHEAD);
-			expectTicks(STOP, 1, UNLIT, 0x880000);
-			expectTicks(ONE_AHEAD, 1, UNLIT, 0x880000);
-			expectTicks(ONE_AHEAD, 6, RED, 0x880000);
-			expectTicks(ONE_AHEAD, 1, RED, UNLIT);
-			expectTicks(ONE_AHEAD, 1, RED, YELLOW);
+	void proceedToStopFlickersOnlyChangedLampsTopToBottomEvenWithRepeatedStopPackets() {
+		final int[] colors = Layout.FOUR.defaults.toArray();
+		final int[] stop = {RED, UNLIT, 0, RED};
+		final int[] proceed = {GREEN, UNLIT, YELLOW, RED};
+		System.arraycopy(stop, 0, colors, 0, stop.length);
+		System.arraycopy(proceed, 0, colors, State.PROCEED.ordinal() * proceed.length, proceed.length);
+		appearance = Layout.FOUR.fromArray(colors);
+		display = new SignalLightDisplay(appearance, PROCEED);
+
+		display.requestStop();
+		assertEquals(GREEN, display.getColor(0));
+		expectTicks(STOP, 1, UNLIT, UNLIT, YELLOW, RED);
+		for (int tick = 0; tick < 6; tick++) {
+			display.requestStop();
+			expectTicks(STOP, 1, RED, UNLIT, YELLOW, RED);
 		}
+		expectTicks(STOP, 1, RED, UNLIT, UNLIT, RED);
+		expectTicks(STOP, 30, stop);
+	}
+
+	@Test
+	void stopAndClearPacketsBetweenTicksStillDisplayTheCompleteStopRow() {
+		display = new SignalLightDisplay(appearance, TWO_AHEAD);
+		display.requestStop();
+		expectTicks(PROCEED, 1, UNLIT, GREEN);
+		expectTicks(PROCEED, 6, RED, GREEN);
+		expectTicks(PROCEED, 1, RED, UNLIT);
+		expectTicks(PROCEED, 1, RED, RED);
+	}
+
+	@Test
+	void stopInterruptsAnIntermediateHoldAndCanClearNormallyAfterward() {
+		display = new SignalLightDisplay(appearance, STOP);
+		expectTicks(PROCEED, 1, RED, UNLIT);
+		expectTicks(PROCEED, 5, RED, YELLOW);
+		expectTicks(STOP, 1, RED, UNLIT);
+		expectTicks(STOP, 1, RED, RED);
+		expectTicks(PROCEED, 1, RED, UNLIT);
+		expectTicks(PROCEED, 20, RED, YELLOW);
+		expectTicks(PROCEED, 1, UNLIT, YELLOW);
+	}
+
+	@Test
+	void stopPreemptsALowerLampMidFlickerAndCompletesFromTheTop() {
+		display = new SignalLightDisplay(appearance, PROCEED);
+		expectTicks(ONE_AHEAD, 1, UNLIT, RED);
+		expectTicks(ONE_AHEAD, 6, YELLOW, RED);
+		expectTicks(ONE_AHEAD, 1, YELLOW, UNLIT);
+
+		expectTicks(STOP, 1, UNLIT, UNLIT);
+		expectTicks(STOP, 7, RED, UNLIT);
+		expectTicks(STOP, 30, RED, RED);
 	}
 
 	@Test
