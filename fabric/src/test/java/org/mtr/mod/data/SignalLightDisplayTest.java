@@ -35,7 +35,7 @@ class SignalLightDisplayTest {
 	@Test
 	void targetReversalCompletesTheActiveStepThenHeadsBackToProceed() {
 		display = new SignalLightDisplay(appearance, PROCEED);
-		expectTicks(STOP, 1, UNLIT, RED);
+		expectTicks(ONE_AHEAD, 1, UNLIT, RED);
 		expectTicks(PROCEED, 6, YELLOW, RED);
 		expectTicks(PROCEED, 1, YELLOW, UNLIT);
 		expectTicks(PROCEED, 20, YELLOW, GREEN);
@@ -46,16 +46,34 @@ class SignalLightDisplayTest {
 	}
 
 	@Test
-	void descendingSignalHoldsBothIdenticalDarkRowsOnTheWayToStop() {
+	void advancingSignalHoldsBothIdenticalDarkRowsOnTheWayToProceed() {
 		final int[] colors = TWO.defaults.toArray();
 		Arrays.fill(colors, UNLIT);
-		colors[State.STOP.ordinal() * TWO.lampCount + 1] = 0; // Black is a lit RGB value.
+		colors[State.PROCEED.ordinal() * TWO.lampCount + 1] = 0; // Black is a lit RGB value.
 		appearance = TWO.fromArray(colors);
-		display = new SignalLightDisplay(appearance, PROCEED);
+		display = new SignalLightDisplay(appearance, STOP);
 
 		// Both one-second holds elapse, then the bottom lamp takes one tick to light.
-		expectTicks(STOP, 41, UNLIT, UNLIT);
-		expectTicks(STOP, 30, UNLIT, 0);
+		expectTicks(PROCEED, 41, UNLIT, UNLIT);
+		expectTicks(PROCEED, 30, UNLIT, 0);
+	}
+
+	@Test
+	void dangerOverridesEveryPhaseAndClearsThePreviousTransition() {
+		final int[] colors = TWO.defaults.toArray();
+		colors[0] = UNLIT;
+		colors[1] = 0x880000;
+		appearance = TWO.fromArray(colors);
+		// Interrupt any tick of the descent from Proceed to One Ahead, including its final state.
+		for (int elapsed = 0; elapsed < 50; elapsed++) {
+			display = new SignalLightDisplay(appearance, PROCEED);
+			for (int tick = 0; tick < elapsed; tick++) display.tick(appearance, ONE_AHEAD);
+			expectTicks(STOP, 1, UNLIT, 0x880000);
+			expectTicks(ONE_AHEAD, 1, UNLIT, 0x880000);
+			expectTicks(ONE_AHEAD, 6, RED, 0x880000);
+			expectTicks(ONE_AHEAD, 1, RED, UNLIT);
+			expectTicks(ONE_AHEAD, 1, RED, YELLOW);
+		}
 	}
 
 	@Test

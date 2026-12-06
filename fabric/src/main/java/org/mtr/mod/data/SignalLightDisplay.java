@@ -15,15 +15,29 @@ public final class SignalLightDisplay {
 	private int ticksUntilChange;
 
 	public SignalLightDisplay(SignalAppearance appearance, int initialDistance) {
-		distance = initialDistance;
 		colors = new int[appearance.layout.lampCount];
-		final State initialState = State.forDistance(initialDistance);
+		distance = initialDistance;
+		setAllLamps(appearance, State.forDistance(distance));
+	}
+
+	public void showStop(SignalAppearance appearance) {
+		distance = 0;
+		darkenedLamp = -1;
+		ticksUntilChange = 0;
+		setAllLamps(appearance, State.STOP);
+	}
+
+	private void setAllLamps(SignalAppearance appearance, State state) {
 		for (int lamp = 0; lamp < colors.length; lamp++) {
-			colors[lamp] = appearance.getColor(initialState, lamp);
+			colors[lamp] = appearance.getColor(state, lamp);
 		}
 	}
 
 	public void tick(SignalAppearance appearance, int targetDistance) {
+		if (targetDistance == 0) {
+			showStop(appearance);
+			return;
+		}
 		if (ticksUntilChange > 0 && --ticksUntilChange > 0) return;
 
 		if (darkenedLamp >= 0) {
