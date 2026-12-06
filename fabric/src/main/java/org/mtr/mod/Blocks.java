@@ -26,7 +26,7 @@ import java.util.stream.Stream;
 
 public final class Blocks {
 
-	static final EnumMap<BlockVictorianSignal.Variant, BlockRegistryObject> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
+	public static final EnumMap<BlockVictorianSignal.Variant, BlockRegistryObject> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
 		REGISTERED_IDENTIFIERS = new ObjectAVLTreeSet<>();
@@ -123,6 +123,7 @@ public final class Blocks {
 		for (BlockVictorianSignal.Variant variant : BlockVictorianSignal.Variant.values()) {
 			VICTORIAN_SIGNALS.put(variant, registerBlockWithBlockItem(variant.identifier, () -> new Block(new BlockVictorianSignal(createDefaultBlockSettings(true), variant)), CreativeModeTabs.RAILWAY_FACILITIES));
 		}
+		VICTORIAN_SIGNAL_EXTENSION = registerBlock(new Identifier(Init.MOD_ID, "signal_light_vr_extension"), () -> new Block(new BlockVictorianSignalExtension(createDefaultBlockSettings(true))));
 		SIGNAL_SEMAPHORE_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_1"), () -> new Block(new BlockSignalSemaphore1(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_SEMAPHORE_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_2"), () -> new Block(new BlockSignalSemaphore2(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_pole"), () -> new Block(new BlockStationColorPole(false)), CreativeModeTabs.RAILWAY_FACILITIES);
@@ -361,6 +362,7 @@ public final class Blocks {
 	public static final BlockRegistryObject SIGNAL_LIGHT_3_ASPECT_2;
 	public static final BlockRegistryObject SIGNAL_LIGHT_4_ASPECT_1;
 	public static final BlockRegistryObject SIGNAL_LIGHT_4_ASPECT_2;
+	public static final BlockRegistryObject VICTORIAN_SIGNAL_EXTENSION;
 	public static final BlockRegistryObject SIGNAL_POLE;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_1;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_2;

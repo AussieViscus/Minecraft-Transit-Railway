@@ -1,0 +1,12 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		{
+			"item": "mtr:signal_light_vr_2_aspect_offset_1_up"
+		}
+	],
+	"result": {
+		"item": "mtr:signal_light_vr_2_aspect_offset_1",
+		"count": 1
+	}
+}

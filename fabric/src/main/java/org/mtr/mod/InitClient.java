@@ -180,8 +180,9 @@ public final class InitClient {
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_LIGHT_4_ASPECT_2, RenderConfigurableSignalLight::fourAspect);
 		for (BlockVictorianSignal.Variant variant : BlockVictorianSignal.Variant.values()) {
 			REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.VICTORIAN_SIGNALS.get(variant));
-			REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.VICTORIAN_SIGNALS.get(variant), dispatcher -> RenderConfigurableSignalLight.victorian(dispatcher, variant.offset, variant.hasCaution()));
+			REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.VICTORIAN_SIGNALS.get(variant), dispatcher -> RenderConfigurableSignalLight.victorian(dispatcher, variant.offset, variant.hasCaution(), variant.extendsUp));
 		}
+		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.VICTORIAN_SIGNAL_EXTENSION);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_SEMAPHORE_1, RenderSignalSemaphore::new);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_SEMAPHORE_2, RenderSignalSemaphore::new);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.STATION_NAME_ENTRANCE, dispatcher -> new RenderStationNameTiled<>(dispatcher, true));

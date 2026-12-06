@@ -56,7 +56,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 		}
 
 		final float angle = BlockSignalBase.getAngle(state);
-		final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(0.5 + entity.getPos2().getX(), entity.getPos2().getY(), 0.5 + entity.getPos2().getZ());
+		final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(0.5 + pos.getX(), pos.getY() + getRenderYOffset(state), 0.5 + pos.getZ());
 		int redstoneLevel = 0;
 		final ObjectArrayList<String> railIds1 = new ObjectArrayList<>();
 		final ObjectArrayList<String> railIds2 = new ObjectArrayList<>();
@@ -110,6 +110,10 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 		}
 
 		entity.checkForRedstoneUpdate(redstoneLevel, railIds1, railIds2);
+	}
+
+	protected int getRenderYOffset(BlockState state) {
+		return 0;
 	}
 
 	protected abstract void render(StoredMatrixTransformations storedMatrixTransformations, T entity, float tickDelta, int occupiedAspect, boolean isBackSide);
