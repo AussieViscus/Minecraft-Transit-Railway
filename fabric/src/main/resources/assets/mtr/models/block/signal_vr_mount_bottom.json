@@ -1,0 +1,17 @@
+{
+	"parent": "mtr:block/signal_vr_mount",
+	"elements": [
+		{
+			"from": [ 6, 6.41833, 6 ],
+			"to": [ 10, 16, 10 ],
+			"faces": {
+				"down": { "texture": "#particle" },
+				"up": { "texture": "#particle", "cullface": "up" },
+				"east": { "texture": "#particle" },
+				"west": { "texture": "#particle" },
+				"north": { "texture": "#particle" },
+				"south": { "texture": "#particle" }
+			}
+		}
+	]
+}

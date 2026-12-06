@@ -1,6 +1,7 @@
 {
 	"multipart": [
-		{"apply": {"model": "mtr:block/signal_vr_mount"}},
+		{"when": {"short_pole": "false"}, "apply": {"model": "mtr:block/signal_vr_mount"}},
+		{"when": {"short_pole": "true"}, "apply": {"model": "mtr:block/signal_vr_mount_indicator_bottom"}},
 		{"when": {"extended": "false", "facing": "north", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset"}},
 		{"when": {"extended": "false", "facing": "east", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset", "y": 90}},
 		{"when": {"extended": "false", "facing": "south", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset", "y": 180}},
