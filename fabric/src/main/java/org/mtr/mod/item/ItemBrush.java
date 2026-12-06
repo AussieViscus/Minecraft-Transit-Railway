@@ -5,6 +5,7 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.ItemExtension;
 import org.mtr.mod.block.BlockNode;
+import org.mtr.mod.block.BlockVictorianSignalExtension;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.SignalAppearance;
@@ -28,7 +29,7 @@ public class ItemBrush extends ItemExtension {
 		final World world = context.getWorld();
 		final PlayerEntity playerEntity = context.getPlayer();
 		if (playerEntity != null && playerEntity.isSneaking()) {
-			final BlockEntity target = world.getBlockEntity(context.getBlockPos());
+			final BlockEntity target = world.getBlockEntity(BlockVictorianSignalExtension.getRootPos(world, context.getBlockPos()));
 			if (target != null && target.data instanceof ConfigurableSignalEntity) {
 				if (!world.isClient()) {
 					final ConfigurableSignalEntity signal = (ConfigurableSignalEntity) target.data;

@@ -4,8 +4,12 @@ import org.mtr.mapping.holder.Identifier;
 import org.mtr.mapping.registry.BlockEntityTypeRegistryObject;
 import org.mtr.mod.block.*;
 
+import java.util.EnumMap;
+
 @SuppressWarnings("unchecked")
 public final class BlockEntityTypes {
+
+	public static final EnumMap<BlockVictorianSignal.Variant, BlockEntityTypeRegistryObject<BlockVictorianSignal.BlockEntity>> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
 		APG_DOOR = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "apg_door"), BlockAPGDoor.BlockEntity::new, Blocks.APG_DOOR::get);
@@ -55,6 +59,9 @@ public final class BlockEntityTypes {
 		SIGNAL_LIGHT_3_ASPECT_2 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_light_3_aspect_2"), BlockSignalLight3Aspect2.BlockEntity::new, Blocks.SIGNAL_LIGHT_3_ASPECT_2::get);
 		SIGNAL_LIGHT_4_ASPECT_1 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_light_4_aspect_1"), BlockSignalLight4Aspect1.BlockEntity::new, Blocks.SIGNAL_LIGHT_4_ASPECT_1::get);
 		SIGNAL_LIGHT_4_ASPECT_2 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_light_4_aspect_2"), BlockSignalLight4Aspect2.BlockEntity::new, Blocks.SIGNAL_LIGHT_4_ASPECT_2::get);
+		for (BlockVictorianSignal.Variant variant : BlockVictorianSignal.Variant.values()) {
+			VICTORIAN_SIGNALS.put(variant, Init.REGISTRY.registerBlockEntityType(variant.identifier, (pos, state) -> new BlockVictorianSignal.BlockEntity(variant, pos, state), Blocks.VICTORIAN_SIGNALS.get(variant)::get));
+		}
 		SIGNAL_SEMAPHORE_1 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_semaphore_1"), BlockSignalSemaphore1.BlockEntity::new, Blocks.SIGNAL_SEMAPHORE_1::get);
 		SIGNAL_SEMAPHORE_2 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_semaphore_2"), BlockSignalSemaphore2.BlockEntity::new, Blocks.SIGNAL_SEMAPHORE_2::get);
 		STATION_NAME_ENTRANCE = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "station_name_entrance"), BlockStationNameEntrance.BlockEntity::new, Blocks.STATION_NAME_ENTRANCE::get);

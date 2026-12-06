@@ -7,6 +7,7 @@ import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Items;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalAppearance.Layout;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.item.ItemBrush;
 
@@ -17,6 +18,10 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 	// After the legacy "customized" flag, a two-lamp palette starts with its first RGB value (or -1 for unlit).
 	private static final int THREE_LAMP_DEFAULTS = -2;
 	private static final int THREE_LAMP_COLORS = -3;
+	private static final int FOUR_LAMP_DEFAULTS = -4;
+	private static final int FOUR_LAMP_COLORS = -5;
+	private static final int VR_CAUTION_DEFAULTS = -6;
+	private static final int VR_CAUTION_COLORS = -7;
 
 	private final BlockPos pos;
 	@Nullable
@@ -34,15 +39,30 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 
 	@Nullable
 	private static SignalAppearance readAppearance(PacketBufferReceiver buffer) {
-		if (!buffer.readBoolean()) return SignalAppearance.Layout.TWO.defaults;
+		if (!buffer.readBoolean()) return Layout.TWO.defaults;
 		final int firstValue = buffer.readInt();
-		if (firstValue == THREE_LAMP_DEFAULTS) return SignalAppearance.Layout.THREE.defaults;
-		final boolean threeLamps = firstValue == THREE_LAMP_COLORS;
-		if (!threeLamps && (firstValue < SignalAppearance.UNLIT || firstValue > 0xFFFFFF)) return null;
-		final SignalAppearance.Layout layout = threeLamps ? SignalAppearance.Layout.THREE : SignalAppearance.Layout.TWO;
+		final Layout layout;
+		switch (firstValue) {
+			case THREE_LAMP_DEFAULTS: return Layout.THREE.defaults;
+			case FOUR_LAMP_DEFAULTS: return Layout.FOUR.defaults;
+			case VR_CAUTION_DEFAULTS: return Layout.VR_CAUTION.defaults;
+			case THREE_LAMP_COLORS:
+				layout = Layout.THREE;
+				break;
+			case FOUR_LAMP_COLORS:
+				layout = Layout.FOUR;
+				break;
+			case VR_CAUTION_COLORS:
+				layout = Layout.VR_CAUTION;
+				break;
+			default:
+				if (firstValue < SignalAppearance.UNLIT || firstValue > 0xFFFFFF) return null;
+				layout = Layout.TWO;
+		}
 		final int[] colors = new int[layout.colorCount()];
-		if (!threeLamps) colors[0] = firstValue;
-		for (int i = threeLamps ? 0 : 1; i < colors.length; i++) colors[i] = buffer.readInt();
+		int index = 0;
+		if (layout == Layout.TWO) colors[index++] = firstValue;
+		while (index < colors.length) colors[index++] = buffer.readInt();
 		final SignalAppearance palette = layout.fromArray(colors);
 		return palette == layout.defaults ? null : palette;
 	}
@@ -52,9 +72,10 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 		if (appearance == null) throw new IllegalStateException("Invalid signal appearance");
 		buffer.writeLong(pos.asLong());
 		final boolean customized = appearance != appearance.layout.defaults;
-		final boolean threeLamps = appearance.layout == SignalAppearance.Layout.THREE;
-		buffer.writeBoolean(customized || threeLamps);
-		if (threeLamps) buffer.writeInt(customized ? THREE_LAMP_COLORS : THREE_LAMP_DEFAULTS);
+		buffer.writeBoolean(customized || appearance.layout != Layout.TWO);
+		if (appearance.layout == Layout.THREE) buffer.writeInt(customized ? THREE_LAMP_COLORS : THREE_LAMP_DEFAULTS);
+		if (appearance.layout == Layout.FOUR) buffer.writeInt(customized ? FOUR_LAMP_COLORS : FOUR_LAMP_DEFAULTS);
+		if (appearance.layout == Layout.VR_CAUTION) buffer.writeInt(customized ? VR_CAUTION_COLORS : VR_CAUTION_DEFAULTS);
 		if (customized) {
 			for (int color : appearance.toArray()) buffer.writeInt(color);
 		}

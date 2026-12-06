@@ -5,11 +5,13 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.mapping.holder.*;
 import org.mtr.mod.Init;
 import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalLightDisplay;
 import org.mtr.mod.data.SignalNetwork;
 
 public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEntityBase {
 
 	private SignalAppearance appearance;
+	private final SignalLightDisplay[] displays;
 	// Two bits per face: local Stop, one ahead, two ahead, clear.
 	private int distances;
 	private int redstoneDistances;
@@ -20,6 +22,7 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	protected ConfigurableSignalEntity(BlockEntityType<?> type, boolean doubleSided, SignalAppearance.Layout layout, BlockPos pos, BlockState state) {
 		super(type, doubleSided, pos, state);
 		appearance = layout.defaults;
+		displays = new SignalLightDisplay[doubleSided ? 2 : 1];
 	}
 
 	public SignalAppearance getAppearance() {
@@ -31,9 +34,20 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		markDirty2();
 	}
 
+	/** A face first seen by this client starts at its current signal state. */
+	public SignalLightDisplay getLightDisplay(boolean isBackSide) {
+		final int face = isBackSide ? 1 : 0;
+		if (displays[face] == null) displays[face] = new SignalLightDisplay(appearance, distanceForFace(face));
+		return displays[face];
+	}
+
+	private int distanceForFace(int face) {
+		return (distances >> (face * 2)) & 3;
+	}
+
 	@Override
 	public int getActualAspect(boolean occupied, boolean isBackSide) {
-		return 1 + ((distances >> (isBackSide ? 2 : 0)) & 3);
+		return 1 + distanceForFace(isBackSide ? 1 : 0);
 	}
 
 	@Override
@@ -44,7 +58,14 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	@Override
 	public void blockEntityTick() {
 		final World world = getWorld2();
-		if (world == null || world.isClient() || samplePending) return;
+		if (world == null) return;
+		if (world.isClient()) {
+			for (int face = 0; face < displays.length; face++) {
+				if (displays[face] != null) displays[face].tick(appearance, distanceForFace(face));
+			}
+			return;
+		}
+		if (samplePending) return;
 		final BlockPos pos = getPos2();
 		if ((world.getTime() + Long.hashCode(pos.asLong())) % 10 != 0) return;
 		final SignalNetwork network = Init.getSignalNetwork(world);
@@ -93,6 +114,10 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		super.readCompoundTag(tag);
 		appearance = appearance.layout.read(tag);
 		distances = tag.getInt(KEY_DISTANCES) & 15;
+		// Latch Stop on receipt. Lamp blackouts advance on client ticks so they stay visible for a full tick.
+		for (int face = 0; face < displays.length; face++) {
+			if (displays[face] != null && distanceForFace(face) == 0) displays[face].requestStop();
+		}
 		redstoneDistances = tag.contains(KEY_REDSTONE_DISTANCES) ? tag.getInt(KEY_REDSTONE_DISTANCES) & 15 : distances;
 	}
 

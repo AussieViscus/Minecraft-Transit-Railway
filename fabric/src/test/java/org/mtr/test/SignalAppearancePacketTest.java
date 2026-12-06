@@ -7,13 +7,16 @@ import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalAppearance.Layout;
 import org.mtr.mod.packet.PacketUpdateSignalAppearance;
 
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mtr.mod.data.SignalAppearance.Layout.FOUR;
 import static org.mtr.mod.data.SignalAppearance.Layout.THREE;
 import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
+import static org.mtr.mod.data.SignalAppearance.Layout.VR_CAUTION;
 
 class SignalAppearancePacketTest {
 
@@ -46,16 +49,31 @@ class SignalAppearancePacketTest {
 	}
 
 	@Test
-	void threeLampCustomAndDefaultPacketsRoundTrip() {
+	void taggedCustomAndDefaultPacketsRoundTrip() {
+		assertLayoutPackets(THREE, -2);
+		assertLayoutPackets(FOUR, -4);
+		assertLayoutPackets(VR_CAUTION, -6);
+	}
+
+	private static void assertLayoutPackets(Layout layout, int defaultMarker) {
 		final BlockPos pos = new BlockPos(14, 50, -64);
-		final int[] custom = THREE.defaults.toArray();
-		custom[1] = 0x123456;
-		for (SignalAppearance palette : new SignalAppearance[]{THREE.defaults, THREE.fromArray(custom)}) {
-			final ByteBuf encoded = frame(new PacketUpdateSignalAppearance(pos, palette)::write);
-			try {
-				assertRoundTrip(encoded, false);
-			} finally {
-				encoded.release();
+		final int[] custom = layout.defaults.toArray();
+		custom[custom.length - 1] = 0x123456;
+		for (SignalAppearance palette : new SignalAppearance[]{layout.defaults, layout.fromArray(custom)}) {
+			final int expectedMarker = palette == layout.defaults ? defaultMarker : defaultMarker - 1;
+			for (boolean copy : new boolean[]{false, true}) {
+				final PacketUpdateSignalAppearance packet = copy ? new PacketUpdateSignalAppearance.CopyToBrush(pos, palette) : new PacketUpdateSignalAppearance(pos, palette);
+				final ByteBuf encoded = frame(packet::write);
+				try {
+					PacketBufferReceiver.receive(encoded, buffer -> {
+						assertEquals(pos.asLong(), buffer.readLong());
+						assertTrue(buffer.readBoolean());
+						assertEquals(expectedMarker, buffer.readInt());
+					}, Runnable::run);
+					assertRoundTrip(encoded, copy);
+				} finally {
+					encoded.release();
+				}
 			}
 		}
 	}
