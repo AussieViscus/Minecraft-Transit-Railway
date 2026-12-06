@@ -49,6 +49,34 @@ class SignalAppearancePacketTest {
 	}
 
 	@Test
+	void scopedPacketsPreserveTheFaceDyeIndicatorsAndRemoval() {
+		final BlockPos pos = new BlockPos(10, 70, -20);
+		final SignalAppearance preset = Layout.VR_INDICATOR.defaults.withDisplays(SignalAppearance.State.PROCEED, "\u2192", "005");
+		final int dye = org.mtr.mod.data.SignalProfiles.DYE_COLORS[11];
+		for (boolean back : new boolean[]{false, true}) {
+			for (PacketUpdateSignalAppearance packet : new PacketUpdateSignalAppearance[]{
+					new PacketUpdateSignalAppearance(pos, back, dye, preset),
+					new PacketUpdateSignalAppearance.CopyToBrush(pos, back, dye, preset),
+					new PacketUpdateSignalAppearance(pos, back, dye, Layout.VR_INDICATOR.defaults),
+					PacketUpdateSignalAppearance.remove(pos, back, dye, Layout.VR_INDICATOR)}) {
+				final ByteBuf bytes = frame(packet::write);
+				try {
+					PacketBufferReceiver.receive(bytes, buffer -> {
+						assertEquals(pos.asLong(), buffer.readLong());
+						assertTrue(buffer.readBoolean());
+						assertEquals(-8, buffer.readInt());
+						assertEquals(back, buffer.readBoolean());
+						assertEquals(dye, buffer.readInt());
+					}, Runnable::run);
+					assertRoundTrip(bytes, packet instanceof PacketUpdateSignalAppearance.CopyToBrush);
+				} finally {
+					bytes.release();
+				}
+			}
+		}
+	}
+
+	@Test
 	void taggedCustomAndDefaultPacketsRoundTrip() {
 		assertLayoutPackets(THREE, -2);
 		assertLayoutPackets(FOUR, -4);

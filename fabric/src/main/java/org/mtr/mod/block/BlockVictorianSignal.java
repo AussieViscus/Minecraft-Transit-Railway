@@ -59,55 +59,74 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	private BlockState getAssemblyPlacementState(ItemPlacementContext context) {
 		final World world = context.getWorld();
 		final BlockPos pos = context.getBlockPos();
-		final BlockPos other = pos.offset(variant.extensionDirection());
-		final BlockState existing = world.getBlockState(other);
 		final BlockState root = super.getPlacementState2(context);
-		if (isOutsideWorld(existing) || !existing.canReplace(ItemPlacementContext.offset(context, other, variant.extensionDirection()))) return null;
-		if (context.getPlayer() != null && !world.canPlayerModifyAt(context.getPlayer(), other)) return null;
-		return world.canPlace(root.with(new Property<>(EXTENDED.data), true), pos, ShapeContext.absent()) &&
-				world.canPlace(BlockVictorianSignalExtension.stateFor(variant, root), other, ShapeContext.absent()) ? root : null;
+		for (int i = 1; i <= variant.extensionCount(); i++) {
+			final BlockPos other = pos.offset(variant.extensionDirection(), i);
+			final BlockState existing = world.getBlockState(other);
+			if (isOutsideWorld(existing) || !existing.canReplace(ItemPlacementContext.offset(context, other, variant.extensionDirection()))) return null;
+			if (context.getPlayer() != null && !world.canPlayerModifyAt(context.getPlayer(), other)) return null;
+			if (!world.canPlace(BlockVictorianSignalExtension.stateFor(variant, root, i), other, ShapeContext.absent())) return null;
+		}
+		return world.canPlace(root.with(new Property<>(EXTENDED.data), true), pos, ShapeContext.absent()) ? root : null;
 	}
 
 	@Override
 	public void onPlaced2(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
 		super.onPlaced2(world, pos, state, placer, stack);
 		if (world.isClient()) return;
-		final BlockPos other = pos.offset(variant.extensionDirection());
-		final BlockState existing = world.getBlockState(other);
-		if (!existing.isAir()) {
-			// Placing the root may have triggered a neighbor change since getPlacementState2.
-			if (placer == null || !PlayerEntity.isInstance(placer)) return;
-			final BlockHitResult hit = new BlockHitResult(new Vector3d(other.getX() + 0.5, other.getY() + 0.5, other.getZ() + 0.5), variant.extensionDirection(), other, false);
-			if (!existing.canReplace(new ItemPlacementContext(PlayerEntity.cast(placer), Hand.MAIN_HAND, stack, hit))) return;
+		final BlockState[] previous = new BlockState[variant.extensionCount()];
+		for (int i = 0; i < previous.length; i++) {
+			final BlockPos other = pos.offset(variant.extensionDirection(), i + 1);
+			previous[i] = world.getBlockState(other);
+			if (!previous[i].isAir()) {
+				// Placing the root may have triggered a neighbor change since getPlacementState2.
+				if (placer == null || !PlayerEntity.isInstance(placer)) return;
+				final BlockHitResult hit = new BlockHitResult(new Vector3d(other.getX() + 0.5, other.getY() + 0.5, other.getZ() + 0.5), variant.extensionDirection(), other, false);
+				if (!previous[i].canReplace(new ItemPlacementContext(PlayerEntity.cast(placer), Hand.MAIN_HAND, stack, hit))) return;
+			}
 		}
-		extend(world, pos, other, existing);
+		extend(world, pos, previous);
 	}
 
 	private static boolean isOutsideWorld(BlockState state) {
 		return state.isOf(org.mtr.mapping.holder.Blocks.getVoidAirMapped());
 	}
 
-	private void extend(World world, BlockPos pos, BlockPos other, BlockState existing) {
+	private void extend(World world, BlockPos pos, BlockState[] previous) {
 		final BlockState root = world.getBlockState(pos);
-		if (!root.isOf(new Block(this)) || isOutsideWorld(existing)) return;
-		if (world.setBlockState(other, BlockVictorianSignalExtension.stateFor(variant, root))) {
-			final BlockState current = world.getBlockState(pos);
-			if (current.isOf(new Block(this))) {
-				world.setBlockState(pos, current.with(new Property<>(EXTENDED.data), true).with(new Property<>(RESTORE_POLE.data), existing.isOf(Blocks.SIGNAL_POLE.get())));
+		if (!root.isOf(new Block(this))) return;
+		int placed = 0;
+		while (placed < previous.length) {
+			final int distance = placed + 1;
+			final BlockPos other = pos.offset(variant.extensionDirection(), distance);
+			if (isOutsideWorld(previous[placed]) || world.getBlockState(other).data != previous[placed].data ||
+					!world.setBlockState(other, BlockVictorianSignalExtension.stateFor(variant, root, distance))) break;
+			placed++;
+		}
+		final BlockState current = world.getBlockState(pos);
+		if (placed == previous.length && current.isOf(new Block(this)) &&
+				world.setBlockState(pos, current.with(new Property<>(EXTENDED.data), true).with(new Property<>(RESTORE_POLE.data), previous[0].isOf(Blocks.SIGNAL_POLE.get())))) return;
+		while (placed > 0) {
+			final BlockPos other = pos.offset(variant.extensionDirection(), placed);
+			if (BlockVictorianSignalExtension.matches(world.getBlockState(other), variant, placed)) {
+				world.setBlockState(other, previous[placed - 1]);
 			}
+			placed--;
 		}
 	}
 
 	@Override
 	public void onStateReplaced2(BlockState state, World world, BlockPos pos, BlockState replacement, boolean moved) {
 		if (!world.isClient() && !replacement.isOf(new Block(this)) && isExtended(state)) {
-			final BlockPos other = pos.offset(variant.extensionDirection());
-			final BlockState extension = world.getBlockState(other);
-			final boolean matches = BlockVictorianSignalExtension.matches(extension, variant);
-			if (IBlock.getStatePropertySafe(state, RESTORE_POLE) && (matches || extension.isAir())) {
-				world.setBlockState(other, Blocks.SIGNAL_POLE.get().getDefaultState());
-			} else if (matches) {
-				world.removeBlock(other, false);
+			for (int i = 1; i <= variant.extensionCount(); i++) {
+				final BlockPos other = pos.offset(variant.extensionDirection(), i);
+				final BlockState extension = world.getBlockState(other);
+				final boolean matches = BlockVictorianSignalExtension.matches(extension, variant, i);
+				if (i == 1 && IBlock.getStatePropertySafe(state, RESTORE_POLE) && (matches || extension.isAir())) {
+					world.setBlockState(other, Blocks.SIGNAL_POLE.get().getDefaultState());
+				} else if (matches) {
+					world.removeBlock(other, false);
+				}
 			}
 		}
 		super.onStateReplaced2(state, world, pos, replacement, moved);
@@ -127,8 +146,13 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	}
 
 	private void removeIfUnpaired(World world, BlockPos pos, BlockState state) {
-		if (isExtended(state) && !BlockVictorianSignalExtension.matches(world.getBlockState(pos.offset(variant.extensionDirection())), variant)) {
-			world.removeBlock(pos, false);
+		if (isExtended(state)) {
+			for (int i = 1; i <= variant.extensionCount(); i++) {
+				if (!BlockVictorianSignalExtension.matches(world.getBlockState(pos.offset(variant.extensionDirection(), i)), variant, i)) {
+					world.removeBlock(pos, false);
+					return;
+				}
+			}
 		}
 	}
 
@@ -141,7 +165,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	@Nonnull
 	@Override
 	public VoxelShape getOutlineShape2(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-		if (isExtended(state)) return variant.halfOutline(state, !variant.extendsUp);
+		if (isExtended(state)) return variant.sectionOutline(state, 0);
 		final float angle = getAngle(state);
 		final int index = Math.floorMod(Math.round(angle / 22.5F), outlines.length);
 		if (outlines[index] == null) {
@@ -179,7 +203,13 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 					final BlockVictorianSignal block = (BlockVictorianSignal) state.getBlock().data;
 					final BlockPos other = pos.offset(block.variant.extensionDirection());
 					final BlockState existing = world.getBlockState(other);
-					if (existing.isAir() || existing.isOf(Blocks.SIGNAL_POLE.get())) block.extend(world, pos, other, existing);
+					if (existing.isAir() || existing.isOf(Blocks.SIGNAL_POLE.get())) {
+						if (!block.variant.hasIndicators()) block.extend(world, pos, new BlockState[]{existing});
+						else {
+							final BlockState tip = world.getBlockState(other.offset(block.variant.extensionDirection()));
+							if (tip.isAir()) block.extend(world, pos, new BlockState[]{existing, tip});
+						}
+					}
 				}
 			}
 			super.blockEntityTick();
@@ -195,6 +225,10 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		CAUTION_CENTERED_DOUBLE(Layout.VR_CAUTION, false, true),
 		CAUTION_OFFSET(Layout.VR_CAUTION, true, false),
 		CAUTION_OFFSET_DOUBLE(Layout.VR_CAUTION, true, true),
+		INDICATOR_CENTERED(Layout.VR_INDICATOR, false, false),
+		INDICATOR_CENTERED_DOUBLE(Layout.VR_INDICATOR, false, true),
+		INDICATOR_OFFSET(Layout.VR_INDICATOR, true, false),
+		INDICATOR_OFFSET_DOUBLE(Layout.VR_INDICATOR, true, true),
 		CENTERED_UP(CENTERED),
 		CENTERED_DOUBLE_UP(CENTERED_DOUBLE),
 		OFFSET_UP(OFFSET),
@@ -202,7 +236,11 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		CAUTION_CENTERED_UP(CAUTION_CENTERED),
 		CAUTION_CENTERED_DOUBLE_UP(CAUTION_CENTERED_DOUBLE),
 		CAUTION_OFFSET_UP(CAUTION_OFFSET),
-		CAUTION_OFFSET_DOUBLE_UP(CAUTION_OFFSET_DOUBLE);
+		CAUTION_OFFSET_DOUBLE_UP(CAUTION_OFFSET_DOUBLE),
+		INDICATOR_CENTERED_UP(INDICATOR_CENTERED),
+		INDICATOR_CENTERED_DOUBLE_UP(INDICATOR_CENTERED_DOUBLE),
+		INDICATOR_OFFSET_UP(INDICATOR_OFFSET),
+		INDICATOR_OFFSET_DOUBLE_UP(INDICATOR_OFFSET_DOUBLE);
 
 		public final Identifier identifier;
 		public final boolean offset;
@@ -212,7 +250,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		private final String name;
 		private final Variant canonical;
 		private Variant upwardMount;
-		private final VoxelShape[][] halfOutlines = new VoxelShape[2][16];
+		private final VoxelShape[][] sectionOutlines = new VoxelShape[3][16];
 
 		Variant(Layout layout, boolean offset, boolean doubleSided) {
 			this(layout, offset, doubleSided, null);
@@ -229,7 +267,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			this.doubleSided = doubleSided;
 			this.canonical = canonical == null ? this : canonical;
 			extendsUp = canonical != null;
-			name = (hasCaution() ? "caution_" : "") + (offset ? "offset" : "centered") + (doubleSided ? "_2" : "_1") + (extendsUp ? "_up" : "");
+			name = (hasIndicators() ? "indicator_" : hasCaution() ? "caution_" : "") + (offset ? "offset" : "centered") + (doubleSided ? "_2" : "_1") + (extendsUp ? "_up" : "");
 			identifier = new Identifier(Init.MOD_ID, "signal_light_vr_2_aspect_" + name);
 		}
 
@@ -259,15 +297,25 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			return layout == Layout.VR_CAUTION;
 		}
 
-		VoxelShape halfOutline(BlockState state, boolean upper) {
+		public boolean hasIndicators() {
+			return layout == Layout.VR_INDICATOR;
+		}
+
+		public int extensionCount() {
+			return hasIndicators() ? 2 : 1;
+		}
+
+		VoxelShape sectionOutline(BlockState state, int distanceFromRoot) {
 			final float angle = getAngle(state);
 			final int index = Math.floorMod(Math.round(angle / 22.5F), 16);
-			final VoxelShape[] half = halfOutlines[upper ? 1 : 0];
+			// Count down from the top head, independent of where the player anchored the signal.
+			final int section = extendsUp ? extensionCount() - distanceFromRoot : distanceFromRoot;
+			final VoxelShape[] half = sectionOutlines[section];
 			if (half[index] == null) {
 				final double sin = Math.sin(Math.toRadians(angle));
 				final double cos = Math.cos(Math.toRadians(angle));
-				final VoxelShape front = VoxelShapes.union(BlockStationColorPole.getStationPoleShape(), faceOutline(upper, index, sin, cos));
-				half[index] = doubleSided ? VoxelShapes.union(front, faceOutline(upper, index, -sin, -cos)) : front;
+				final VoxelShape front = VoxelShapes.union(BlockStationColorPole.getStationPoleShape(), faceOutline(section, index, sin, cos));
+				half[index] = doubleSided ? VoxelShapes.union(front, faceOutline(section, index, -sin, -cos)) : front;
 			}
 			return half[index];
 		}
@@ -279,7 +327,9 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			return hasCaution() ? VoxelShapes.union(heads, projectedBox(sin, cos, 0, 1, 5.25, 0.125, 2.125)) : heads;
 		}
 
-		private VoxelShape faceOutline(boolean upper, int rotationStep, double sin, double cos) {
+		private VoxelShape faceOutline(int section, int rotationStep, double sin, double cos) {
+			if (section == 2) return projectedBox(sin, cos, 0, 7.05, 3.7, 8.85, 15.65);
+			final boolean upper = section == 0;
 			final double lateral = offset ? getHeadOffset(true, upper, rotationStep) : 0;
 			final VoxelShape head = projectedBox(sin, cos, lateral, 5.375, 7.025, 4.125, 14.875);
 			return !upper && hasCaution() ? VoxelShapes.union(head, projectedBox(sin, cos, 0, 1.1, 4.4125, 0.275, 2.475)) : head;
