@@ -98,25 +98,32 @@ public final class SignalNetwork {
 		}
 		final int display = passing == null ? ordinary : routedDistance(passing.vehicle, passing.index, headIndex);
 		final Approach selected = passing == null ? nearest : passing;
-		final int routeColor = selected == null ? NO_ROUTE_COLOR : routeColor(selected.vehicle.vehicleExtraData.immutablePath, selected.index);
+		final int routeColor = selected == null ? NO_ROUTE_COLOR : routeColor(selected.vehicle.vehicleExtraData.immutablePath, selected.index, filter);
 		return new FaceSample(display, includeRedstone ? ordinary : display, routeColor);
 	}
 
-	/** Follow the selected path through a shared throat until only one of its entry dyes remains. */
-	private static int routeColor(List<PathData> path, int entryIndex) {
+	/** Follow the train through the shared entry using this face's dyes as possible route labels. */
+	private static int routeColor(List<PathData> path, int entryIndex, IntAVLTreeSet filter) {
 		final IntAVLTreeSet entryColors = path.get(entryIndex).getSignalColors();
 		if (entryColors.isEmpty()) return NO_ROUTE_COLOR;
-		if (entryColors.size() == 1) return entryColors.firstInt();
+		if (entryColors.size() == 1) {
+			final int color = entryColors.firstInt();
+			return filter.isEmpty() || filter.contains(color) ? color : NO_ROUTE_COLOR;
+		}
 		final IntAVLTreeSet candidates = new IntAVLTreeSet(entryColors);
+		if (!filter.isEmpty()) candidates.retainAll(filter);
 		for (int i = entryIndex + 1; i < path.size(); i++) {
 			final PathData previous = path.get(i - 1);
 			final PathData next = path.get(i);
 			if (previous.getDwellTime() > 0 || previous.isOppositeRail(next) || !endOf(previous).equals(startOf(next))) break;
-			candidates.retainAll(next.getSignalColors());
-			if (candidates.isEmpty()) break;
-			if (candidates.size() == 1) return candidates.firstInt();
+			final IntAVLTreeSet nextColors = next.getSignalColors();
+			// Repeated entry rails give no branch information, even if just one dye is checked.
+			if (nextColors.containsAll(entryColors)) continue;
+			if (Collections.disjoint(entryColors, nextColors)) break;
+			candidates.retainAll(nextColors);
+			if (candidates.size() <= 1) break;
 		}
-		return NO_ROUTE_COLOR;
+		return candidates.size() == 1 ? candidates.firstInt() : NO_ROUTE_COLOR;
 	}
 
 	private int passiveDistance(Position node, float angle, IntAVLTreeSet filter, Map<Position, Rail> rails) {

@@ -63,6 +63,69 @@ class SignalNetworkTest {
 	}
 
 	@Test
+	void selectedRouteDyesResolveBothBranchesWhilePinkProtectsTheEntireJunction(@TempDir Path save) {
+		final int blue = 0x334CB2;
+		final int green = 0x667F33;
+		final int pink = 0xF27FA5;
+		final IntAVLTreeSet routes = new IntAVLTreeSet(new int[]{blue, green});
+		final IntAVLTreeSet blueOnly = new IntAVLTreeSet(new int[]{blue});
+		final float forward = Angle.E.angleDegrees;
+		for (int route : routes) {
+			final TestSimulator simulator = new TestSimulator(save.resolve(Integer.toHexString(route)));
+			final Position approach = POST.offset(-16, 0, 0);
+			final Position fork = NEXT.offset(16, 0, 0);
+			final Position top = fork.offset(16, 0, 0);
+			final Position bottom = fork.offset(16, 0, 4);
+			final Position destination = route == blue ? top : bottom;
+			final Position other = route == blue ? bottom : top;
+			final Position exit = destination.offset(32, 0, 0);
+			final Position conflictEnd = other.offset(32, 0, 0);
+			final Rail before = simulator.addRail(approach, POST, 80, 80);
+			final Rail entry = simulator.addRail(POST, NEXT, 80, 80, blue, green, pink);
+			final Rail shared = simulator.addRail(NEXT, fork, 80, 80, blue, green, pink);
+			final Rail upper = simulator.addRail(fork, top, 80, 80, blue, pink);
+			final Rail lower = simulator.addRail(fork, bottom, 80, 80, green, pink);
+			final Rail after = simulator.addRail(destination, exit, 80, 80);
+			final Rail conflict = simulator.addRail(other, conflictEnd, 80, 80, pink);
+			final GateTestVehicle train = makeTrain(simulator, 10, ObjectArrayList.of(
+					new PathData(before, 0, 0, 0, 0, 16, approach, Angle.E, POST, Angle.W),
+					new PathData(entry, 0, 0, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+					new PathData(shared, 0, 0, 0, 32, 48, NEXT, Angle.E, fork, Angle.W),
+					new PathData(route == blue ? upper : lower, 0, 0, 0, 48, 64, fork, Angle.E, destination, Angle.W),
+					new PathData(after, 0, 0, 0, 64, 96, destination, Angle.E, exit, Angle.W)));
+			train.moveTo(15, simulator);
+			final SignalNetwork signals = indexTrain(simulator, train, POST, forward);
+
+			final SignalNetwork.FaceSample clear = signals.sampleFaceWithRoute(POST, forward, routes, true);
+			assertEquals(route, clear.routeColor);
+			assertEquals(SignalBlocks.CLEAR, clear.distance);
+			assertEquals(SignalBlocks.CLEAR, clear.redstoneDistance);
+			assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, new IntAVLTreeSet(), false).routeColor, "Without a filter both the branch dye and Pink remain");
+			final int expectedForBlueOnly = route == blue ? blue : SignalNetwork.NO_ROUTE_COLOR;
+			assertEquals(expectedForBlueOnly, signals.sampleFaceWithRoute(POST, forward, blueOnly, false).routeColor, "The blue filter must follow the train past both shared rails");
+
+			// This off-route rail shares only Pink with the entry. Both physical occupancy and a reservation must hold Stop.
+			simulator.addTrain(other, conflictEnd, train.getId() + 1);
+			final SignalNetwork.FaceSample occupied = signals.sampleFaceWithRoute(POST, forward, routes, true);
+			assertEquals(0, occupied.distance);
+			assertEquals(0, occupied.redstoneDistance);
+			assertEquals(route, occupied.routeColor);
+			train.moveTo(15, simulator); // Clear the other train's position before reserving its rail.
+			assertEquals(SignalBlocks.CLEAR, signals.sampleFaceWithRoute(POST, forward, routes, false).distance);
+			final PathData pinkOnly = new PathData(conflict, 0, 0, 0, 0, 32, other, Angle.E, conflictEnd, Angle.W);
+			assertFalse(pinkOnly.isSignalBlocked(train.getId() + 1, Rail.BlockReservation.CURRENTLY_RESERVE));
+			final SignalNetwork.FaceSample reserved = signals.sampleFaceWithRoute(POST, forward, routes, true);
+			assertEquals(0, reserved.distance);
+			assertEquals(0, reserved.redstoneDistance);
+			assertEquals(route, reserved.routeColor);
+			final SignalNetwork.FaceSample filteredStop = signals.sampleFaceWithRoute(POST, forward, blueOnly, true);
+			assertEquals(0, filteredStop.distance);
+			assertEquals(0, filteredStop.redstoneDistance);
+			assertEquals(expectedForBlueOnly, filteredStop.routeColor);
+		}
+	}
+
+	@Test
 	void unresolvedEntryDyesCannotSelectAColourFromTheFollowingBlock(@TempDir Path save) {
 		final TestSimulator simulator = new TestSimulator(save);
 		final Position approach = POST.offset(-16, 0, 0);
