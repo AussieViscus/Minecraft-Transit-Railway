@@ -2,12 +2,13 @@
 	"parent": "block/block",
 	"textures": {
 		"particle": "mtr:block/metal",
-		"hardware": "mtr:block/signal_vr_hardware"
+		"hardware": "mtr:block/signal_vr_hardware",
+		"indicator_plate": "mtr:block/signal_vr_indicator_plate"
 	},
 	"elements": [
 		{
 			"name": "mounting_arm",
-			"from": [2.8, 12.5, 8.65], "to": [13.2, 13.5, 9.65],
+			"from": [2.2, 11.72, 8.65], "to": [13.8, 12.78, 9.6],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 12, 12, 16]},
@@ -20,7 +21,7 @@
 		},
 		{
 			"name": "housing",
-			"from": [1.7999999999999998, 10.8, 9.45], "to": [7.7, 15.2, 11.46],
+			"from": [0.95, 9.4, 9.4], "to": [7.75, 15.1, 11.16],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -33,7 +34,7 @@
 		},
 		{
 			"name": "lower_rim",
-			"from": [2.35, 10.25, 9.45], "to": [7.15, 10.8, 11.46],
+			"from": [1.5, 8.85, 9.4], "to": [7.2, 9.4, 11.16],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -46,7 +47,7 @@
 		},
 		{
 			"name": "upper_rim",
-			"from": [2.35, 15.2, 9.45], "to": [7.15, 15.75, 11.46],
+			"from": [1.5, 15.1, 9.4], "to": [7.2, 15.65, 11.16],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -59,11 +60,11 @@
 		},
 		{
 			"name": "indicator_glass",
-			"from": [2.03, 10.64, 11.46], "to": [7.470000000000001, 15.36, 11.55],
+			"from": [1.15, 9.05, 11.16], "to": [7.55, 15.45, 11.25],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
-				"south": {"texture": "#hardware", "uv": [0, 8, 8, 16]},
+				"south": {"texture": "#indicator_plate", "uv": [0, 0, 16, 16]},
 				"east": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
 				"west": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
 				"up": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -72,7 +73,7 @@
 		},
 		{
 			"name": "hood",
-			"from": [2.05, 15.36, 11.43], "to": [7.45, 15.68, 12.75],
+			"from": [1.23, 15.45, 11.13], "to": [7.47, 15.64, 11.7],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -85,7 +86,7 @@
 		},
 		{
 			"name": "hood_side",
-			"from": [2.01, 14.3, 11.46], "to": [2.24, 15.36, 12.2],
+			"from": [1.2, 14.5, 11.16], "to": [1.41, 15.45, 11.55],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -98,7 +99,7 @@
 		},
 		{
 			"name": "hood_side",
-			"from": [7.26, 14.3, 11.46], "to": [7.49, 15.36, 12.2],
+			"from": [7.29, 14.5, 11.16], "to": [7.5, 15.45, 11.55],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -111,7 +112,7 @@
 		},
 		{
 			"name": "housing",
-			"from": [8.3, 10.8, 9.45], "to": [14.2, 15.2, 11.46],
+			"from": [8.25, 9.4, 9.4], "to": [15.05, 15.1, 11.16],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -124,7 +125,7 @@
 		},
 		{
 			"name": "lower_rim",
-			"from": [8.85, 10.25, 9.45], "to": [13.65, 10.8, 11.46],
+			"from": [8.8, 8.85, 9.4], "to": [14.5, 9.4, 11.16],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -137,7 +138,7 @@
 		},
 		{
 			"name": "upper_rim",
-			"from": [8.85, 15.2, 9.45], "to": [13.65, 15.75, 11.46],
+			"from": [8.8, 15.1, 9.4], "to": [14.5, 15.65, 11.16],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -150,11 +151,11 @@
 		},
 		{
 			"name": "indicator_glass",
-			"from": [8.53, 10.64, 11.46], "to": [13.97, 15.36, 11.55],
+			"from": [8.45, 9.05, 11.16], "to": [14.85, 15.45, 11.25],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
-				"south": {"texture": "#hardware", "uv": [0, 8, 8, 16]},
+				"south": {"texture": "#indicator_plate", "uv": [0, 0, 16, 16]},
 				"east": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
 				"west": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
 				"up": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -163,7 +164,7 @@
 		},
 		{
 			"name": "hood",
-			"from": [8.55, 15.36, 11.43], "to": [13.95, 15.68, 12.75],
+			"from": [8.53, 15.45, 11.13], "to": [14.77, 15.64, 11.7],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -176,7 +177,7 @@
 		},
 		{
 			"name": "hood_side",
-			"from": [8.51, 14.3, 11.46], "to": [8.74, 15.36, 12.2],
+			"from": [8.5, 14.5, 11.16], "to": [8.71, 15.45, 11.55],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},
@@ -189,7 +190,7 @@
 		},
 		{
 			"name": "hood_side",
-			"from": [13.76, 14.3, 11.46], "to": [13.99, 15.36, 12.2],
+			"from": [14.59, 14.5, 11.16], "to": [14.8, 15.45, 11.55],
 			"rotation": {"angle": 22.5, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
 				"north": {"texture": "#hardware", "uv": [8, 8, 12, 12]},

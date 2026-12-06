@@ -19,6 +19,9 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 	private static final Identifier VR_LENS = new Identifier(Init.MOD_ID, "textures/block/signal_vr_lens.png");
 	private static final Identifier VR_GLYPHS = new Identifier(Init.MOD_ID, "textures/block/signal_vr_glyphs.png");
 	private static final String GLYPHS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\u2190\u2192\u2191";
+	// The LED disk is 5.5 model pixels across. Leave a 0.2-pixel margin at each corner of the text.
+	private static final float INDICATOR_CONTENT_DIAMETER = 5.1F;
+	private static final float INDICATOR_CENTER_X = 3.65F;
 	// Each LED sits just in front of its target plate, inside the hood (model pixels).
 	private static final float COMPACT_VR_LENS_DEPTH = 4.3F;
 	private static final float TALL_VR_LENS_DEPTH = 3.3625F;
@@ -104,8 +107,8 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 			if (!left.isEmpty() || !right.isEmpty()) {
 				MainRenderer.scheduleRender(VR_GLYPHS, false, QueuedRenderLayer.LIGHT_TRANSLUCENT, (graphics, offset) -> {
 					transformations.transform(graphics, offset);
-					drawIndicator(graphics, left, 3.25F);
-					drawIndicator(graphics, right, -3.25F);
+					drawIndicator(graphics, left, INDICATOR_CENTER_X);
+					drawIndicator(graphics, right, -INDICATOR_CENTER_X);
 					graphics.pop();
 				});
 			}
@@ -128,19 +131,25 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 
 	private static void drawIndicator(GraphicsHolder graphics, String text, float center) {
 		if (text.isEmpty()) return;
-		final float width = Math.min(4.5F, 5.3F / text.length());
-		final float height = Math.min(4.5F, width * 1.6F);
-		final float y = 13 - 32; // Relative to the upper head.
-		final float z = -3.57F / 16; // Immediately in front of the glass.
+		final boolean arrow = text.charAt(0) >= '\u2190';
+		final float glyphAspect = arrow ? 1 : text.length() == 1 ? 5 / 7F : 0.58F;
+		final float gapAspect = 0.12F;
+		final float rowAspect = text.length() * glyphAspect + (text.length() - 1) * gapAspect;
+		// Inscribe the whole row in the disk, keeping the gap between adjacent digits inside the same bound.
+		final float height = (float) (INDICATOR_CONTENT_DIAMETER / Math.hypot(rowAspect, 1));
+		final float width = height * glyphAspect;
+		final float y = 12.25F - 32; // Relative to the upper head.
+		final float z = -3.27F / 16; // Immediately in front of the glass.
 		for (int i = 0; i < text.length(); i++) {
 			final int glyph = GLYPHS.indexOf(text.charAt(i));
 			if (glyph < 0) continue;
-			final float u = (glyph % 16) / 16F;
-			final float v = (glyph / 16) / 8F;
-			final float x = center + (text.length() / 2F - i) * width;
+			// Select the LED matrix within its padded 32-pixel atlas cell.
+			final int u = (glyph % 16) * 32 + (arrow ? 3 : 6);
+			final int v = (glyph / 16) * 32 + (arrow ? 3 : 2);
+			final float x = center + height * (rowAspect / 2 - i * (glyphAspect + gapAspect));
 			// The viewer reads towards negative local X. The mapping assigns V2 to the upper edge.
 			IDrawing.drawTexture(graphics, (x - width) / 16, (y - height / 2) / 16, z, x / 16, (y + height / 2) / 16, z,
-					u + 1 / 16F, v + 1 / 8F, u, v, Direction.UP, -1, GraphicsHolder.getDefaultLight());
+					(u + (arrow ? 27 : 20)) / 512F, (v + (arrow ? 27 : 28)) / 256F, u / 512F, v / 256F, Direction.UP, -1, GraphicsHolder.getDefaultLight());
 		}
 	}
 

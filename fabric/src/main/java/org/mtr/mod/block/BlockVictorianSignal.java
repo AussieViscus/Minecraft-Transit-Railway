@@ -328,7 +328,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		}
 
 		private VoxelShape faceOutline(int section, int rotationStep, double sin, double cos) {
-			if (section == 2) return projectedBox(sin, cos, 0, 6.25, 4.75, 10.25, 15.75);
+			if (section == 2) return projectedBox(sin, cos, 0, 7.05, 3.7, 8.85, 15.65);
 			final boolean upper = section == 0;
 			final double lateral = offset ? getHeadOffset(true, upper, rotationStep) : 0;
 			final VoxelShape head = projectedBox(sin, cos, lateral, 5.375, 7.025, 4.125, 14.875);
