@@ -1,12 +1,14 @@
 package org.mtr.mod.screen;
 
 import org.mtr.core.data.Rail;
+import org.mtr.core.data.Position;
 import org.mtr.core.operation.UpdateDataRequest;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.*;
 import org.mtr.mapping.tool.TextCase;
+import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
@@ -15,6 +17,7 @@ import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.packet.PacketUpdateData;
 import org.mtr.mod.packet.PacketUpdateLastRailStyles;
 
+import javax.annotation.Nullable;
 import java.util.stream.Collectors;
 
 public class RailModifierScreen extends MTRScreenBase implements IGui {
@@ -29,6 +32,8 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension buttonStyle;
 	private final ButtonWidgetExtension buttonStyleFlip;
 	private final ButtonWidgetExtension buttonRouteMarker;
+	@Nullable
+	private final ButtonWidgetExtension buttonSignalJunction;
 	private final ButtonWidgetExtension buttonMinus2;
 	private final ButtonWidgetExtension buttonMinus1;
 	private final ButtonWidgetExtension buttonMinus0;
@@ -42,6 +47,10 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final int xStart;
 
 	public RailModifierScreen(String railId) {
+		this(railId, null);
+	}
+
+	public RailModifierScreen(String railId, @Nullable BlockPos node) {
 		super();
 		rail = MinecraftClientData.getInstance().railIdMap.get(railId);
 		shape = rail == null ? Rail.Shape.QUADRATIC : rail.railMath.getShape();
@@ -83,6 +92,14 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 				MinecraftClient.getInstance().openScreen(null);
 			}
 		});
+		buttonSignalJunction = node == null || rail == null ? null : new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.mtr.signal_junction_exits"), button -> {
+			final Position start = Init.blockPosToPosition(node);
+			final Position end = start.equals(rail.getPosition1()) ? rail.getPosition2() : rail.getPosition1();
+			final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
+			if (world != null) {
+				MinecraftClient.getInstance().openScreen(new Screen(new SignalJunctionScreen(this, Init.getWorldId(new World(world.data)), node, end)));
+			}
+		});
 		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
 		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
 		buttonMinus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-0.1"), button -> update(radius - 0.1, true));
@@ -116,6 +133,10 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		if (rail != null && rail.canBeRouteMarker()) {
 			addChild(new ClickableWidget(buttonRouteMarker));
 		}
+		if (buttonSignalJunction != null) {
+			IDrawing.setPositionAndWidth(buttonSignalJunction, TEXT_PADDING, height - 2 * SQUARE_SIZE - TEXT_PADDING - 2, SQUARE_SIZE * 8);
+			addChild(new ClickableWidget(buttonSignalJunction));
+		}
 		addChild(new ClickableWidget(buttonMinus2));
 		addChild(new ClickableWidget(buttonMinus1));
 		addChild(new ClickableWidget(buttonMinus0));
@@ -127,7 +148,8 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		textFieldRadius.setText2(String.valueOf(radius));
 		textFieldRadius.setChangedListener2(text -> {
 			try {
-				update(Double.parseDouble(text), true);
+				final double editedRadius = Double.parseDouble(text);
+				if (editedRadius != radius) update(editedRadius, true);
 			} catch (Exception ignored) {
 			}
 		});

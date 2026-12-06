@@ -11,6 +11,7 @@ import org.mtr.mixin.signal.SimulatorAccessor;
 import org.mtr.mixin.signal.VehicleAccessor;
 import org.mtr.mixin.signal.VehicleSchemaAccessor;
 
+import javax.annotation.Nullable;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,6 +54,19 @@ public final class SignalNetwork {
 		simulator.run(task);
 	}
 
+	public List<Position> getOutgoingTrainExits(Position junction) {
+		final Map<Position, Rail> rails = simulator.positionsToRail.get(junction);
+		final List<Position> exits = new ObjectArrayList<>();
+		if (rails != null) rails.forEach((end, rail) -> {
+			if (isOutgoingTrainRail(rail, junction)) exits.add(end);
+		});
+		return exits;
+	}
+
+	private static boolean isOutgoingTrainRail(@Nullable Rail rail, Position from) {
+		return rail != null && rail.getTransportMode() == TransportMode.TRAIN && rail.getSpeedLimitMetersPerMillisecond(from) > 0;
+	}
+
 	public int distanceToStop(Position node, float angle, IntAVLTreeSet filter) {
 		return sampleFace(node, angle, filter, false);
 	}
@@ -64,6 +78,10 @@ public final class SignalNetwork {
 	}
 
 	public FaceSample sampleFaceWithRoute(Position node, float angle, IntAVLTreeSet filter, boolean includeRedstone) {
+		return sampleFaceWithRoute(node, angle, filter, includeRedstone, null, Collections.emptyMap());
+	}
+
+	public FaceSample sampleFaceWithRoute(Position node, float angle, IntAVLTreeSet filter, boolean includeRedstone, @Nullable Position junction, Map<Position, Integer> exits) {
 		final Map<Position, Rail> rails = simulator.positionsToRail.get(node);
 		if (rails == null) return FaceSample.CLEAR;
 		refreshApproaches();
@@ -98,8 +116,39 @@ public final class SignalNetwork {
 		}
 		final int display = passing == null ? ordinary : routedDistance(passing.vehicle, passing.index, headIndex);
 		final Approach selected = passing == null ? nearest : passing;
-		final int routeColor = selected == null ? NO_ROUTE_COLOR : routeColor(selected.vehicle.vehicleExtraData.immutablePath, selected.index, filter);
+		int routeColor = NO_ROUTE_COLOR;
+		if (selected != null) {
+			final List<PathData> path = selected.vehicle.vehicleExtraData.immutablePath;
+			routeColor = junction == null ? routeColor(path, selected.index, filter) : junctionRouteColor(selected, junction, exits);
+		}
 		return new FaceSample(display, includeRedstone ? ordinary : display, routeColor);
+	}
+
+	/** The first traversal of the configured junction on this train's current leg determines the displayed route. */
+	private int junctionRouteColor(Approach selected, Position junction, Map<Position, Integer> exits) {
+		final Map<Position, Rail> connectedRails = simulator.positionsToRail.get(junction);
+		if (connectedRails == null || exits.isEmpty()) return NO_ROUTE_COLOR;
+		final List<PathData> path = selected.vehicle.vehicleExtraData.immutablePath;
+		final int entryIndex = selected.index;
+		final double progress = ((VehicleSchemaAccessor) selected.vehicle).mtr$getRailProgress();
+		final int current = Math.max(0, Utilities.getIndexFromConditionalList(path, progress));
+		// The general occupancy index can see approaches beyond a reversal or a stop on the current rail.
+		for (int i = Math.min(current, entryIndex) + 1; i <= Math.max(current, entryIndex); i++) {
+			if (!continuesLeg(path.get(i - 1), path.get(i))) return NO_ROUTE_COLOR;
+		}
+		for (int i = entryIndex; i < path.size(); i++) {
+			final PathData part = path.get(i);
+			if (i > entryIndex && !continuesLeg(path.get(i - 1), part)) break;
+			if (startOf(part).equals(junction)) {
+				final Position exit = endOf(part);
+				return isOutgoingTrainRail(connectedRails.get(exit), junction) ? exits.getOrDefault(exit, NO_ROUTE_COLOR) : NO_ROUTE_COLOR;
+			}
+		}
+		return NO_ROUTE_COLOR;
+	}
+
+	private static boolean continuesLeg(PathData previous, PathData next) {
+		return previous.getDwellTime() <= 0 && !previous.isOppositeRail(next) && endOf(previous).equals(startOf(next));
 	}
 
 	/** Follow the train through the shared entry using this face's dyes as possible route labels. */
@@ -115,7 +164,7 @@ public final class SignalNetwork {
 		for (int i = entryIndex + 1; i < path.size(); i++) {
 			final PathData previous = path.get(i - 1);
 			final PathData next = path.get(i);
-			if (previous.getDwellTime() > 0 || previous.isOppositeRail(next) || !endOf(previous).equals(startOf(next))) break;
+			if (!continuesLeg(previous, next)) break;
 			final IntAVLTreeSet nextColors = next.getSignalColors();
 			// Repeated entry rails give no branch information, even if just one dye is checked.
 			if (nextColors.containsAll(entryColors)) continue;

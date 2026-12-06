@@ -1,6 +1,7 @@
 package org.mtr.mod.packet;
 
 import org.mtr.core.data.Lift;
+import org.mtr.core.data.Position;
 import org.mtr.core.data.TransportMode;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.ScreenExtension;
@@ -9,6 +10,8 @@ import org.mtr.mod.block.*;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.screen.*;
 
+import javax.annotation.Nullable;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -83,7 +86,18 @@ public final class ClientPacketHelper {
 	}
 
 	public static void openRailShapeModifierScreen(String railId) {
-		openScreen(new RailModifierScreen(railId), screenExtension -> screenExtension instanceof RailModifierScreen);
+		openRailShapeModifierScreen(railId, null);
+	}
+
+	public static void openRailShapeModifierScreen(String railId, @Nullable BlockPos node) {
+		openScreen(new RailModifierScreen(railId, node), screenExtension -> screenExtension instanceof RailModifierScreen);
+	}
+
+	public static void updateSignalJunction(long requestId, Map<Position, Integer> exits, boolean copied) {
+		final Screen current = MinecraftClient.getInstance().getCurrentScreenMapped();
+		if (current != null && current.data instanceof SignalJunctionScreen) {
+			((SignalJunctionScreen) current.data).update(requestId, exits, copied);
+		}
 	}
 
 	public static void openTicketMachineScreen(int balance) {

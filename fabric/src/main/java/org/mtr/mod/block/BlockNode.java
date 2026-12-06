@@ -44,7 +44,7 @@ public class BlockNode extends BlockWaterloggable implements DirectionHelper, Wa
 			if (railAndBlockPos == null) {
 				return ActionResult.FAIL;
 			} else {
-				ClientPacketHelper.openRailShapeModifierScreen(railAndBlockPos.left().getHexId());
+				ClientPacketHelper.openRailShapeModifierScreen(railAndBlockPos.left().getHexId(), transportMode == TransportMode.TRAIN ? blockPos : null);
 				return ActionResult.SUCCESS;
 			}
 		} else {
