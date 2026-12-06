@@ -26,6 +26,64 @@ class SignalNetworkTest {
 	private static final Position NEXT = new Position(32, 0, 0);
 
 	@Test
+	void routeColourFollowsTheSelectedTrainThroughTheSharedThroat(@TempDir Path save) {
+		final int blue = 0x334CB2;
+		final int green = 0x667F33;
+		final TestSimulator simulator = new TestSimulator(save);
+		final Position approach = POST.offset(-16, 0, 0);
+		final Position fork = NEXT.offset(16, 0, 0);
+		final Rail before = simulator.addRail(approach, POST, 80, 80);
+		final Rail entry = simulator.addRail(POST, NEXT, 80, 80, blue, green);
+		final Rail shared = simulator.addRail(NEXT, fork, 80, 80, blue, green);
+		final IntAVLTreeSet all = new IntAVLTreeSet();
+		final float forward = Angle.E.angleDegrees;
+		final int[] colours = {blue, green};
+		final Rail[] branches = new Rail[2];
+		final Position[] ends = {fork.offset(16, 0, 0), fork.offset(16, 0, 4)};
+		for (int i = 0; i < branches.length; i++) branches[i] = simulator.addRail(fork, ends[i], 80, 80, colours[i]);
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, new SignalNetwork(simulator).sampleFaceWithRoute(POST, forward, all, false).routeColor);
+
+		for (int i = 0; i < branches.length; i++) {
+			final GateTestVehicle train = makeTrain(simulator, 10, ObjectArrayList.of(
+					new PathData(before, 0, 0, 0, 0, 16, approach, Angle.E, POST, Angle.W),
+					new PathData(entry, 0, 0, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+					new PathData(shared, 0, 0, 0, 32, 48, NEXT, Angle.E, fork, Angle.W),
+					new PathData(branches[i], 0, 0, 0, 48, 64, fork, Angle.E, ends[i], Angle.W)));
+			train.moveTo(15, simulator);
+			final SignalNetwork network = indexTrain(simulator, train, POST, forward);
+			assertEquals(colours[i], network.sampleFaceWithRoute(POST, forward, all, false).routeColor);
+			assertEquals(SignalNetwork.NO_ROUTE_COLOR, network.sampleFaceWithRoute(POST, Angle.W.angleDegrees, all, false).routeColor);
+			simulator.addTrain(POST, NEXT, train.getId() + 1);
+			final SignalNetwork.FaceSample stopped = network.sampleFaceWithRoute(POST, forward, all, true);
+			assertEquals(0, stopped.distance);
+			assertEquals(colours[i], stopped.routeColor, "A routed Stop can have its own appearance");
+			train.moveTo(19, simulator);
+			assertEquals(colours[i], network.sampleFaceWithRoute(POST, forward, all, false).routeColor, "Same route while passing the face");
+		}
+	}
+
+	@Test
+	void unresolvedEntryDyesCannotSelectAColourFromTheFollowingBlock(@TempDir Path save) {
+		final TestSimulator simulator = new TestSimulator(save);
+		final Position approach = POST.offset(-16, 0, 0);
+		final Position boundary = NEXT.offset(16, 0, 0);
+		final Position end = boundary.offset(16, 0, 0);
+		final Rail before = simulator.addRail(approach, POST, 80, 80);
+		final Rail entry = simulator.addRail(POST, NEXT, 80, 80, 1, 2);
+		final Rail plain = simulator.addRail(NEXT, boundary, 80, 80);
+		final Rail later = simulator.addRail(boundary, end, 80, 80, 1);
+		final GateTestVehicle train = makeTrain(simulator, 10, ObjectArrayList.of(
+				new PathData(before, 0, 0, 0, 0, 16, approach, Angle.E, POST, Angle.W),
+				new PathData(entry, 0, 0, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+				new PathData(plain, 0, 0, 0, 32, 48, NEXT, Angle.E, boundary, Angle.W),
+				new PathData(later, 0, 0, 0, 48, 64, boundary, Angle.E, end, Angle.W)));
+		train.moveTo(15, simulator);
+		final float forward = Angle.E.angleDegrees;
+		final SignalNetwork network = indexTrain(simulator, train, POST, forward);
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, network.sampleFaceWithRoute(POST, forward, new IntAVLTreeSet(), false).routeColor);
+	}
+
+	@Test
 	void onlyThePassedFaceWaitsForEightBlocksOfHeadTravel(@TempDir Path save) {
 		for (Angle direction : new Angle[]{Angle.E, Angle.W}) {
 			final TestSimulator simulator = new TestSimulator(save.resolve(direction.name()));

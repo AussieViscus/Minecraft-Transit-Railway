@@ -5,6 +5,7 @@ import org.mtr.core.data.TransportMode;
 import org.mtr.core.tool.Angle;
 import org.mtr.mapping.holder.*;
 import org.mtr.mod.Init;
+import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.packet.PacketUpdateData;
 
 import javax.annotation.Nullable;
@@ -13,24 +14,7 @@ public class ItemSignalModifier extends ItemNodeModifierBase {
 
 	private final int color;
 
-	public static final int[] COLORS = {
-			MapColor.getWhiteMapped().getColorMapped(),
-			MapColor.getOrangeMapped().getColorMapped(),
-			MapColor.getMagentaMapped().getColorMapped(),
-			MapColor.getLightBlueMapped().getColorMapped(),
-			MapColor.getYellowMapped().getColorMapped(),
-			MapColor.getLimeMapped().getColorMapped(),
-			MapColor.getPinkMapped().getColorMapped(),
-			MapColor.getGrayMapped().getColorMapped(),
-			MapColor.getLightGrayMapped().getColorMapped(),
-			MapColor.getCyanMapped().getColorMapped(),
-			MapColor.getPurpleMapped().getColorMapped(),
-			MapColor.getBlueMapped().getColorMapped(),
-			MapColor.getBrownMapped().getColorMapped(),
-			MapColor.getGreenMapped().getColorMapped(),
-			MapColor.getRedMapped().getColorMapped(),
-			MapColor.getBlackMapped().getColorMapped(),
-	};
+	public static final int[] COLORS = SignalProfiles.DYE_COLORS;
 
 	public ItemSignalModifier(boolean isConnector, int color, ItemSettings itemSettings) {
 		super(true, false, true, isConnector, itemSettings);

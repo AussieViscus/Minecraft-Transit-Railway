@@ -17,6 +17,8 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 
 	private static final Identifier WHITE = new Identifier(Init.MOD_ID, "textures/block/white.png");
 	private static final Identifier VR_LENS = new Identifier(Init.MOD_ID, "textures/block/signal_vr_lens.png");
+	private static final Identifier VR_GLYPHS = new Identifier(Init.MOD_ID, "textures/block/signal_vr_glyphs.png");
+	private static final String GLYPHS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\u2190\u2192\u2191";
 	// Each LED sits just in front of its target plate, inside the hood (model pixels).
 	private static final float COMPACT_VR_LENS_DEPTH = 4.3F;
 	private static final float TALL_VR_LENS_DEPTH = 3.3625F;
@@ -26,19 +28,20 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 	private final Lamp[][] lamps;
 	@Nullable
 	private final Lamp[][] extendedLamps;
-	private final boolean extendsUp;
+	@Nullable
+	private final BlockVictorianSignal.Variant variant;
 
 	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp... lamps) {
-		this(dispatcher, indicatorHeight, texture, new Lamp[][]{lamps}, null, false);
+		this(dispatcher, indicatorHeight, texture, new Lamp[][]{lamps}, null, null);
 	}
 
-	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp[][] lamps, @Nullable Lamp[][] extendedLamps, boolean extendsUp) {
+	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp[][] lamps, @Nullable Lamp[][] extendedLamps, @Nullable BlockVictorianSignal.Variant variant) {
 		super(dispatcher, indicatorHeight, lamps[0].length);
 		this.texture = texture;
 		layer = texture == VR_LENS ? QueuedRenderLayer.LIGHT_TRANSLUCENT : QueuedRenderLayer.LIGHT;
 		this.lamps = lamps;
 		this.extendedLamps = extendedLamps;
-		this.extendsUp = extendsUp;
+		this.variant = variant;
 	}
 
 	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> twoAspect(Argument dispatcher) {
@@ -53,15 +56,15 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 		return new RenderConfigurableSignalLight<>(dispatcher, 16, WHITE, new Lamp(0, 14, 3), new Lamp(0, 10, 3), new Lamp(0, 6, 3), new Lamp(0, 2, 3));
 	}
 
-	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> victorian(Argument dispatcher, boolean offset, boolean caution, boolean extendsUp) {
-		final int rotations = offset ? 4 : 1;
+	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> victorian(Argument dispatcher, BlockVictorianSignal.Variant variant) {
+		final int rotations = variant.offset ? 4 : 1;
 		final Lamp[][] compact = new Lamp[rotations][];
 		final Lamp[][] tall = new Lamp[rotations][];
 		for (int rotation = 0; rotation < rotations; rotation++) {
-			compact[rotation] = victorianLamps(false, offset, caution, rotation);
-			tall[rotation] = victorianLamps(true, offset, caution, rotation);
+			compact[rotation] = victorianLamps(false, variant.offset, variant.hasCaution(), rotation);
+			tall[rotation] = victorianLamps(true, variant.offset, variant.hasCaution(), rotation);
 		}
-		return new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, compact, tall, extendsUp);
+		return new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, compact, tall, variant);
 	}
 
 	private static Lamp[] victorianLamps(boolean tall, boolean offset, boolean caution, int rotation) {
@@ -84,7 +87,7 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 
 	@Override
 	protected int getRenderYOffset(BlockState state) {
-		return extendsUp && BlockVictorianSignal.isExtended(state) ? 1 : 0;
+		return variant != null && variant.extendsUp && BlockVictorianSignal.isExtended(state) ? variant.extensionCount() : 0;
 	}
 
 	@Override
@@ -95,6 +98,18 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 	@Override
 	protected void render(StoredMatrixTransformations transformations, T entity, float tickDelta, int occupiedAspect, boolean isBackSide) {
 		final SignalLightDisplay display = entity.getLightDisplay(isBackSide);
+		if (variant != null && variant.hasIndicators() && BlockVictorianSignal.isExtended(entity.getCachedState2())) {
+			final String left = display.getLeftDisplay();
+			final String right = display.getRightDisplay();
+			if (!left.isEmpty() || !right.isEmpty()) {
+				MainRenderer.scheduleRender(VR_GLYPHS, false, QueuedRenderLayer.LIGHT_TRANSLUCENT, (graphics, offset) -> {
+					transformations.transform(graphics, offset);
+					drawIndicator(graphics, left, 3.25F);
+					drawIndicator(graphics, right, -3.25F);
+					graphics.pop();
+				});
+			}
+		}
 		if (!display.hasLitLamp()) return;
 
 		final Lamp[] visibleLamps = getLamps(entity.getCachedState2());
@@ -109,6 +124,24 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 			}
 			graphics.pop();
 		});
+	}
+
+	private static void drawIndicator(GraphicsHolder graphics, String text, float center) {
+		if (text.isEmpty()) return;
+		final float width = Math.min(4.5F, 5.3F / text.length());
+		final float height = Math.min(4.5F, width * 1.6F);
+		final float y = 13 - 32; // Relative to the upper head.
+		final float z = -3.57F / 16; // Immediately in front of the glass.
+		for (int i = 0; i < text.length(); i++) {
+			final int glyph = GLYPHS.indexOf(text.charAt(i));
+			if (glyph < 0) continue;
+			final float u = (glyph % 16) / 16F;
+			final float v = (glyph / 16) / 8F;
+			final float x = center + (text.length() / 2F - i) * width;
+			// The viewer reads towards negative local X. The mapping assigns V2 to the upper edge.
+			IDrawing.drawTexture(graphics, (x - width) / 16, (y - height / 2) / 16, z, x / 16, (y + height / 2) / 16, z,
+					u + 1 / 16F, v + 1 / 8F, u, v, Direction.UP, -1, GraphicsHolder.getDefaultLight());
+		}
 	}
 
 	private static final class Lamp {

@@ -21,6 +21,23 @@ import java.util.Set;
 /** Read only on the owning simulator thread. Signal posts in a dimension share the approach index. */
 public final class SignalNetwork {
 
+	public static final int NO_ROUTE_COLOR = -1;
+
+	public static final class FaceSample {
+		public static final FaceSample STOP = new FaceSample(0, 0, NO_ROUTE_COLOR);
+		private static final FaceSample CLEAR = new FaceSample(SignalBlocks.CLEAR, SignalBlocks.CLEAR, NO_ROUTE_COLOR);
+
+		public final int distance;
+		public final int redstoneDistance;
+		public final int routeColor;
+
+		private FaceSample(int distance, int redstoneDistance, int routeColor) {
+			this.distance = distance;
+			this.redstoneDistance = redstoneDistance;
+			this.routeColor = routeColor;
+		}
+	}
+
 	private final Simulator simulator;
 	private final Map<Position, Map<Position, Approach>> approaches = new HashMap<>();
 	private final Map<Position, Map<Position, Approach>> recentPassages = new HashMap<>();
@@ -42,8 +59,13 @@ public final class SignalNetwork {
 
 	/** Low two bits are the displayed distance. Bits 2-3 carry the ordinary distance for redstone when requested. */
 	public int sampleFace(Position node, float angle, IntAVLTreeSet filter, boolean includeRedstone) {
+		final FaceSample sample = sampleFaceWithRoute(node, angle, filter, includeRedstone);
+		return sample.distance | (includeRedstone ? sample.redstoneDistance << 2 : 0);
+	}
+
+	public FaceSample sampleFaceWithRoute(Position node, float angle, IntAVLTreeSet filter, boolean includeRedstone) {
 		final Map<Position, Rail> rails = simulator.positionsToRail.get(node);
-		if (rails == null) return includeRedstone ? SignalBlocks.CLEAR | SignalBlocks.CLEAR << 2 : SignalBlocks.CLEAR;
+		if (rails == null) return FaceSample.CLEAR;
 		refreshApproaches();
 		final Map<Position, Approach> atNode = approaches.getOrDefault(node, Collections.emptyMap());
 		final Map<Position, Approach> passedAtNode = recentPassages.getOrDefault(node, Collections.emptyMap());
@@ -75,7 +97,26 @@ public final class SignalNetwork {
 			ordinary = nearest == null ? passiveDistance(node, angle, filter, rails) : routedDistance(nearest.vehicle, nearest.index);
 		}
 		final int display = passing == null ? ordinary : routedDistance(passing.vehicle, passing.index, headIndex);
-		return display | (includeRedstone ? ordinary << 2 : 0);
+		final Approach selected = passing == null ? nearest : passing;
+		final int routeColor = selected == null ? NO_ROUTE_COLOR : routeColor(selected.vehicle.vehicleExtraData.immutablePath, selected.index);
+		return new FaceSample(display, includeRedstone ? ordinary : display, routeColor);
+	}
+
+	/** Follow the selected path through a shared throat until only one of its entry dyes remains. */
+	private static int routeColor(List<PathData> path, int entryIndex) {
+		final IntAVLTreeSet entryColors = path.get(entryIndex).getSignalColors();
+		if (entryColors.isEmpty()) return NO_ROUTE_COLOR;
+		if (entryColors.size() == 1) return entryColors.firstInt();
+		final IntAVLTreeSet candidates = new IntAVLTreeSet(entryColors);
+		for (int i = entryIndex + 1; i < path.size(); i++) {
+			final PathData previous = path.get(i - 1);
+			final PathData next = path.get(i);
+			if (previous.getDwellTime() > 0 || previous.isOppositeRail(next) || !endOf(previous).equals(startOf(next))) break;
+			candidates.retainAll(next.getSignalColors());
+			if (candidates.isEmpty()) break;
+			if (candidates.size() == 1) return candidates.firstInt();
+		}
+		return NO_ROUTE_COLOR;
 	}
 
 	private int passiveDistance(Position node, float angle, IntAVLTreeSet filter, Map<Position, Rail> rails) {
@@ -142,8 +183,7 @@ public final class SignalNetwork {
 			final PathData before = path.get(i);
 			final PathData after = path.get(i + 1);
 			final Position join = startOf(after);
-			final Position end = before.reversePositions ? before.getOrderedPosition1() : before.getOrderedPosition2();
-			if (!end.equals(join) || startOf(before).equals(post) || Collections.disjoint(colors, before.getSignalColors()) ||
+			if (!endOf(before).equals(join) || startOf(before).equals(post) || Collections.disjoint(colors, before.getSignalColors()) ||
 					before.getRail().getStartAngle(join) != after.getFacingStart().getOpposite()) break;
 			railIds.add(before.getRail().getHexId());
 		}
@@ -152,6 +192,10 @@ public final class SignalNetwork {
 
 	private static Position startOf(PathData part) {
 		return part.reversePositions ? part.getOrderedPosition2() : part.getOrderedPosition1();
+	}
+
+	private static Position endOf(PathData part) {
+		return part.reversePositions ? part.getOrderedPosition1() : part.getOrderedPosition2();
 	}
 
 	private boolean occupied(Position from, Position to, Rail rail, long excludedVehicle) {
@@ -191,7 +235,7 @@ public final class SignalNetwork {
 			final double distance = part.getStartDistance() - progress;
 			if (distance > -PASSAGE_DISTANCE) {
 				final Position from = startOf(part);
-				final Position to = part.reversePositions ? part.getOrderedPosition1() : part.getOrderedPosition2();
+				final Position to = endOf(part);
 				final Map<Position, Approach> atNode = (distance >= 0 ? approaches : recentPassages).computeIfAbsent(from, ignored -> new HashMap<>());
 				final Approach approach = new Approach(vehicle, index, Math.abs(distance));
 				if (approach.closerThan(atNode.get(to))) atNode.put(to, approach);

@@ -1,6 +1,5 @@
 package org.mtr.mod.screen;
 
-import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.*;
@@ -9,11 +8,10 @@ import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.data.IGui;
-import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.item.ItemSignalModifier;
 import org.mtr.mod.packet.PacketUpdateSignalConfig;
-import org.mtr.mod.packet.PacketUpdateSignalAppearance;
 import org.mtr.mod.render.RenderSignalBase;
 
 public class SignalColorScreen extends MTRScreenBase implements IGui {
@@ -30,42 +28,30 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	private final IntAVLTreeSet originalColors;
 	private final boolean originalAcceptRedstone;
 	private final boolean originalOutputRedstone;
-	private SignalAppearance appearance;
+	private final MutableText faceLabel;
 
-	public SignalColorScreen(BlockPos blockPos, BlockSignalBase.BlockEntityBase blockEntity) {
+	public SignalColorScreen(BlockPos blockPos, BlockSignalBase.BlockEntityBase blockEntity, boolean back) {
 		super();
 		this.blockPos = blockPos;
+		isBackSide = blockEntity.isDoubleSided && back;
+		faceLabel = TextHelper.translatable(isBackSide ? "gui.mtr.signal_back_face" : "gui.mtr.signal_front_face");
+		signalColors = new IntAVLTreeSet(blockEntity.getSignalColors(isBackSide));
 
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
 		final ClientWorld clientWorld = minecraftClient.getWorldMapped();
-		if (clientWorld == null) {
-			signalColors = new IntAVLTreeSet();
-			isBackSide = false;
-		} else {
+		if (clientWorld != null) {
 			final float angle = BlockSignalBase.getAngle(clientWorld.getBlockState(blockPos));
-
-			final ClientPlayerEntity clientPlayerEntity = minecraftClient.getPlayerMapped();
-			if (clientPlayerEntity == null) {
-				isBackSide = false;
-			} else {
-				isBackSide = blockEntity.isDoubleSided && Math.abs(Utilities.circularDifference(Math.round(EntityHelper.getYaw(new Entity(clientPlayerEntity.data))), Math.round(angle), 360)) > 90;
-			}
-
-			signalColors = new IntAVLTreeSet(blockEntity.getSignalColors(isBackSide));
 			final RenderSignalBase.AspectState aspectState = RenderSignalBase.getAspectState(blockPos, angle + (isBackSide ? 180 : 0) + 90);
-			detectedColors.addAll(aspectState == null ? new IntAVLTreeSet() : aspectState.detectedColors);
+			if (aspectState != null) detectedColors.addAll(aspectState.detectedColors);
 		}
 
 		originalColors = new IntAVLTreeSet(signalColors);
 		originalAcceptRedstone = blockEntity.getAcceptRedstone();
 		originalOutputRedstone = blockEntity.getOutputRedstone();
 		if (blockEntity instanceof ConfigurableSignalEntity) {
-			appearance = ((ConfigurableSignalEntity) blockEntity).getAppearance();
+			final SignalProfiles profiles = ((ConfigurableSignalEntity) blockEntity).getProfiles(isBackSide).copy();
 			editLamps = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_EDIT_SIGNAL_LAMPS.getMutableText(), button ->
-					minecraftClient.openScreen(new Screen(new SignalAppearanceScreen(this, blockPos, appearance, saved -> {
-						appearance = saved;
-						InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateSignalAppearance(blockPos, saved));
-					}))));
+					minecraftClient.openScreen(new Screen(new SignalRouteScreen(this, blockPos, isBackSide, profiles, faceLabel))));
 		} else {
 			editLamps = null;
 		}
@@ -127,6 +113,7 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
 		renderBackground(graphicsHolder);
 		super.render(graphicsHolder, mouseX, mouseY, delta);
+		graphicsHolder.drawText(faceLabel, SQUARE_SIZE, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 
 		final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 		guiDrawing.beginDrawingRectangle();

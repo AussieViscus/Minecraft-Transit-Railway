@@ -3,6 +3,7 @@ package org.mtr.mod.data;
 import org.mtr.mapping.holder.CompoundTag;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 
 /** Lamp values are 24-bit RGB, with a separate sentinel for no draw call. */
 public final class SignalAppearance {
@@ -52,7 +53,8 @@ public final class SignalAppearance {
 				YELLOW, UNLIT, YELLOW, UNLIT,
 				UNLIT, GREEN, UNLIT, UNLIT,
 				UNLIT, GREEN, UNLIT, UNLIT),
-		VR_CAUTION(3, THREE.brushKey, withUnlitCautionLamp(TWO.defaults));
+		VR_CAUTION(3, THREE.brushKey, withUnlitCautionLamp(TWO.defaults)),
+		VR_INDICATOR(2, "mtr_vr_indicator_lamps", TWO.defaults.toArray());
 
 		public final int lampCount;
 		public final SignalAppearance defaults;
@@ -61,7 +63,7 @@ public final class SignalAppearance {
 		Layout(int lampCount, String brushKey, int... defaultColors) {
 			this.lampCount = lampCount;
 			this.brushKey = brushKey;
-			defaults = new SignalAppearance(this, defaultColors);
+			defaults = new SignalAppearance(this, defaultColors, new String[0]);
 		}
 
 		private static int[] withUnlitCautionLamp(SignalAppearance twoAspect) {
@@ -80,15 +82,40 @@ public final class SignalAppearance {
 		}
 
 		public SignalAppearance fromArray(int[] colors) {
-			if (colors.length != colorCount()) return defaults;
-			for (int color : colors) {
-				if (color < UNLIT || color > 0xFFFFFF) return defaults;
+			return colors.length == colorCount() && validColors(colors) ? new SignalAppearance(this, colors.clone(), new String[0]) : defaults;
+		}
+
+		private boolean validColors(int[] data) {
+			for (int i = 0; i < colorCount(); i++) {
+				if (data[i] < UNLIT || data[i] > 0xFFFFFF) return false;
 			}
-			return new SignalAppearance(this, colors.clone());
+			return true;
 		}
 
 		public SignalAppearance read(CompoundTag tag) {
-			return fromArray(tag.getIntArray(KEY_LAMPS));
+			final SignalAppearance saved = decode(tag.getIntArray(KEY_LAMPS));
+			return saved == null ? defaults : saved;
+		}
+
+		public int encodedSize() {
+			return colorCount() + (this == VR_INDICATOR ? 2 * State.values().length : 0);
+		}
+
+		/** Empty is an explicit default preset. Reject malformed overrides rather than installing them. */
+		@Nullable
+		public SignalAppearance decode(int[] data) {
+			if (data.length == 0) return defaults;
+			if (data.length != encodedSize() || !validColors(data)) return null;
+			final int start = colorCount();
+			final String[] indicators = new String[data.length - start];
+			for (int i = 0; i < indicators.length; i += 2) {
+				final int glyph = data[start + i];
+				final int number = data[start + i + 1];
+				if (!validSymbol(glyph) || !validNumber(number)) return null;
+				indicators[i] = glyph == 0 ? "" : Character.toString((char) glyph);
+				indicators[i + 1] = number == 0 ? "" : Integer.toString(number).substring(1);
+			}
+			return new SignalAppearance(this, Arrays.copyOf(data, start), indicators);
 		}
 
 		@Nullable
@@ -97,18 +124,57 @@ public final class SignalAppearance {
 			final int[] colors = tag.getIntArray(brushKey);
 			// An empty three-lamp preset on an existing brush means the original three-aspect colours.
 			if (colors.length == 0) return this == VR_CAUTION ? fromArray(THREE.defaults.colors) : defaults;
-			final SignalAppearance preset = fromArray(colors);
-			return preset == defaults ? null : preset;
+			return decode(colors);
+		}
+
+		public int getBrushRoute(CompoundTag tag) {
+			return tag.contains(brushKey + "_route") ? tag.getInt(brushKey + "_route") : SignalProfiles.DEFAULT_ROUTE;
 		}
 	}
 
 	public final Layout layout;
 	private final int[] colors;
+	// Immutable pairs of display strings. An empty array switches off every box.
+	private final String[] indicators;
 	private static final String KEY_LAMPS = "aspect_lamps";
 
-	private SignalAppearance(Layout layout, int[] colors) {
+	private SignalAppearance(Layout layout, int[] colors, String[] indicators) {
 		this.layout = layout;
 		this.colors = colors;
+		this.indicators = indicators;
+	}
+
+	private static boolean validSymbol(int value) {
+		return value == 0 || value == '\u2190' || value == '\u2192' || value == '\u2191' ||
+				value >= 'A' && value <= 'Z' || value >= 'a' && value <= 'z' || value >= '0' && value <= '9';
+	}
+
+	private static boolean validNumber(int value) {
+		return value == 0 || value >= 10 && value <= 19 || value >= 100 && value <= 199 || value >= 1000 && value <= 1999;
+	}
+
+	public String getLeftDisplay(State state) {
+		return indicators.length == 0 ? "" : indicators[state.ordinal() * 2];
+	}
+
+	public String getRightDisplay(State state) {
+		return indicators.length == 0 ? "" : indicators[state.ordinal() * 2 + 1];
+	}
+
+	public SignalAppearance withDisplays(State state, String left, String right) {
+		if (layout != Layout.VR_INDICATOR) throw new IllegalStateException("This signal has no indicator boxes");
+		final int glyph = left.isEmpty() ? 0 : left.charAt(0);
+		if (left.length() > 1 || !left.isEmpty() && glyph == 0 || !validSymbol(glyph) || !right.matches("[0-9]{0,3}")) throw new IllegalArgumentException("Invalid signal indicator");
+		final String[] edited = Arrays.copyOf(indicators, State.values().length * 2);
+		if (indicators.length == 0) Arrays.fill(edited, "");
+		edited[state.ordinal() * 2] = left;
+		edited[state.ordinal() * 2 + 1] = right;
+		return new SignalAppearance(layout, colors, edited);
+	}
+
+	public SignalAppearance withColors(int[] colors) {
+		final SignalAppearance edited = layout.fromArray(colors);
+		return new SignalAppearance(layout, edited.colors, indicators);
 	}
 
 	public int getColor(State state, int lamp) {
@@ -127,15 +193,32 @@ public final class SignalAppearance {
 	}
 
 	public void copyToBrush(CompoundTag tag) {
+		copyToBrush(tag, SignalProfiles.DEFAULT_ROUTE);
+	}
+
+	public void copyToBrush(CompoundTag tag, int routeColor) {
 		// Both three-lamp layouts share a brush slot, so store the VR colours explicitly.
-		tag.putIntArray(layout.brushKey, this == layout.defaults && layout != Layout.VR_CAUTION ? new int[0] : toArray());
+		tag.putIntArray(layout.brushKey, this == Layout.VR_CAUTION.defaults ? toArray() : encode());
+		if (routeColor == SignalProfiles.DEFAULT_ROUTE) tag.remove(layout.brushKey + "_route");
+		else tag.putInt(layout.brushKey + "_route", routeColor);
+	}
+
+	public int[] encode() {
+		if (this == layout.defaults) return new int[0];
+		final int[] data = Arrays.copyOf(colors, layout.encodedSize());
+		for (int i = 0; i < indicators.length; i += 2) {
+			data[colors.length + i] = indicators[i].isEmpty() ? 0 : indicators[i].charAt(0);
+			// A decimal prefix preserves leading zeroes. Zero itself encodes an unlit box.
+			data[colors.length + i + 1] = indicators[i + 1].isEmpty() ? 0 : Integer.parseInt("1" + indicators[i + 1]);
+		}
+		return data;
 	}
 
 	public void write(CompoundTag tag) {
 		if (this == layout.defaults) {
 			tag.remove(KEY_LAMPS);
 		} else {
-			tag.putIntArray(KEY_LAMPS, toArray());
+			tag.putIntArray(KEY_LAMPS, encode());
 		}
 	}
 }

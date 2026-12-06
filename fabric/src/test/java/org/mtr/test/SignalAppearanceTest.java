@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.mtr.mapping.holder.CompoundTag;
 import org.mtr.mod.data.SignalAppearance;
 import org.mtr.mod.data.SignalAppearance.State;
+import org.mtr.mod.data.SignalLightDisplay;
+import org.mtr.mod.data.SignalProfiles;
 
 import java.util.Arrays;
 
@@ -14,6 +16,82 @@ import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
 import static org.mtr.mod.data.SignalAppearance.Layout.VR_CAUTION;
 
 class SignalAppearanceTest {
+
+	@Test
+	void legacyPalettesSeedBothFacesAndRouteEditsRemainIndependent() {
+		final int blue = SignalProfiles.DYE_COLORS[11];
+		final int green = SignalProfiles.DYE_COLORS[13];
+		final int[] lamps = TWO.defaults.toArray();
+		lamps[State.PROCEED.ordinal() * 2] = 0x123456;
+		final CompoundTag tag = new CompoundTag();
+		TWO.fromArray(lamps).write(tag);
+		final SignalProfiles front = SignalProfiles.read(tag, TWO, false);
+		final SignalProfiles back = SignalProfiles.read(tag, TWO, true);
+		assertArrayEquals(lamps, back.get(blue).toArray());
+		front.set(SignalProfiles.DEFAULT_ROUTE, TWO.defaults);
+		back.set(green, TWO.defaults);
+		front.write(tag, false);
+		back.write(tag, true);
+		final SignalProfiles restoredBack = SignalProfiles.read(tag.copy(), TWO, true);
+		assertSame(TWO.defaults, SignalProfiles.read(tag, TWO, false).get(blue));
+		assertArrayEquals(lamps, restoredBack.get(blue).toArray());
+		assertTrue(restoredBack.hasOverride(green));
+		assertSame(TWO.defaults, restoredBack.get(green));
+		restoredBack.set(green, null);
+		restoredBack.write(tag, true);
+		assertArrayEquals(lamps, SignalProfiles.read(tag, TWO, true).get(green).toArray());
+	}
+
+	@Test
+	void independentIndicatorBoxesFollowTheDisplayedStageAndRoute() {
+		final SignalAppearance.Layout layout = SignalAppearance.Layout.VR_INDICATOR;
+		final int green = SignalProfiles.DYE_COLORS[13];
+		final int[] dark = layout.defaults.toArray();
+		Arrays.fill(dark, SignalAppearance.UNLIT);
+		final SignalAppearance route = layout.defaults.withDisplays(State.PROCEED, "\u2190", "007")
+				.withDisplays(State.NEXT_STOP, "\u2191", "").withDisplays(State.SECOND_STOP, "", "0").withColors(dark);
+		final SignalProfiles profiles = new SignalProfiles(layout.defaults);
+		profiles.set(green, route);
+		final CompoundTag tag = new CompoundTag();
+		profiles.write(tag, true);
+		final SignalAppearance restored = SignalProfiles.read(tag.copy(), layout, true).get(green);
+		for (int i = 0; i < 4; i++) {
+			final State state = State.forDistance(i);
+			final SignalLightDisplay display = new SignalLightDisplay(restored, i);
+			assertFalse(display.hasLitLamp());
+			assertEquals(route.getLeftDisplay(state), display.getLeftDisplay());
+			assertEquals(route.getRightDisplay(state), display.getRightDisplay());
+		}
+		final SignalLightDisplay display = new SignalLightDisplay(profiles.get(-1), 3);
+		display.tick(restored, 3);
+		assertEquals("\u2190", display.getLeftDisplay());
+		assertEquals("007", display.getRightDisplay());
+		display.requestStop();
+		assertEquals("", display.getLeftDisplay());
+		assertEquals("", display.getRightDisplay());
+	}
+
+	@Test
+	void brushRemembersTheDyeAndIndicatorValuesAndRejectsMalformedData() {
+		final SignalAppearance.Layout layout = SignalAppearance.Layout.VR_INDICATOR;
+		final int blue = SignalProfiles.DYE_COLORS[11];
+		final CompoundTag brush = new CompoundTag();
+		for (String symbol : new String[]{"\u2190", "\u2192", "\u2191", "A", "z", "0", ""}) {
+			final SignalAppearance preset = layout.defaults.withDisplays(State.PROCEED, symbol, "00");
+			preset.copyToBrush(brush, blue);
+			assertEquals(blue, layout.getBrushRoute(brush));
+			assertEquals(symbol, layout.fromBrush(brush).getLeftDisplay(State.PROCEED));
+			assertEquals("00", layout.fromBrush(brush).getRightDisplay(State.PROCEED));
+		}
+		layout.defaults.copyToBrush(brush);
+		assertEquals(SignalProfiles.DEFAULT_ROUTE, layout.getBrushRoute(brush));
+		assertSame(layout.defaults, layout.fromBrush(brush));
+		assertThrows(IllegalArgumentException.class, () -> layout.defaults.withDisplays(State.STOP, "AB", "1"));
+		assertThrows(IllegalArgumentException.class, () -> layout.defaults.withDisplays(State.STOP, "", "1000"));
+		final int[] bad = layout.defaults.withDisplays(State.STOP, "", "1").encode();
+		bad[layout.colorCount() + 1] = 42;
+		assertNull(layout.decode(bad));
+	}
 
 	@Test
 	void independentSignalsAndLampsSurviveStorageRoundTrip() {

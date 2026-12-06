@@ -5,10 +5,12 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.ItemExtension;
 import org.mtr.mod.block.BlockNode;
+import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.BlockVictorianSignalExtension;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.packet.PacketUpdateLastRailStyles;
 
@@ -33,11 +35,15 @@ public class ItemBrush extends ItemExtension {
 			if (target != null && target.data instanceof ConfigurableSignalEntity) {
 				if (!world.isClient()) {
 					final ConfigurableSignalEntity signal = (ConfigurableSignalEntity) target.data;
-					final SignalAppearance preset = signal.getAppearance().layout.fromBrush(context.getStack().getTag());
-					if (preset == null) {
+					final boolean back = signal.isDoubleSided && BlockSignalBase.isViewingBack(signal.getCachedState2(), signal.getPos2(), playerEntity);
+					final CompoundTag tag = context.getStack().getTag();
+					final SignalAppearance.Layout layout = signal.getProfiles(back).get(SignalProfiles.DEFAULT_ROUTE).layout;
+					final SignalAppearance preset = layout.fromBrush(tag);
+					final int route = tag == null ? SignalProfiles.DEFAULT_ROUTE : layout.getBrushRoute(tag);
+					if (preset == null || !SignalProfiles.isRouteColor(route)) {
 						playerEntity.sendMessage(TranslationProvider.GUI_MTR_NO_BRUSH_APPEARANCE.getText(), true);
 					} else {
-						signal.setAppearance(preset);
+						signal.setAppearance(back, route, preset);
 						playerEntity.sendMessage(TranslationProvider.GUI_MTR_APPLIED_BRUSH_APPEARANCE.getText(), true);
 					}
 				}

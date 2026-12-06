@@ -29,12 +29,18 @@ public final class ClientPacketHelper {
 				openScreen(new RailwaySignScreen(blockPos), screenExtension -> screenExtension instanceof RailwaySignScreen);
 			} else if (blockEntity.data instanceof BlockLiftTrackFloor.BlockEntity) {
 				openScreen(new LiftTrackFloorScreen(blockPos, (BlockLiftTrackFloor.BlockEntity) blockEntity.data), screenExtension -> screenExtension instanceof LiftTrackFloorScreen);
-			} else if (blockEntity.data instanceof BlockSignalBase.BlockEntityBase) {
-				openScreen(new SignalColorScreen(blockPos, (BlockSignalBase.BlockEntityBase) blockEntity.data), screenExtension -> screenExtension instanceof SignalColorScreen);
 			} else if (blockEntity.data instanceof BlockDriverKeyDispenser.BlockEntity) {
 				openScreen(new DriverKeyDispenserScreen(blockPos, (BlockDriverKeyDispenser.BlockEntity) blockEntity.data), screenExtension -> screenExtension instanceof DriverKeyDispenserScreen);
 			} else if (blockEntity.data instanceof BlockEyeCandy.BlockEntity) {
 				openScreen(new EyeCandyScreen(blockPos, (BlockEyeCandy.BlockEntity) blockEntity.data), screenExtension -> screenExtension instanceof EyeCandyScreen);
+			}
+		});
+	}
+
+	public static void openSignalScreen(BlockPos blockPos, boolean back) {
+		getBlockEntity(blockPos, entity -> {
+			if (entity.data instanceof BlockSignalBase.BlockEntityBase) {
+				openScreen(new SignalColorScreen(blockPos, (BlockSignalBase.BlockEntityBase) entity.data, back), screen -> screen instanceof SignalColorScreen);
 			}
 		});
 	}

@@ -10,11 +10,13 @@ public final class SignalLightDisplay {
 	private static final int INTERMEDIATE_STATE_TICKS = 20;
 
 	private final int[] colors;
+	private SignalAppearance appearance;
 	private int distance;
 	private int darkenedLamp = -1;
 	private int ticksUntilChange;
 
 	public SignalLightDisplay(SignalAppearance appearance, int initialDistance) {
+		this.appearance = appearance;
 		colors = new int[appearance.layout.lampCount];
 		distance = initialDistance;
 		setAllLamps(appearance, State.forDistance(distance));
@@ -35,6 +37,7 @@ public final class SignalLightDisplay {
 	}
 
 	public void tick(SignalAppearance appearance, int targetDistance) {
+		this.appearance = appearance;
 		if (targetDistance == 0) requestStop();
 		if (ticksUntilChange > 0 && --ticksUntilChange > 0) return;
 
@@ -77,6 +80,14 @@ public final class SignalLightDisplay {
 
 	public int getColor(int lamp) {
 		return colors[lamp];
+	}
+
+	public String getLeftDisplay() {
+		return appearance.getLeftDisplay(State.forDistance(distance));
+	}
+
+	public String getRightDisplay() {
+		return appearance.getRightDisplay(State.forDistance(distance));
 	}
 
 	public boolean hasLitLamp() {

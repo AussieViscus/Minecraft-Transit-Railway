@@ -15,7 +15,7 @@ import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.client.RailNodeChunk;
 import org.mtr.mod.packet.PacketBlockRails;
-import org.mtr.mod.packet.PacketOpenBlockEntityScreen;
+import org.mtr.mod.packet.PacketOpenSignalScreen;
 import org.mtr.mod.packet.PacketTurnOnBlockEntity;
 
 import javax.annotation.Nonnull;
@@ -58,8 +58,9 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		return IBlock.checkHoldingBrush(world, player, () -> {
 			final BlockEntity entity = world.getBlockEntity(pos);
 			if (entity != null && entity.data instanceof BlockEntityBase) {
-				((BlockEntityBase) entity.data).markDirty2();
-				Init.REGISTRY.sendPacketToClient(ServerPlayerEntity.cast(player), new PacketOpenBlockEntityScreen(pos));
+				final BlockEntityBase signal = (BlockEntityBase) entity.data;
+				signal.markDirty2();
+				Init.REGISTRY.sendPacketToClient(ServerPlayerEntity.cast(player), new PacketOpenSignalScreen(pos, signal.isDoubleSided && isViewingBack(state, pos, player)));
 			}
 		});
 	}
@@ -97,6 +98,14 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 	public static float getAngle(BlockState state) {
 		return IBlock.getStatePropertySafe(state, DirectionHelper.FACING).asRotation() + (IBlock.getStatePropertySafe(state, BlockSignalBase.IS_22_5).booleanValue ? 22.5F : 0) + (IBlock.getStatePropertySafe(state, BlockSignalBase.IS_45).booleanValue ? 45 : 0);
+	}
+
+	public static boolean isViewingBack(BlockState state, BlockPos pos, PlayerEntity player) {
+		final double angle = Math.toRadians(getAngle(state));
+		// The renderer puts the front lenses on local negative Z and rotates the model by -angle.
+		final double dx = player.getX() - (pos.getX() + 0.5);
+		final double dz = player.getZ() - (pos.getZ() + 0.5);
+		return dz * Math.cos(angle) - dx * Math.sin(angle) > 0;
 	}
 
 	@Nullable
