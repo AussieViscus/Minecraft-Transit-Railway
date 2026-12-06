@@ -1,0 +1,24 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		" H",
+		"B "
+	],
+	"key": {
+		"H": [
+			{
+				"item": "mtr:signal_light_2"
+			},
+			{
+				"item": "mtr:signal_light_4"
+			}
+		],
+		"B": {
+			"item": "minecraft:iron_bars"
+		}
+	},
+	"result": {
+		"item": "mtr:signal_light_vr_2_aspect_offset_2",
+		"count": 1
+	}
+}

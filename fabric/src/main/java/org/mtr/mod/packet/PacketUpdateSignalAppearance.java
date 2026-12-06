@@ -20,6 +20,8 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 	private static final int THREE_LAMP_COLORS = -3;
 	private static final int FOUR_LAMP_DEFAULTS = -4;
 	private static final int FOUR_LAMP_COLORS = -5;
+	private static final int VR_CAUTION_DEFAULTS = -6;
+	private static final int VR_CAUTION_COLORS = -7;
 
 	private final BlockPos pos;
 	@Nullable
@@ -43,11 +45,15 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 		switch (firstValue) {
 			case THREE_LAMP_DEFAULTS: return Layout.THREE.defaults;
 			case FOUR_LAMP_DEFAULTS: return Layout.FOUR.defaults;
+			case VR_CAUTION_DEFAULTS: return Layout.VR_CAUTION.defaults;
 			case THREE_LAMP_COLORS:
 				layout = Layout.THREE;
 				break;
 			case FOUR_LAMP_COLORS:
 				layout = Layout.FOUR;
+				break;
+			case VR_CAUTION_COLORS:
+				layout = Layout.VR_CAUTION;
 				break;
 			default:
 				if (firstValue < SignalAppearance.UNLIT || firstValue > 0xFFFFFF) return null;
@@ -69,6 +75,7 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 		buffer.writeBoolean(customized || appearance.layout != Layout.TWO);
 		if (appearance.layout == Layout.THREE) buffer.writeInt(customized ? THREE_LAMP_COLORS : THREE_LAMP_DEFAULTS);
 		if (appearance.layout == Layout.FOUR) buffer.writeInt(customized ? FOUR_LAMP_COLORS : FOUR_LAMP_DEFAULTS);
+		if (appearance.layout == Layout.VR_CAUTION) buffer.writeInt(customized ? VR_CAUTION_COLORS : VR_CAUTION_DEFAULTS);
 		if (customized) {
 			for (int color : appearance.toArray()) buffer.writeInt(color);
 		}

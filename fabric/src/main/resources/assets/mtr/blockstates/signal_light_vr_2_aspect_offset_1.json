@@ -1,0 +1,21 @@
+{
+	"multipart": [
+		{"apply": {"model": "mtr:block/signal_vr_mount"}},
+		{"when": {"facing": "north", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset"}},
+		{"when": {"facing": "east", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset", "y": 90}},
+		{"when": {"facing": "south", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset", "y": 180}},
+		{"when": {"facing": "west", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset", "y": 270}},
+		{"when": {"facing": "north", "is_22_5": "true", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset_22_5"}},
+		{"when": {"facing": "east", "is_22_5": "true", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset_22_5", "y": 90}},
+		{"when": {"facing": "south", "is_22_5": "true", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset_22_5", "y": 180}},
+		{"when": {"facing": "west", "is_22_5": "true", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_offset_22_5", "y": 270}},
+		{"when": {"facing": "north", "is_22_5": "false", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_45"}},
+		{"when": {"facing": "east", "is_22_5": "false", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_45", "y": 90}},
+		{"when": {"facing": "south", "is_22_5": "false", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_45", "y": 180}},
+		{"when": {"facing": "west", "is_22_5": "false", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_45", "y": 270}},
+		{"when": {"facing": "north", "is_22_5": "true", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_67_5", "y": 90}},
+		{"when": {"facing": "east", "is_22_5": "true", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_67_5", "y": 180}},
+		{"when": {"facing": "south", "is_22_5": "true", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_67_5", "y": 270}},
+		{"when": {"facing": "west", "is_22_5": "true", "is_45": "true"}, "apply": {"model": "mtr:block/signal_vr_offset_67_5"}}
+	]
+}

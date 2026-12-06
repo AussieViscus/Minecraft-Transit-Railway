@@ -12,26 +12,41 @@ import org.mtr.mod.data.SignalLightDisplay;
 public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> extends RenderSignalBase<T> {
 
 	private static final Identifier WHITE = new Identifier(Init.MOD_ID, "textures/block/white.png");
+	private static final Identifier VR_LENS = new Identifier(Init.MOD_ID, "textures/block/signal_vr_lens.png");
+	private static final float LENS_Z = -3.1F / 16;
 
-	private final float halfWidth;
-	private final float[] lampY;
+	private final Identifier texture;
+	private final QueuedRenderLayer layer;
+	private final Lamp[] lamps;
 
-	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, float halfWidth, float... lampY) {
-		super(dispatcher, indicatorHeight, lampY.length);
-		this.halfWidth = halfWidth;
-		this.lampY = lampY;
+	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp... lamps) {
+		super(dispatcher, indicatorHeight, lamps.length);
+		this.texture = texture;
+		// The circular LED texture needs alpha blending at its edge.
+		layer = texture == VR_LENS ? QueuedRenderLayer.LIGHT_TRANSLUCENT : QueuedRenderLayer.LIGHT;
+		this.lamps = lamps;
 	}
 
 	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> twoAspect(Argument dispatcher) {
-		return new RenderConfigurableSignalLight<>(dispatcher, 12, 0.125F, 0.4375F, 0.0625F);
+		return new RenderConfigurableSignalLight<>(dispatcher, 16, WHITE, new Lamp(0, 12, 4), new Lamp(0, 4, 4));
 	}
 
 	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> threeAspect(Argument dispatcher) {
-		return new RenderConfigurableSignalLight<>(dispatcher, 15, 0.09375F, 0.71875F, 0.40625F, 0.09375F);
+		return new RenderConfigurableSignalLight<>(dispatcher, 15, WHITE, new Lamp(0, 13, 3), new Lamp(0, 8, 3), new Lamp(0, 3, 3));
 	}
 
 	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> fourAspect(Argument dispatcher) {
-		return new RenderConfigurableSignalLight<>(dispatcher, 16, 0.09375F, 0.78125F, 0.53125F, 0.28125F, 0.03125F);
+		return new RenderConfigurableSignalLight<>(dispatcher, 16, WHITE, new Lamp(0, 14, 3), new Lamp(0, 10, 3), new Lamp(0, 6, 3), new Lamp(0, 2, 3));
+	}
+
+	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> victorian(Argument dispatcher, boolean offset, boolean caution) {
+		// Looking at either face, local negative X is the viewer's right.
+		final float offsetX = offset ? 2.25F : 0;
+		final Lamp upper = new Lamp(-offsetX, 12.5F, 1.625F);
+		final Lamp lower = new Lamp(offsetX, 5.75F, 1.625F);
+		return caution
+				? new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, upper, lower, new Lamp(0, 1.25F, 0.875F))
+				: new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, upper, lower);
 	}
 
 	@Override
@@ -39,16 +54,29 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 		final SignalLightDisplay display = entity.getLightDisplay(isBackSide);
 		if (!display.hasLitLamp()) return;
 
-		MainRenderer.scheduleRender(WHITE, false, QueuedRenderLayer.LIGHT, (graphics, offset) -> {
+		MainRenderer.scheduleRender(texture, false, layer, (graphics, offset) -> {
 			transformations.transform(graphics, offset);
-			for (int lamp = 0; lamp < lampY.length; lamp++) {
-				final int rgb = display.getColor(lamp);
+			for (int i = 0; i < lamps.length; i++) {
+				final int rgb = display.getColor(i);
 				if (rgb != SignalAppearance.UNLIT) {
-					final float y = lampY[lamp];
-					IDrawing.drawTexture(graphics, -halfWidth, y, -0.19375F, halfWidth, y + halfWidth * 2, -0.19375F, Direction.UP, ARGB_BLACK | rgb, GraphicsHolder.getDefaultLight());
+					final Lamp lamp = lamps[i];
+					IDrawing.drawTexture(graphics, lamp.left, lamp.bottom, LENS_Z, lamp.right, lamp.top, LENS_Z, Direction.UP, ARGB_BLACK | rgb, GraphicsHolder.getDefaultLight());
 				}
 			}
 			graphics.pop();
 		});
+	}
+
+	private static final class Lamp {
+		final float left, bottom, right, top;
+
+		/** Model pixels relative to the post centreline and the bottom of the block. */
+		Lamp(float x, float y, float diameter) {
+			final float radius = diameter / 2;
+			left = (x - radius) / 16;
+			right = (x + radius) / 16;
+			bottom = (y - radius) / 16;
+			top = (y + radius) / 16;
+		}
 	}
 }

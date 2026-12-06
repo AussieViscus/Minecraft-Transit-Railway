@@ -115,7 +115,10 @@ final class SignalAppearanceScreen extends MTRScreenBase implements IGui {
 			graphics.drawCenteredText(TranslationProvider.GUI_MTR_SECOND_LAMP.getMutableText(), left + 3 * column / 2, TEXT_PADDING, ARGB_WHITE);
 			graphics.drawCenteredText(TranslationProvider.GUI_MTR_THIRD_LAMP.getMutableText(), left + 5 * column / 2, TEXT_PADDING, ARGB_WHITE);
 		}
-		graphics.drawCenteredText(TranslationProvider.GUI_MTR_BOTTOM_LAMP.getMutableText(), left + lampCount * column - column / 2, TEXT_PADDING, ARGB_WHITE);
+		final MutableText bottomLabel = originalAppearance.layout == SignalAppearance.Layout.VR_CAUTION
+				? TranslationProvider.GUI_MTR_CAUTION_LAMP.getMutableText()
+				: TranslationProvider.GUI_MTR_BOTTOM_LAMP.getMutableText();
+		graphics.drawCenteredText(bottomLabel, left + lampCount * column - column / 2, TEXT_PADDING, ARGB_WHITE);
 		for (int i = 0; i < STATES.length; i++) {
 			final State state = STATES[i];
 			final MutableText name = TextHelper.translatable("gui.mtr.signal_" + state.name().toLowerCase(Locale.ROOT));

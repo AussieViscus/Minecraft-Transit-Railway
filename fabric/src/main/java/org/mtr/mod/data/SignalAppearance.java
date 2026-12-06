@@ -51,7 +51,8 @@ public final class SignalAppearance {
 				UNLIT, UNLIT, YELLOW, UNLIT,
 				YELLOW, UNLIT, YELLOW, UNLIT,
 				UNLIT, GREEN, UNLIT, UNLIT,
-				UNLIT, GREEN, UNLIT, UNLIT);
+				UNLIT, GREEN, UNLIT, UNLIT),
+		VR_CAUTION(3, THREE.brushKey, withUnlitCautionLamp(TWO.defaults));
 
 		public final int lampCount;
 		public final SignalAppearance defaults;
@@ -61,6 +62,17 @@ public final class SignalAppearance {
 			this.lampCount = lampCount;
 			this.brushKey = brushKey;
 			defaults = new SignalAppearance(this, defaultColors);
+		}
+
+		private static int[] withUnlitCautionLamp(SignalAppearance twoAspect) {
+			final int[] colors = new int[State.values().length * 3];
+			for (State state : State.values()) {
+				final int row = state.ordinal() * 3;
+				colors[row] = twoAspect.getColor(state, 0);
+				colors[row + 1] = twoAspect.getColor(state, 1);
+				colors[row + 2] = UNLIT;
+			}
+			return colors;
 		}
 
 		public int colorCount() {
@@ -83,7 +95,8 @@ public final class SignalAppearance {
 		public SignalAppearance fromBrush(@Nullable CompoundTag tag) {
 			if (tag == null || !tag.contains(brushKey, 11)) return null; // NBT int array
 			final int[] colors = tag.getIntArray(brushKey);
-			if (colors.length == 0) return defaults;
+			// An empty three-lamp preset on an existing brush means the original three-aspect colours.
+			if (colors.length == 0) return this == VR_CAUTION ? fromArray(THREE.defaults.colors) : defaults;
 			final SignalAppearance preset = fromArray(colors);
 			return preset == defaults ? null : preset;
 		}
@@ -114,8 +127,8 @@ public final class SignalAppearance {
 	}
 
 	public void copyToBrush(CompoundTag tag) {
-		// An empty array explicitly copies the defaults for this head size.
-		tag.putIntArray(layout.brushKey, this == layout.defaults ? new int[0] : toArray());
+		// Both three-lamp layouts share a brush slot, so store the VR colours explicitly.
+		tag.putIntArray(layout.brushKey, this == layout.defaults && layout != Layout.VR_CAUTION ? new int[0] : toArray());
 	}
 
 	public void write(CompoundTag tag) {

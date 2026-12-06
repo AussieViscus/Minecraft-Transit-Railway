@@ -12,7 +12,7 @@ import javax.annotation.Nonnull;
 public class BlockSignalLight2Aspect4 extends BlockSignalLightBase {
 
 	public BlockSignalLight2Aspect4(BlockSettings blockSettings) {
-		super(blockSettings, 2, 14);
+		super(blockSettings, 2, 16);
 	}
 
 	@Nonnull

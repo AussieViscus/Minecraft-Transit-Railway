@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mtr.mod.data.SignalAppearance.Layout.FOUR;
 import static org.mtr.mod.data.SignalAppearance.Layout.THREE;
 import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
+import static org.mtr.mod.data.SignalAppearance.Layout.VR_CAUTION;
 
 class SignalAppearanceTest {
 
@@ -77,6 +78,39 @@ class SignalAppearanceTest {
 			assertEquals(tops[i], TWO.defaults.getColor(state, 0));
 			assertEquals(bottoms[i], TWO.defaults.getColor(state, 1));
 		}
+	}
+
+	@Test
+	void victorianCautionUsesTwoAspectColoursAndAnIndependentlyEditableThirdLamp() {
+		final CompoundTag block = new CompoundTag();
+		final SignalAppearance defaults = VR_CAUTION.read(block);
+		assertSame(VR_CAUTION.defaults, defaults);
+		for (State state : State.values()) {
+			assertEquals(TWO.defaults.getColor(state, 0), defaults.getColor(state, 0));
+			assertEquals(TWO.defaults.getColor(state, 1), defaults.getColor(state, 1));
+			assertEquals(SignalAppearance.UNLIT, defaults.getColor(state, 2));
+		}
+		final int[] colors = defaults.toArray();
+		colors[State.NEXT_STOP.ordinal() * 3 + 2] = SignalAppearance.YELLOW;
+		VR_CAUTION.fromArray(colors).write(block);
+		assertArrayEquals(colors, VR_CAUTION.read(block.copy()).toArray());
+		defaults.write(block);
+		assertSame(defaults, VR_CAUTION.read(block));
+	}
+
+	@Test
+	void brushCopiesActualColoursBetweenBothKindsOfThreeLampHead() {
+		final CompoundTag brush = new CompoundTag();
+		THREE.defaults.copyToBrush(brush);
+		assertArrayEquals(THREE.defaults.toArray(), VR_CAUTION.fromBrush(brush).toArray());
+		VR_CAUTION.defaults.copyToBrush(brush);
+		assertArrayEquals(VR_CAUTION.defaults.toArray(), THREE.fromBrush(brush).toArray());
+		final int[] colors = VR_CAUTION.defaults.toArray();
+		colors[2] = 0x998800;
+		VR_CAUTION.fromArray(colors).copyToBrush(brush);
+		assertArrayEquals(colors, THREE.fromBrush(brush).toArray());
+		THREE.fromBrush(brush).copyToBrush(brush);
+		assertArrayEquals(colors, VR_CAUTION.fromBrush(brush).toArray());
 	}
 
 	@Test

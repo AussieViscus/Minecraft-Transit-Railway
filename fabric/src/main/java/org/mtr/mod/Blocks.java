@@ -17,6 +17,7 @@ import org.mtr.mod.item.ItemBlockEnchanted;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumMap;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -24,6 +25,8 @@ import java.util.stream.Stream;
 
 
 public final class Blocks {
+
+	static final EnumMap<BlockVictorianSignal.Variant, BlockRegistryObject> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
 		REGISTERED_IDENTIFIERS = new ObjectAVLTreeSet<>();
@@ -117,6 +120,9 @@ public final class Blocks {
 		SIGNAL_LIGHT_3_ASPECT_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_light_3_aspect_2"), () -> new Block(new BlockSignalLight3Aspect2(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_LIGHT_4_ASPECT_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_light_4_aspect_1"), () -> new Block(new BlockSignalLight4Aspect1(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_LIGHT_4_ASPECT_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_light_4_aspect_2"), () -> new Block(new BlockSignalLight4Aspect2(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
+		for (BlockVictorianSignal.Variant variant : BlockVictorianSignal.Variant.values()) {
+			VICTORIAN_SIGNALS.put(variant, registerBlockWithBlockItem(variant.identifier, () -> new Block(new BlockVictorianSignal(createDefaultBlockSettings(true), variant)), CreativeModeTabs.RAILWAY_FACILITIES));
+		}
 		SIGNAL_SEMAPHORE_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_1"), () -> new Block(new BlockSignalSemaphore1(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_SEMAPHORE_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_2"), () -> new Block(new BlockSignalSemaphore2(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_pole"), () -> new Block(new BlockStationColorPole(false)), CreativeModeTabs.RAILWAY_FACILITIES);

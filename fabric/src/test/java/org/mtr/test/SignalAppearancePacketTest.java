@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mtr.mod.data.SignalAppearance.Layout.FOUR;
 import static org.mtr.mod.data.SignalAppearance.Layout.THREE;
 import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
+import static org.mtr.mod.data.SignalAppearance.Layout.VR_CAUTION;
 
 class SignalAppearancePacketTest {
 
@@ -48,27 +49,30 @@ class SignalAppearancePacketTest {
 	}
 
 	@Test
-	void threeAndFourLampCustomAndDefaultPacketsRoundTrip() {
+	void taggedCustomAndDefaultPacketsRoundTrip() {
+		assertLayoutPackets(THREE, -2);
+		assertLayoutPackets(FOUR, -4);
+		assertLayoutPackets(VR_CAUTION, -6);
+	}
+
+	private static void assertLayoutPackets(Layout layout, int defaultMarker) {
 		final BlockPos pos = new BlockPos(14, 50, -64);
-		for (Layout layout : new Layout[]{THREE, FOUR}) {
-			final int[] custom = layout.defaults.toArray();
-			custom[custom.length - 1] = 0x123456;
-			for (SignalAppearance palette : new SignalAppearance[]{layout.defaults, layout.fromArray(custom)}) {
-				final int defaultMarker = layout == THREE ? -2 : -4;
-				final int expectedMarker = palette == layout.defaults ? defaultMarker : defaultMarker - 1;
-				for (boolean copy : new boolean[]{false, true}) {
-					final PacketUpdateSignalAppearance packet = copy ? new PacketUpdateSignalAppearance.CopyToBrush(pos, palette) : new PacketUpdateSignalAppearance(pos, palette);
-					final ByteBuf encoded = frame(packet::write);
-					try {
-						PacketBufferReceiver.receive(encoded, buffer -> {
-							assertEquals(pos.asLong(), buffer.readLong());
-							assertTrue(buffer.readBoolean());
-							assertEquals(expectedMarker, buffer.readInt());
-						}, Runnable::run);
-						assertRoundTrip(encoded, copy);
-					} finally {
-						encoded.release();
-					}
+		final int[] custom = layout.defaults.toArray();
+		custom[custom.length - 1] = 0x123456;
+		for (SignalAppearance palette : new SignalAppearance[]{layout.defaults, layout.fromArray(custom)}) {
+			final int expectedMarker = palette == layout.defaults ? defaultMarker : defaultMarker - 1;
+			for (boolean copy : new boolean[]{false, true}) {
+				final PacketUpdateSignalAppearance packet = copy ? new PacketUpdateSignalAppearance.CopyToBrush(pos, palette) : new PacketUpdateSignalAppearance(pos, palette);
+				final ByteBuf encoded = frame(packet::write);
+				try {
+					PacketBufferReceiver.receive(encoded, buffer -> {
+						assertEquals(pos.asLong(), buffer.readLong());
+						assertTrue(buffer.readBoolean());
+						assertEquals(expectedMarker, buffer.readInt());
+					}, Runnable::run);
+					assertRoundTrip(encoded, copy);
+				} finally {
+					encoded.release();
 				}
 			}
 		}
