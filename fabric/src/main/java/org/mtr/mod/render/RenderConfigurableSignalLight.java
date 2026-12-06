@@ -13,17 +13,23 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 
 	private static final Identifier WHITE = new Identifier(Init.MOD_ID, "textures/block/white.png");
 	private static final Identifier VR_LENS = new Identifier(Init.MOD_ID, "textures/block/signal_vr_lens.png");
-	private static final float LENS_Z = -3.1F / 16;
 
 	private final Identifier texture;
 	private final QueuedRenderLayer layer;
+	private final float lensZ;
 	private final Lamp[] lamps;
 
 	private RenderConfigurableSignalLight(Argument dispatcher, int indicatorHeight, Identifier texture, Lamp... lamps) {
 		super(dispatcher, indicatorHeight, lamps.length);
 		this.texture = texture;
-		// The circular LED texture needs alpha blending at its edge.
-		layer = texture == VR_LENS ? QueuedRenderLayer.LIGHT_TRANSLUCENT : QueuedRenderLayer.LIGHT;
+		if (texture == VR_LENS) {
+			// Blend the round LED just in front of the target face, inside the visor.
+			layer = QueuedRenderLayer.LIGHT_TRANSLUCENT;
+			lensZ = -4.3F / 16;
+		} else {
+			layer = QueuedRenderLayer.LIGHT;
+			lensZ = -3.1F / 16;
+		}
 		this.lamps = lamps;
 	}
 
@@ -42,10 +48,10 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 	public static <T extends ConfigurableSignalEntity> RenderConfigurableSignalLight<T> victorian(Argument dispatcher, boolean offset, boolean caution) {
 		// Looking at either face, local negative X is the viewer's right.
 		final float offsetX = offset ? 2.25F : 0;
-		final Lamp upper = new Lamp(-offsetX, 12.5F, 1.625F);
-		final Lamp lower = new Lamp(offsetX, 5.75F, 1.625F);
+		final Lamp upper = new Lamp(-offsetX, 12.5625F, 1.8125F);
+		final Lamp lower = new Lamp(offsetX, 5.625F, 1.8125F);
 		return caution
-				? new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, upper, lower, new Lamp(0, 1.25F, 0.875F))
+				? new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, upper, lower, new Lamp(0, 1.125F, 0.9375F))
 				: new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, upper, lower);
 	}
 
@@ -60,7 +66,7 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 				final int rgb = display.getColor(i);
 				if (rgb != SignalAppearance.UNLIT) {
 					final Lamp lamp = lamps[i];
-					IDrawing.drawTexture(graphics, lamp.left, lamp.bottom, LENS_Z, lamp.right, lamp.top, LENS_Z, Direction.UP, ARGB_BLACK | rgb, GraphicsHolder.getDefaultLight());
+					IDrawing.drawTexture(graphics, lamp.left, lamp.bottom, lensZ, lamp.right, lamp.top, lensZ, Direction.UP, ARGB_BLACK | rgb, GraphicsHolder.getDefaultLight());
 				}
 			}
 			graphics.pop();
