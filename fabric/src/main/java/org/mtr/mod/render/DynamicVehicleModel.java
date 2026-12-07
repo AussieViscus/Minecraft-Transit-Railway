@@ -18,6 +18,7 @@ import org.mtr.mod.resource.*;
 
 import javax.annotation.Nullable;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstractMapping> {
 
@@ -70,12 +71,19 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 	}
 
 	public DynamicVehicleModel(Object2ObjectAVLTreeMap<String, OptimizedModel.ObjModel> nameToObjModels, Identifier texture, ModelProperties modelProperties, PositionDefinitions positionDefinitions, String id) {
+		this(() -> nameToObjModels, texture, modelProperties, positionDefinitions, id);
+	}
+
+	public DynamicVehicleModel(Supplier<Object2ObjectAVLTreeMap<String, OptimizedModel.ObjModel>> loadObjModels, Identifier texture, ModelProperties modelProperties, PositionDefinitions positionDefinitions, String id) {
 		super(0, 0);
 		buildModel();
+		final Object2ObjectAVLTreeMap<String, OptimizedModel.ObjModel> nameToObjModels = loadObjModels.get();
 		modelProperties.addPartsIfEmpty(nameToObjModels.keySet());
 		this.texture = texture;
 		this.modelProperties = modelProperties;
-		modelProperties.iterateParts(modelPropertiesPart -> modelPropertiesPart.writeCache(nameToObjModels, positionDefinitions, objModelsForPartConditionAndRenderStage, objModelsForPartConditionAndRenderStageDoorsClosed, modelProperties.getModelYOffset()));
+		// The mappings append each baked instance to the source group. Give each
+		// control its own source so repeated names or static parts cannot leak in.
+		modelProperties.iterateParts(part -> part.writeCache(part.isCabControl() ? loadObjModels.get() : nameToObjModels, positionDefinitions, objModelsForPartConditionAndRenderStage, objModelsForPartConditionAndRenderStageDoorsClosed, modelProperties.getModelYOffset()));
 		testDoors(id);
 	}
 

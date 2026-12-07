@@ -56,6 +56,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			PartCondition condition,
 			RenderStage renderStage,
 			PartType type,
+			CabControl cabControl,
 			double displayXPadding,
 			double displayYPadding,
 			String displayColorCjk,
@@ -101,6 +102,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		);
 		this.names.addAll(names);
 		this.positionDefinitions.addAll(positionDefinitions);
+		this.cabControl = cabControl;
 		this.displayOptions.addAll(displayOptions);
 		displayColorInt = parseColor(displayColor, 0xFF9900);
 		displayColorCjkInt = parseColor(displayColorCjk, displayColorInt);
@@ -124,7 +126,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		final ObjectArrayList<ModelPartExtension> modelParts = new ObjectArrayList<>();
 		final MutableBox mutableBox = new MutableBox();
 		final ObjectArrayList<ObjectArrayList<ModelDisplayPart>> modelDisplayParts = new ObjectArrayList<>();
-		final OptimizedModelWrapper optimizedModelDoor;
+		final OptimizedModelWrapper optimizedModel;
 
 		names.forEach(name -> {
 			final ObjectObjectImmutablePair<ModelPartExtension, MutableBox> part = nameToPart.get(name);
@@ -139,26 +141,29 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			}
 		});
 
-		if (isDoor()) {
+		if (isDoor() || isCabControl()) {
 			final OptimizedModelWrapper.MaterialGroupWrapper materialGroup = new OptimizedModelWrapper.MaterialGroupWrapper(renderStage.shaderType, texture);
 			modelParts.forEach(modelPart -> materialGroup.addCube(modelPart, 0, 0, 0, false, MAX_LIGHT_INTERIOR));
-			optimizedModelDoor = OptimizedModelWrapper.fromMaterialGroups(ObjectArrayList.of(materialGroup));
+			optimizedModel = OptimizedModelWrapper.fromMaterialGroups(ObjectArrayList.of(materialGroup));
 		} else {
-			optimizedModelDoor = null;
+			optimizedModel = null;
 		}
 
 		positionDefinitions.forEach(positionDefinitionName -> positionDefinitionsObject.getPositionDefinition(positionDefinitionName, (positions, positionsFlipped) -> {
 			switch (type) {
 				case NORMAL:
 					iteratePositions(positions, positionsFlipped, (x, y, z, flipped) -> {
-						if (!isDoor()) {
-							addCube(texture, modelParts, materialGroupsForPartConditionAndRenderStage, x, y, z, flipped);
+						if (!isCabControl()) {
+							if (!isDoor()) {
+								addCube(texture, modelParts, materialGroupsForPartConditionAndRenderStage, x, y, z, flipped);
+							}
+							addCube(texture, modelParts, materialGroupsForPartConditionAndRenderStageDoorsClosed, x, y, z, flipped);
 						}
-						addCube(texture, modelParts, materialGroupsForPartConditionAndRenderStageDoorsClosed, x, y, z, flipped);
-						partDetailsList.add(new PartDetails(modelParts, optimizedModelDoor, addBox(mutableBox.get(), x, y, z, flipped), x, y, z, flipped));
+						partDetailsList.add(new PartDetails(modelParts, optimizedModel, addBox(mutableBox.get(), x, y, z, flipped), x, y, z, flipped));
 					});
 					break;
 				case DISPLAY:
+				case CAB_DISPLAY:
 					iteratePositions(positions, positionsFlipped, (x, y, z, flipped) -> displayPartDetailsList.add(new DisplayPartDetails(modelDisplayParts, x, y, z, flipped)));
 					break;
 				case FLOOR:
@@ -180,7 +185,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	) {
 		final ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper> objModels = new ObjectArrayList<>();
 		final MutableBox mutableBox = new MutableBox();
-		final Supplier<OptimizedModelWrapper> optimizedModelDoor;
+		final Supplier<OptimizedModelWrapper> optimizedModel;
 
 		names.forEach(name -> {
 			final OptimizedModel.ObjModel objModel = nameToObjModels.get(name);
@@ -190,7 +195,20 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			}
 		});
 
-		optimizedModelDoor = () -> isDoor() ? OptimizedModelWrapper.fromObjModels(objModels) : null;
+		if (isCabControl()) {
+			// Upload a single instance at its pivot. Neither the closed car nor an
+			// opening door may bake the control in an additional, stationary pose.
+			objModels.forEach(model -> model.addTransformation(renderStage.shaderType, 0, 0, 0, false));
+			final OptimizedModelWrapper control = OptimizedModelWrapper.fromObjModels(objModels);
+			positionDefinitions.forEach(name -> positionDefinitionsObject.getPositionDefinition(name, (positions, flippedPositions) ->
+					iteratePositions(positions, flippedPositions, (x, y, z, flipped) -> partDetailsList.add(new PartDetails(
+							new ObjectArrayList<>(), control, mutableBox.get(), flipped ? -x : x, y - modelYOffset * 16, flipped ? -z : z, flipped
+					)))
+			));
+			return;
+		}
+
+		optimizedModel = () -> isDoor() ? OptimizedModelWrapper.fromObjModels(objModels) : null;
 
 		positionDefinitions.forEach(positionDefinitionName -> positionDefinitionsObject.getPositionDefinition(positionDefinitionName, (positions, positionsFlipped) -> {
 			if (type == PartType.NORMAL) {
@@ -199,7 +217,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 						addObjModelPosition(objModels, objModelsForPartConditionAndRenderStage, x, y, z, flipped, modelYOffset);
 					}
 					addObjModelPosition(objModels, objModelsForPartConditionAndRenderStageDoorsClosed, x, y, z, flipped, modelYOffset);
-					partDetailsList.add(new PartDetails(new ObjectArrayList<>(), optimizedModelDoor.get(), addBox(mutableBox.get(), x, y, z, flipped), x, y, z, flipped));
+					partDetailsList.add(new PartDetails(new ObjectArrayList<>(), optimizedModel.get(), addBox(mutableBox.get(), x, y, z, flipped), x, y, z, flipped));
 				});
 			}
 		}));
@@ -210,17 +228,18 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			switch (type) {
 				case NORMAL:
 					final boolean optimized = OptimizedRenderer.hasOptimizedRendering();
-					if (optimized && openDoorways.isEmpty()) {
+					if (optimized && openDoorways.isEmpty() && !isCabControl()) {
 						return; // The baked car mesh already includes the closed doors.
 					}
 					final ObjectIntImmutablePair<QueuedRenderLayer> renderProperties = getRenderProperties(renderStage, light, vehicle);
 					if (optimized) {
-						MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, renderProperties, openDoorways, light, graphicsHolder, offset));
+						MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, carNumber, renderProperties, openDoorways, light, graphicsHolder, offset));
 					} else {
-						MainRenderer.scheduleRender(texture, false, renderProperties.left(), (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, renderProperties, openDoorways, light, graphicsHolder, offset));
+						MainRenderer.scheduleRender(texture, false, renderProperties.left(), (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, carNumber, renderProperties, openDoorways, light, graphicsHolder, offset));
 					}
 					break;
 				case DISPLAY:
+				case CAB_DISPLAY:
 					if (vehicle != null) {
 						if (displayType == DisplayType.ROUTE_COLOR || displayType == DisplayType.ROUTE_COLOR_ROUNDED) {
 							renderLineColor(storedMatrixTransformations, vehicle, fromResourcePackCreator);
@@ -266,6 +285,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				condition,
 				renderStage,
 				type,
+				cabControl,
 				displayXPadding,
 				displayYPadding,
 				displayColorCjk,
@@ -312,12 +332,35 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		}
 	}
 
-	private boolean isDoor() {
-		return doorXMultiplier != 0 || doorZMultiplier != 0;
+	public boolean isCabControl() {
+		return type == PartType.NORMAL && cabControl != CabControl.NONE;
 	}
 
-	private void renderNormal(StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, int light, GraphicsHolder graphicsHolder, Vector3d offset) {
+	private boolean isDoor() {
+		return !isCabControl() && (doorXMultiplier != 0 || doorZMultiplier != 0);
+	}
+
+	private void renderNormal(StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, int carNumber, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, int light, GraphicsHolder graphicsHolder, Vector3d offset) {
 		storedMatrixTransformations.transform(graphicsHolder, offset);
+		if (isCabControl()) {
+			final int notch = vehicle != null && vehicle.getIsOnRoute() && carNumber == (vehicle.getReversed() ? vehicle.vehicleExtraData.immutableVehicleCars.size() - 1 : 0) ? vehicle.vehicleExtraData.getPowerLevel() : 0;
+			partDetailsList.forEach(part -> {
+				graphicsHolder.push();
+				graphicsHolder.translate(part.x / 16, part.y / 16, part.z / 16);
+				if (part.flipped) {
+					graphicsHolder.rotateYDegrees(180);
+				}
+				cabControl.apply(graphicsHolder, notch);
+				if (OptimizedRenderer.hasOptimizedRendering()) {
+					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(part.optimizedModel, graphicsHolder, light);
+				} else {
+					part.modelParts.forEach(model -> model.render(graphicsHolder, 0, 0, 0, 0, renderProperties.rightInt(), OverlayTexture.getDefaultUvMapped()));
+				}
+				graphicsHolder.pop();
+			});
+			graphicsHolder.pop();
+			return;
+		}
 		final boolean flashOn = flashOnTime + flashOffTime == 0 || (System.currentTimeMillis() % (flashOnTime + flashOffTime)) > flashOffTime;
 		partDetailsList.forEach(partDetails -> {
 			final float x;
@@ -355,13 +398,13 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			if (OptimizedRenderer.hasOptimizedRendering()) {
 				// If doors are open, only render the optimized door parts
 				// Otherwise, the main model already includes closed doors
-				if (!openDoorways.isEmpty() && partDetails.optimizedModelDoor != null) {
+				if (!openDoorways.isEmpty() && partDetails.optimizedModel != null) {
 					graphicsHolder.push();
 					graphicsHolder.translate(x / 16, y / 16, z / 16);
 					if (partDetails.flipped) {
 						graphicsHolder.rotateYDegrees(180);
 					}
-					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(partDetails.optimizedModelDoor, graphicsHolder, light);
+					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(partDetails.optimizedModel, graphicsHolder, light);
 					graphicsHolder.pop();
 				}
 			} else {
@@ -543,7 +586,10 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		}, Object2ObjectOpenHashMap::new));
 	}
 
-	private String formatText(Vehicle vehicle) {
+	private String formatText(VehicleExtension vehicle) {
+		if (displayType == DisplayType.SPEED_KMH) {
+			return String.valueOf(Utilities.round(vehicle.getSpeed() * 3600, 1));
+		}
 		final String destination = getOrDefault(vehicle.vehicleExtraData.getThisRouteDestination(), vehicle.vehicleExtraData.getNextRouteDestination(), vehicle.vehicleExtraData.getPreviousRouteDestination(), displayDefaultText, vehicle);
 		final String routeNumber = getOrDefault(vehicle.vehicleExtraData.getThisRouteNumber(), vehicle.vehicleExtraData.getNextRouteNumber(), vehicle.vehicleExtraData.getPreviousRouteNumber(), displayDefaultText, vehicle);
 		final String routeName = getOrDefault(routeNumber + " ", routeNumber, "") + getOrDefault(vehicle.vehicleExtraData.getThisRouteName(), vehicle.vehicleExtraData.getNextRouteName(), vehicle.vehicleExtraData.getPreviousRouteName(), displayDefaultText, vehicle);
@@ -707,16 +753,16 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		@Nullable
 		private Box doorway;
 		private final ObjectArrayList<ModelPartExtension> modelParts;
-		private final OptimizedModelWrapper optimizedModelDoor;
+		private final OptimizedModelWrapper optimizedModel;
 		private final Box box;
 		private final double x;
 		private final double y;
 		private final double z;
 		private final boolean flipped;
 
-		private PartDetails(ObjectArrayList<ModelPartExtension> modelParts, @Nullable OptimizedModelWrapper optimizedModelDoor, Box box, double x, double y, double z, boolean flipped) {
+		private PartDetails(ObjectArrayList<ModelPartExtension> modelParts, @Nullable OptimizedModelWrapper optimizedModel, Box box, double x, double y, double z, boolean flipped) {
 			this.modelParts = OptimizedRenderer.hasOptimizedRendering() ? new ObjectArrayList<>() : modelParts;
-			this.optimizedModelDoor = optimizedModelDoor;
+			this.optimizedModel = optimizedModel;
 			this.box = box;
 			this.x = x;
 			this.y = y;

@@ -13,6 +13,7 @@ public final class ModelPropertiesPartWrapper extends ModelPropertiesPartWrapper
 			PartCondition condition,
 			RenderStage renderStage,
 			PartType type,
+			CabControl cabControl,
 			double displayXPadding,
 			double displayYPadding,
 			String displayColorCjk,
@@ -58,6 +59,7 @@ public final class ModelPropertiesPartWrapper extends ModelPropertiesPartWrapper
 				flashOffTime
 		);
 		this.displayOptions.addAll(displayOptions);
+		this.cabControl = cabControl;
 	}
 
 	public ModelPropertiesPartWrapper(ReaderBase readerBase) {
@@ -83,6 +85,7 @@ public final class ModelPropertiesPartWrapper extends ModelPropertiesPartWrapper
 				condition,
 				renderStage,
 				type,
+				cabControl,
 				displayXPadding,
 				displayYPadding,
 				displayColorCjk,
