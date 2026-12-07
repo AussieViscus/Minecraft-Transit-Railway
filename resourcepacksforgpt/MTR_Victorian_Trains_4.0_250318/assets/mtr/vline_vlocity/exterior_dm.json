@@ -1,0 +1,149 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "shell"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "interior_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "head_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "condition": "ON_ROUTE_BACKWARDS",
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "tail_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "condition": "ON_ROUTE_FORWARDS",
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "tail_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "condition": "AT_DEPOT",
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "reverse_door_xn_1"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.5,
+      "doorZMultiplier": -18.44052
+    },
+    {
+      "names": [
+        "reverse_door_inside_xn_1"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "INTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.5,
+      "doorZMultiplier": -18.44052
+    },
+    {
+      "names": [
+        "reverse_door_xn_2"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.5,
+      "doorZMultiplier": 18.44052
+    },
+    {
+      "names": [
+        "reverse_door_inside_xn_2"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "INTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.5,
+      "doorZMultiplier": 18.44052
+    },
+    {
+      "names": [
+        "reverse_door_xp_1"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.5,
+      "doorZMultiplier": -18.44052
+    },
+    {
+      "names": [
+        "reverse_door_inside_xp_1"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "INTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.5,
+      "doorZMultiplier": -18.44052
+    },
+    {
+      "names": [
+        "reverse_door_xp_2"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.5,
+      "doorZMultiplier": 18.44052
+    },
+    {
+      "names": [
+        "reverse_door_inside_xp_2"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "renderStage": "INTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.5,
+      "doorZMultiplier": 18.44052
+    }
+  ]
+}

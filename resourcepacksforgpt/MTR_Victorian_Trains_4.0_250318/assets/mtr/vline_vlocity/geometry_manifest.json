@@ -1,0 +1,210 @@
+{
+  "basis": "JoTrain supplied Blender model, adapted for MTR",
+  "width": 2.92,
+  "floor": 1.1656344926908007,
+  "source_scale_across_up": 1.0528685124739268,
+  "cars": {
+    "dmd": {
+      "centre": -0.6660108566283993,
+      "scale": 1.0712352013260396,
+      "length": 25.255,
+      "doors": [
+        -8.7928448187914,
+        11.24605818255205
+      ],
+      "door_width": 1.052535719651692,
+      "exterior": {
+        "file": "exterior_dmd.obj",
+        "vertices": 5480,
+        "triangles": 9577,
+        "groups": {
+          "shell": 8751,
+          "head_lights": 272,
+          "tail_lights": 44,
+          "interior_lights": 238,
+          "door_inside_xp_1": 16,
+          "door_xp_1": 52,
+          "door_inside_xn_1": 16,
+          "door_xn_1": 52,
+          "door_inside_xp_2": 16,
+          "door_xp_2": 52,
+          "door_inside_xn_2": 16,
+          "door_xn_2": 52
+        },
+        "source_triangles": {
+          "exterior": 8055,
+          "exterior_mirror": 696,
+          "light_forward": 272,
+          "light_red": 44,
+          "interior_lights": 238,
+          "door_left_a": 68,
+          "door_right_a": 68,
+          "door_left_b": 68,
+          "door_right_b": 68
+        },
+        "discarded_slivers": 6,
+        "repaired_inverted_normal_corners": 24
+      },
+      "saloon": {
+        "file": "saloon_dmd.obj",
+        "vertices": 20400,
+        "triangles": 36555,
+        "groups": {
+          "saloon": 36555
+        },
+        "source_triangles": {
+          "vlocity_dmd_interior": 6756,
+          "vlocity_dmd_chairs": 29435,
+          "vlocity_dmd_folding_seats": 268,
+          "vlocity_dmd_wc": 96
+        },
+        "discarded_slivers": 7,
+        "repaired_inverted_normal_corners": 14
+      },
+      "seating": {
+        "fixed": 64,
+        "tip_up": 2,
+        "notes": [
+          "Reconstructed layout matched to published modern capacities; not a verified VL119 production plan.",
+          "Six rear fixed seats removed for the accessible WC and clear opposite bypass; four detailed seats added at X=6.49 in the forward luggage bays. Added seats end at X<6.81, before doors begin at X=7.05. Two folded seats face the clear rear bay."
+        ]
+      }
+    },
+    "tm": {
+      "centre": -23.74713945388795,
+      "scale": 1.0843436751240103,
+      "length": 24.71,
+      "doors": [
+        -10.956579321418294,
+        10.954028170288996
+      ],
+      "door_width": 1.0654153719310455,
+      "exterior": {
+        "file": "exterior_tm.obj",
+        "vertices": 4228,
+        "triangles": 7385,
+        "groups": {
+          "shell": 6873,
+          "interior_lights": 240,
+          "door_inside_xp_1": 16,
+          "door_xp_1": 52,
+          "door_inside_xn_1": 16,
+          "door_xn_1": 52,
+          "door_inside_xp_2": 16,
+          "door_xp_2": 52,
+          "door_inside_xn_2": 16,
+          "door_xn_2": 52
+        },
+        "source_triangles": {
+          "exterior_middle": 5860,
+          "exterior.001": 1013,
+          "interior_lights.001": 240,
+          "door_left_a.001": 68,
+          "door_right_a.001": 68,
+          "door_left_b.001": 68,
+          "door_right_b.001": 68
+        },
+        "discarded_slivers": 4,
+        "repaired_inverted_normal_corners": 54
+      },
+      "saloon": {
+        "file": "saloon_tm.obj",
+        "vertices": 25700,
+        "triangles": 46037,
+        "groups": {
+          "saloon": 46037
+        },
+        "source_triangles": {
+          "vlocity_tm_interior": 3172,
+          "vlocity_tm_accessible": 3601,
+          "interior_middle_handles": 3960,
+          "vlocity_tm_chairs": 35304
+        },
+        "discarded_slivers": 8,
+        "repaired_inverted_normal_corners": 0
+      },
+      "seating": {
+        "fixed": 76,
+        "tip_up": 6,
+        "notes": [
+          "Reconstructed layout matched to published modern capacities; not a verified VL119 production plan.",
+          "Original 38-seat negative-Y bank mirrored across the aisle; central positive-Y luggage module removed. Six of twelve donor folded seats retained, three per side; wheelchair support posts retained."
+        ]
+      }
+    },
+    "dm": {
+      "centre": -0.6660108566283993,
+      "scale": 1.0712352013260396,
+      "length": 25.255,
+      "doors": [
+        -8.7928448187914,
+        11.24605818255205
+      ],
+      "door_width": 1.052535719651692,
+      "exterior": {
+        "file": "exterior_dm.obj",
+        "vertices": 5616,
+        "triangles": 9849,
+        "groups": {
+          "shell": 8751,
+          "head_lights": 272,
+          "tail_lights": 44,
+          "interior_lights": 238,
+          "door_inside_xp_1": 16,
+          "door_xp_1": 52,
+          "reverse_door_inside_xp_1": 16,
+          "reverse_door_xp_1": 52,
+          "door_inside_xn_1": 16,
+          "door_xn_1": 52,
+          "reverse_door_inside_xn_1": 16,
+          "reverse_door_xn_1": 52,
+          "door_inside_xp_2": 16,
+          "door_xp_2": 52,
+          "reverse_door_inside_xp_2": 16,
+          "reverse_door_xp_2": 52,
+          "door_inside_xn_2": 16,
+          "door_xn_2": 52,
+          "reverse_door_inside_xn_2": 16,
+          "reverse_door_xn_2": 52
+        },
+        "source_triangles": {
+          "exterior": 8055,
+          "exterior_mirror": 696,
+          "light_forward": 272,
+          "light_red": 44,
+          "interior_lights": 238,
+          "door_left_a": 136,
+          "door_right_a": 136,
+          "door_left_b": 136,
+          "door_right_b": 136
+        },
+        "discarded_slivers": 6,
+        "repaired_inverted_normal_corners": 24
+      },
+      "saloon": {
+        "file": "saloon_dm.obj",
+        "vertices": 22502,
+        "triangles": 40295,
+        "groups": {
+          "saloon": 40295
+        },
+        "source_triangles": {
+          "vlocity_dm_interior": 6750,
+          "vlocity_dm_chairs": 33181,
+          "vlocity_dm_folding_seats": 268,
+          "vlocity_dm_wc": 96
+        },
+        "discarded_slivers": 5,
+        "repaired_inverted_normal_corners": 14
+      },
+      "seating": {
+        "fixed": 72,
+        "tip_up": 2,
+        "notes": [
+          "Reconstructed layout matched to published modern capacities; not a verified VL119 production plan.",
+          "Original 36-seat positive-Y bank mirrored across aisle; central negative-Y luggage module removed. Standard WC replaces the rear water/ladder cabinet; two folded seats occupy the opposite bay."
+        ]
+      }
+    }
+  }
+}

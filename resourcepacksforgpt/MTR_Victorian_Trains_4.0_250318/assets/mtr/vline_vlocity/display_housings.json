@@ -1,0 +1,23 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "side_housings"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "saloon_housing"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    }
+  ]
+}

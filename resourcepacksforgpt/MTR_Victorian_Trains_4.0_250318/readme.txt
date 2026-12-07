@@ -63,3 +63,42 @@ https://www.aunzrailfan.com/hcmt.html
 https://www.metrotrains.com.au/drivers-getting-up-to-speed-for-new-trains/
 https://railgallery.wongm.com/melbourne-emu-interiors/F141_4193.jpg.html
 https://commons.wikimedia.org/wiki/File:HCMT_PID_Albion_2026.jpg
+
+V/Line VLocity - modern purple PTV livery
+Search for "VLocity" in the siding vehicle selector. Add the three separate
+carriages in this order, allowing 75.220 m for each complete set:
+
+DMD  Front driving car / larger accessible toilet enclosure
+TM   Middle passenger car / accessible seating area
+DM   Rear driving car / conventional toilet enclosure
+
+Repeat this complete triplet for 6, 9, 12 or more carriages. There is no
+pack-imposed coupling cap; the siding and normal MTR limits still apply.
+Use this unpacked folder as the resource pack, or zip its contents with
+pack.mcmeta at the zip root. Do not use the older archive beside this folder.
+
+Assign a route to populate the amber-on-black side and interior destination
+displays. Audio uses MTR's built-in Class 802 TPE DIESEL profile, iet_diesel,
+including its acceleration, coasting and braking sounds.
+
+Use the normal matching depot driver key on a manual-enabled service, or
+the creative driver key, for driving. The visually closed cab bulkhead is
+walk-through, matching the HCMT arrangement; it is not a key-gated physical
+barrier. The cab lever, emergency indication and speedometer animate from
+existing MTR controls/state. They are not separate clickable cab controls.
+
+The model uses JoTrain's modern VL80+ cab and original texture identities.
+VL119 supplies reference dimensions and capacities; this is not a verified
+visual replica of that specific set. Adapted seating is DMD 64+2, TM 76+6,
+DM 72+2: 212 fixed and 10 folded seats. Placement and toilet enclosures are
+reconstructed; folded seats and toilet doors are static scenery.
+See VLOCITY_REFERENCES.md for published dimensions, sources and estimates.
+VLocity model and source textures: Joshua G (Jotrain), www.jotrain.com.au.
+Model: https://sketchfab.com/3d-models/vline-sketchfab-5188a6336a3c4458964f0d8101bed776
+Source licence: Sketchfab Free Standard, https://sketchfab.com/licenses.
+The MTR adaptation does not relicense JoTrain's original artwork.
+Static validation does not replace in-game checks of windows, signals,
+doors, displays, cab access and coupled sets.
+
+The X'trapolis, Comeng, Siemens Nexas, HCMT and VLocity bogies fit default
+MTR rail spacing. Their train body widths are unchanged.

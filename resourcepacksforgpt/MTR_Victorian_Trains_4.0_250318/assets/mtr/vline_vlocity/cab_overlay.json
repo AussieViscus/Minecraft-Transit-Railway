@@ -1,0 +1,14 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "cab_overlay"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    }
+  ]
+}

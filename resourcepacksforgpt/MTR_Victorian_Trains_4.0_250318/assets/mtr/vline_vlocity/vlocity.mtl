@@ -1,0 +1,42 @@
+# Adapted VLocity materials; see VLOCITY_REFERENCES.md for attribution.
+newmtl donor_exterior
+Ka 1 1 1
+Kd 1 1 1
+d 1
+illum 1
+map_Kd donor_exterior.png
+
+newmtl donor_exterior_middle
+Ka 1 1 1
+Kd 1 1 1
+d 1
+illum 1
+map_Kd donor_exterior_middle.png
+
+newmtl donor_interior
+Ka 1 1 1
+Kd 1 1 1
+d 1
+illum 1
+map_Kd donor_interior.png
+
+newmtl donor_interior_middle
+Ka 1 1 1
+Kd 1 1 1
+d 1
+illum 1
+map_Kd donor_interior_middle.png
+
+newmtl lamp_white
+Ka 1 1 1
+Kd 1 1 1
+d 1
+illum 1
+map_Kd lamp_white.png
+
+newmtl lamp_red
+Ka 1 1 1
+Kd 1 1 1
+d 1
+illum 1
+map_Kd lamp_red.png

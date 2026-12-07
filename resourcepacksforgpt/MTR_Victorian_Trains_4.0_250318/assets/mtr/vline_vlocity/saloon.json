@@ -1,0 +1,14 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "saloon"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    }
+  ]
+}

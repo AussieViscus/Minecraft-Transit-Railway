@@ -532,5 +532,252 @@
   "hasBarrier1": false,
   "hasBarrier2": false,
   "bveSoundBaseResource": "iet_electric"
+},
+{
+  "id": "vline_vlocity_dmd_cab_1",
+  "name": "VLocity · Front driving motor · DMD",
+  "color": "7C267B",
+  "transportMode": "TRAIN",
+  "length": 25.255,
+  "width": 2.92,
+  "bogie1Position": -7.892227598158862,
+  "bogie2Position": 8.665541037573606,
+  "couplingPadding1": 0,
+  "couplingPadding2": 0,
+  "description": "V/Line VLocity · current purple PTV livery · DMD · repeat DMD + TM + DM for coupled sets",
+  "wikipediaArticle": "V/Line_VLocity",
+  "tags": [
+    "family:vlocity",
+    "iso_3166:AU",
+    "doors:2",
+    "type:cab_1"
+  ],
+  "models": [
+    {
+      "modelResource": "mtr:vline_vlocity/interaction_dmd.bbmodel",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/interaction_dmd.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": false
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/exterior_dmd.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/exterior_dmd.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/saloon_dmd.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/saloon.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/display_housings_dmd.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/display_housings.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/cab_overlay.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/cab_overlay.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/cab_controls.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/cab_controls.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "bogie1Models": [
+    {
+      "modelResource": "mtr:vline_vlocity/bogie.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "bogie2Models": [
+    {
+      "modelResource": "mtr:vline_vlocity/bogie.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "hasGangway1": false,
+  "hasGangway2": true,
+  "hasBarrier1": false,
+  "hasBarrier2": false,
+  "bveSoundBaseResource": "iet_diesel"
+},
+{
+  "id": "vline_vlocity_tm_trailer",
+  "name": "VLocity · Middle motor · TM",
+  "color": "7C267B",
+  "transportMode": "TRAIN",
+  "length": 24.71,
+  "width": 2.92,
+  "bogie1Position": -8.344560435601847,
+  "bogie2Position": 8.415822038960641,
+  "couplingPadding1": 0,
+  "couplingPadding2": 0,
+  "description": "V/Line VLocity · current purple PTV livery · TM · repeat DMD + TM + DM for coupled sets",
+  "wikipediaArticle": "V/Line_VLocity",
+  "tags": [
+    "family:vlocity",
+    "iso_3166:AU",
+    "doors:2",
+    "type:trailer"
+  ],
+  "models": [
+    {
+      "modelResource": "mtr:vline_vlocity/interaction_tm.bbmodel",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/interaction_tm.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": false
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/exterior_tm.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/exterior_tm.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/saloon_tm.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/saloon.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/display_housings_tm.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/display_housings.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "bogie1Models": [
+    {
+      "modelResource": "mtr:vline_vlocity/bogie.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "bogie2Models": [
+    {
+      "modelResource": "mtr:vline_vlocity/bogie.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "hasGangway1": true,
+  "hasGangway2": true,
+  "hasBarrier1": false,
+  "hasBarrier2": false,
+  "bveSoundBaseResource": "iet_diesel"
+},
+{
+  "id": "vline_vlocity_dm_cab_2",
+  "name": "VLocity · Rear driving motor · DM",
+  "color": "7C267B",
+  "transportMode": "TRAIN",
+  "length": 25.255,
+  "width": 2.92,
+  "bogie1Position": -8.665541037573606,
+  "bogie2Position": 7.892227598158862,
+  "couplingPadding1": 0,
+  "couplingPadding2": 0,
+  "description": "V/Line VLocity · current purple PTV livery · DM · repeat DMD + TM + DM for coupled sets",
+  "wikipediaArticle": "V/Line_VLocity",
+  "tags": [
+    "family:vlocity",
+    "iso_3166:AU",
+    "doors:2",
+    "type:cab_2"
+  ],
+  "models": [
+    {
+      "modelResource": "mtr:vline_vlocity/interaction_dm.bbmodel",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/interaction_dm.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/reverse.json",
+      "flipTextureV": false
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/exterior_dm.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/exterior_dm.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/reverse.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/saloon_dm.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/saloon.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/reverse.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/display_housings_dm.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/display_housings.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/reverse.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/cab_overlay.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/cab_overlay.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/reverse.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:vline_vlocity/cab_controls.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/cab_controls.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/reverse.json",
+      "flipTextureV": true
+    }
+  ],
+  "bogie1Models": [
+    {
+      "modelResource": "mtr:vline_vlocity/bogie.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "bogie2Models": [
+    {
+      "modelResource": "mtr:vline_vlocity/bogie.obj",
+      "textureResource": "mtr:vline_vlocity/palette.png",
+      "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+      "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+      "flipTextureV": true
+    }
+  ],
+  "hasGangway1": true,
+  "hasGangway2": false,
+  "hasBarrier1": false,
+  "hasBarrier2": false,
+  "bveSoundBaseResource": "iet_diesel"
 }
 ],"signs":[],"rails":[],"objects":[]}

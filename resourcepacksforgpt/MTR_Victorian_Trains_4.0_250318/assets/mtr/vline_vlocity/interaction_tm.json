@@ -1,0 +1,71 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "floors"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "FLOOR"
+    },
+    {
+      "names": [
+        "doorways"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DOORWAY"
+    },
+    {
+      "names": [
+        "side_pid"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "DESTINATION",
+      "displayColor": "FF9F22",
+      "displayColorCjk": "FF9F22",
+      "displayOptions": [
+        "SCROLL_NORMAL"
+      ],
+      "displayDefaultText": "V/Line",
+      "displayXPadding": 0.12,
+      "displayYPadding": 0.08,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "saloon_pid"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "NEXT_STATION",
+      "displayColor": "FF9F22",
+      "displayColorCjk": "FF9F22",
+      "displayOptions": [
+        "SCROLL_NORMAL"
+      ],
+      "displayDefaultText": "V/Line",
+      "displayXPadding": 0.12,
+      "displayYPadding": 0.08,
+      "renderStage": "INTERIOR"
+    }
+  ],
+  "gangwayWidth": 0.95,
+  "gangwayHeight": 2.05,
+  "gangwayYOffset": 1.1656380026552173,
+  "gangwayZOffset": 0.13,
+  "gangwayInnerSideResource": "mtr:vline_vlocity/gangway.png",
+  "gangwayInnerTopResource": "mtr:vline_vlocity/gangway.png",
+  "gangwayInnerBottomResource": "mtr:vline_vlocity/floor.png",
+  "gangwayOuterSideResource": "mtr:vline_vlocity/gangway.png",
+  "gangwayOuterTopResource": "mtr:vline_vlocity/gangway.png",
+  "gangwayOuterBottomResource": "mtr:vline_vlocity/gangway.png"
+}
