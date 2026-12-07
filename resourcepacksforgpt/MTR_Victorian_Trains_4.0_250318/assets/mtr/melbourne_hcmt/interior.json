@@ -11,12 +11,32 @@
     },
     {
       "names": [
-        "windbreakers"
+        "pid_screen"
       ],
       "positionDefinitions": [
         "pose"
       ],
-      "renderStage": "INTERIOR_TRANSLUCENT"
+      "renderStage": "LIGHT"
+    },
+    {
+      "names": [
+        "pid_heading"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "condition": "DOORS_CLOSED",
+      "renderStage": "LIGHT"
+    },
+    {
+      "names": [
+        "pid_heading_cover"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "condition": "AT_DEPOT",
+      "renderStage": "LIGHT"
     }
   ],
   "modelYOffset": 0

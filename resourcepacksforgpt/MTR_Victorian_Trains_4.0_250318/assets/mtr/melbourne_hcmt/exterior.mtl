@@ -22,12 +22,6 @@ Kd 1 1 1
 Ks 0 0 0
 map_Kd fleet_numbers.png
 
-newmtl saloon_glass
-Ka 1 1 1
-Kd 1 1 1
-Ks 0 0 0
-map_Kd saloon_glass.png
-
 newmtl door_decal
 Ka 1 1 1
 Kd 1 1 1
