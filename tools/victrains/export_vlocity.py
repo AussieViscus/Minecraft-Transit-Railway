@@ -21,6 +21,9 @@ import zlib
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scale_vlocity import BODY_SCALE, scale_geometry, scale_door, scale_display
+
 
 RAIL_HEAD_CENTRE = 0.7516915
 SOURCE_TREAD_CENTRE = (0.67181 + 0.77524) / 2
@@ -147,8 +150,87 @@ def merge_parts(parts):
     return list(groups.values())
 
 
+def component_vertices(part, seed):
+    """Return a complete authored mesh island, never a spatially cut selection."""
+    links=[set() for _ in part['positions']]
+    for _,corners in part['faces']:
+        ids=[corner[0] for corner in corners]
+        for index in ids:links[index].update(ids)
+    found={seed};pending=[seed]
+    while pending:
+        for other in links[pending.pop()]-found:
+            found.add(other);pending.append(other)
+    return sorted(found)
+
+
+def compact_part(part, faces):
+    """Retain positions/UVs/normals exactly while removing unused vertex slots."""
+    ids=sorted({vi for _,corners in faces for vi,_,_ in corners})
+    mapping={old:new for new,old in enumerate(ids)}
+    return {**part,'positions':[part['positions'][i] for i in ids],
+            'faces':[(material,[(mapping[vi],uv,normal) for vi,uv,normal in corners]) for material,corners in faces]}
+
+
+def reuse_roof_pids(parts, kind):
+    """Enlarge the source roof PIDs in place and expose both existing faces.
+
+    These are independent islands of the supplied interior mesh, identified by
+    evaluated vertex index and checked against their measured dimensions. Their
+    lateral/longitudinal centres and roof contact heights stay unchanged. The
+    cream bezel keeps its original UVs; no replacement housing is introduced.
+    """
+    # The nearby cab-vestibule island 4816 is a KEEP CLEAR sign, not a PID.
+    # Leave it untouched along with every other source interior component.
+    source,seeds=('interior',(4812,)) if kind=='cab' else ('interior.001',(1714,))
+    part=next(p for p in parts if p['source']==source)
+    selected=set();housings=[];displays=[]
+    for number,seed in enumerate(seeds,1):
+        indices=component_vertices(part,seed);island=set(indices)
+        source_bounds=bbox([part['positions'][i] for i in indices])
+        lo,hi=source_bounds;dimensions=[hi[i]-lo[i] for i in range(3)]
+        if len(indices)!=8 or not (.68<dimensions[0]<.74 and .09<dimensions[1]<.12 and .06<dimensions[2]<.09):
+            raise ValueError(f'Original roof PID component changed: {source}, vertex {seed}, {source_bounds}')
+        selected.update(island)
+        housing=compact_part({**part,'group':f'interior_pid_{number}'},
+                             [(material,corners) for material,corners in part['faces'] if corners[0][0] in island])
+        # A wider box would overlap the original light strips at X=+/-0.39985.
+        # Preserve the aisle-centred roof attachment and enlarge downward.
+        width=.78;height=.28
+        scale=(width/dimensions[0],height/dimensions[1],1.)
+        anchor=((lo[0]+hi[0])/2,hi[1],(lo[2]+hi[2])/2)
+        housing['positions']=[tuple(anchor[i]+(p[i]-anchor[i])*scale[i] for i in range(3)) for p in housing['positions']]
+        housing['faces']=[(material,[(vi,uv,tuple(Vector(tuple(n[i]/scale[i] for i in range(3))).normalized())) for vi,uv,n in corners])
+                          for material,corners in housing['faces']]
+        housing_bounds=bbox(housing['positions']);housings.append(housing)
+        metadata={'housing_group':housing['group'],'source_object':source,'source_component_seed':seed,
+                  'source_vertex_indices':indices,'source_bounds':source_bounds,'housing_bounds':housing_bounds,
+                  'roof_anchor_y':anchor[1],'scale':list(scale)}
+        for yaw,face_index in ((0,0),(180,1)):
+            direction=-1 if yaw==0 else 1
+            face_z=housing_bounds[face_index][2]+direction*.001
+            # Blank the old baked legends on the existing two broad faces. A
+            # thin inset preserves the original textured cream perimeter while
+            # providing a useful screen height without a large hanging box.
+            screen_width=width-.08;screen_height=height-.04
+            screen_z=housing_bounds[face_index][2]+direction*.0005
+            start=len(housing['positions']);cy=anchor[1]-height/2
+            housing['positions'].extend((anchor[0]+x*screen_width/2,cy+y*screen_height/2,screen_z)
+                                        for x,y in ((-1,-1),(1,-1),(1,1),(-1,1)))
+            for triangle in ((0,2,1),(0,3,2)) if yaw==0 else ((0,1,2),(0,2,3)):
+                housing['faces'].append(('black',[(start+i,(.5,.5),(0,0,direction)) for i in triangle]))
+            displays.append({**metadata,'name':f'station_{number}_'+('forward' if yaw==0 else 'backward'),
+                             'center':[anchor[0],anchor[1]-height/2,face_z],
+                             'width':screen_width,'height':screen_height,'yaw':yaw,'role':'NEXT_STATION_VLINE'})
+    # Split the original islands out of their old group exactly once; all other
+    # authored geometry and texture coordinates survive without modification.
+    remaining=[(material,corners) for material,corners in part['faces'] if corners[0][0] not in selected]
+    parts[parts.index(part)]=compact_part(part,remaining)
+    parts.extend(housings)
+    return displays
+
+
 def boards(parts, kind, center_x):
-    result=[]
+    result=reuse_roof_pids(parts,kind)
     def board(name, group, center, width, height, yaw):
         size=(width,height,.035) if yaw in (0,180) else (.035,height,width)
         add_box(parts,group,center,size)
@@ -159,15 +241,6 @@ def boards(parts, kind, center_x):
     side_z=-(7.542126-center_x) if kind=='cab' else -9.65
     for side,yaw in ((-1,90),(1,-90)):
         board('destination_side_'+('left' if side<0 else 'right'),'destination_board_backings',(side*1.32,3.265,side_z),.97,.22,yaw)
-    if kind=='cab':
-        # The toilet partition reaches X=-9.327 in the supplied cab-car mesh.
-        # Keep the complete rear PID in the open saloon, including its left edge;
-        # the previous X=-9.85 position cut into that wall and hid part of the text.
-        station_z=[-(6.30-center_x),-(-8.80-center_x)]
-    else:
-        station_z=[-9.2,9.2]
-    for index,z in enumerate(station_z):
-        board('station_'+str(index+1),'station_board_backings',(0,3.04,z),1.02,.21,180 if index==0 else 0)
     return result
 
 
@@ -279,6 +352,11 @@ def preview(args, cars, bogie, report, material_paths):
     cx=report['cars']['cab']['source_center_x']
     shot('vlocity_cab',(.2,9.0-cx,2.75),(0,10.7-cx,1.8),23)
     shot('vlocity_saloon',(0,5.7-cx,2.7),(0,-9.5-cx,2),22)
+    for face in report['cars']['cab']['displays']:
+        if face['role']!='NEXT_STATION_VLINE':continue
+        x,y,z=face['center'];direction=1 if face['yaw']==0 else -1
+        shot('vlocity_pid_'+('forward' if direction==1 else 'backward'),
+             (x,-z+direction*2,y-.25),(x,-z,y),48)
     for o in objects['front']:o.hide_render=True
     for o in objects['middle']:o.hide_render=False
     shot('vlocity_middle_saloon',(0,middle_offset+7.5,2.6),(0,middle_offset-9.4,2),22)
@@ -342,11 +420,18 @@ def main():
             if obj.name.startswith('door_'):
                 bounds=bbox(part['positions']);doors.append({'group':part['group'],'min':bounds[0],'max':bounds[1],'center':[(a+b)/2 for a,b in zip(*bounds)]})
         displays=boards(parts,kind,center_x)
+        floor_y=1.07817
+        # Resize the carriage around its boarding floor. Bogies are exported
+        # separately below and keep their existing mesh, gauge and positions.
+        scale_geometry(parts,floor_y)
+        for door in doors:scale_door(door,floor_y)
+        for display in displays:scale_display(display,floor_y)
         parts=merge_parts(parts);cars[kind]=parts;write_obj(output/(kind+'.obj'),parts)
         bounds=bbox([p for part in parts for p in part['positions']])
         report['cars'][kind]={'source_root':root_name,'source_center_x':center_x,'source_envelope':source_bounds,'source_coupling_planes':[interface_min,interface_max],
-                            'length':interface_max-interface_min,'width':source_bounds[1][1]-source_bounds[0][1],
-                            'floor_y':1.07817,'bounds':bounds,'bogie_positions':sorted(bogie_positions),'doors':doors,'displays':displays,
+                            'length':interface_max-interface_min,'width':(source_bounds[1][1]-source_bounds[0][1])*BODY_SCALE,
+                            'body_scale':{'x':BODY_SCALE,'y':BODY_SCALE,'z':1,'anchor_y':floor_y},
+                            'floor_y':floor_y,'bounds':bounds,'bogie_positions':sorted(bogie_positions),'doors':doors,'displays':displays,
                             'coupling_padding1':0 if kind=='cab' else .1,'coupling_padding2':.1,
                             'triangles':sum(len(part['faces'])+sum(mat=='glass' for mat,_ in part['faces']) for part in parts),
                             'groups':[{'name':p['group'],'stage':stage_for(p['group']),'source':p['source'],'triangles':len(p['faces'])+sum(mat=='glass' for mat,_ in p['faces'])} for p in parts]}

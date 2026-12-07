@@ -25,6 +25,24 @@ def write_json(path, value):
     path.write_text(json.dumps(rounded(value), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def reverse_obj(source, destination):
+    """Bake the rear car's half-turn once, preserving UVs, faces and groups.
+
+    Native OBJ doors receive a pose both when baked and when animated. Using a
+    flipped pose for the rear car therefore flips its opening doors twice. An
+    already rotated OBJ can use the identity visual pose in both render paths.
+    """
+    lines = []
+    for line in source.read_text(encoding="utf-8").splitlines():
+        fields = line.split()
+        if fields and fields[0] in ("v", "vn"):
+            x, y, z = map(float, fields[1:4])
+            fields[1:4] = [f"{-x:.6f}", f"{y:.6f}", f"{-z:.6f}"]
+            line = " ".join(fields)
+        lines.append(line)
+    destination.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 class InteractionModel:
     def __init__(self, name):
         self.name = name
@@ -54,26 +72,28 @@ class InteractionModel:
 def interaction(asset_dir, kind, car):
     model = InteractionModel(kind)
     y = car["floor_y"]
+    scale = car.get("body_scale", {})
+    scale_x, scale_y = scale.get("x", 1), scale.get("y", 1)
     half = car["length"] / 2
     width = car["width"] / 2
     # Floor planes form one connected aisle, with full-width boarding vestibules.
     # The authored cab partition stays closed visually; no wall collision is added.
     aisle_start = -half + (1.0 if kind == "cab" else 0.03)
-    model.cube("floors", "continuous aisle", [-0.38, y, aisle_start], [0.38, y, half - 0.03])
+    model.cube("floors", "continuous aisle", [-0.38 * scale_x, y, aisle_start], [0.38 * scale_x, y, half - 0.03])
     if kind == "cab":
-        model.cube("floors", "cab floor and crew boarding", [-width + 0.18, y, -half + 0.8],
-                   [width - 0.18, y, min(door["center"][2] for door in car["doors"]) + 0.3])
+        model.cube("floors", "cab floor and crew boarding", [-width + 0.18 * scale_x, y, -half + 0.8],
+                   [width - 0.18 * scale_x, y, min(door["center"][2] for door in car["doors"]) + 0.3])
     else:
-        model.cube("floors", "front gangway landing", [-0.55, y, -half], [0.55, y, -half + 1.3])
-    model.cube("floors", "rear gangway landing", [-0.55, y, half - 1.3], [0.55, y, half])
+        model.cube("floors", "front gangway landing", [-0.55 * scale_x, y, -half], [0.55 * scale_x, y, -half + 1.3])
+    model.cube("floors", "rear gangway landing", [-0.55 * scale_x, y, half - 1.3], [0.55 * scale_x, y, half])
     for door in car["doors"]:
         center = door["center"]
         z1, z2 = door["min"][2], door["max"][2]
-        model.cube("floors", door["group"] + " vestibule", [-width + 0.08, y, z1 - 0.1], [width - 0.08, y, z2 + 0.1])
+        model.cube("floors", door["group"] + " vestibule", [-width + 0.08 * scale_x, y, z1 - 0.1], [width - 0.08 * scale_x, y, z2 + 0.1])
         # MTR uses a doorway's top face as its boarding plane and searches for
         # platforms around that Y. A full-height door box searches above normal
         # platforms, leaving its visual door permanently in the closed mesh.
-        model.cube("doorways", door["group"] + " boarding zone", [center[0] - 0.13, y, z1], [center[0] + 0.13, y, z2])
+        model.cube("doorways", door["group"] + " boarding zone", [center[0] - 0.13 * scale_x, y, z1], [center[0] + 0.13 * scale_x, y, z2])
     for display in car["displays"]:
         cx, cy, cz = display["center"]
         # MTR rounds Blockbench dimensions to pixels. Keep the text inside its bezel.
@@ -90,7 +110,7 @@ def interaction(asset_dir, kind, car):
                       "displayColor": "FF9900", "displayColorCjk": "FF9900", "displayDefaultText": "Not in service",
                       "displayOptions": ["SCROLL_NORMAL"], "displayXPadding": 0.1, "displayYPadding": 0.05,
                       "renderStage": "INTERIOR" if group == "station_displays" else "EXTERIOR"})
-    properties = {"parts": parts, "modelYOffset": 0, "gangwayWidth": 1.1, "gangwayHeight": 2.05,
+    properties = {"parts": parts, "modelYOffset": 0, "gangwayWidth": 1.1 * scale_x, "gangwayHeight": 2.05 * scale_y,
                   "gangwayYOffset": y, "gangwayZOffset": 0.08,
                   "gangwayInnerSideResource": "mtr:melbourne_hcmt/gangway_side.png",
                   "gangwayInnerTopResource": "mtr:melbourne_hcmt/gangway_ceiling.png",
@@ -114,10 +134,13 @@ def visual_properties(asset_dir, kind, car, reversed_car=False):
         door_name = name.removeprefix("window_")
         door = next((entry for entry in car["doors"] if entry["group"] == door_name), None)
         if door:
-            sign_x = 1 if door["center"][0] > 0 else -1
+            # The rear OBJ is pre-rotated, with an identity runtime pose. Its
+            # sliding/plug signs must follow its actual, reversed coordinates.
+            direction = -1 if reversed_car else 1
+            sign_x = 1 if door["center"][0] * direction > 0 else -1
             # Both end vestibules slide inward, away from the car-end bulkheads.
             # OBJ renderer coordinates invert X and Y; door multipliers use that frame.
-            sign_z = -1 if door["center"][2] > 0 else 1
+            sign_z = -1 if door["center"][2] * direction > 0 else 1
             part.update(doorAnimationType="PLUG_SLOW", doorXMultiplier=-sign_x * 1.3,
                         doorZMultiplier=sign_z * 17.6)
         if name in ("head_lights", "tail_lights"):
@@ -136,6 +159,7 @@ def model(model_file, properties, pose, texture="exterior.png"):
 def integrate(pack):
     asset_dir = pack / "assets/mtr/vline_vlocity"
     report = json.loads((asset_dir / "export-report.json").read_text(encoding="utf-8"))
+    reverse_obj(asset_dir / "cab.obj", asset_dir / "cab_reverse.obj")
     for pose in ("forward", "reverse"):
         key = "positionsFlipped" if pose == "reverse" else "positions"
         write_json(asset_dir / f"{pose}.json", {"positionDefinitions": [{"name": "pose", key: [{}]}]})
@@ -158,7 +182,8 @@ def integrate(pack):
                          "tags": ["family:vlocity", "iso_3166:AU", "doors:2", "type:" + ("cab_1" if index == 0 else "cab_2" if reverse else "trailer")],
                          "wikipediaArticle": "V/Line_VLocity",
                          "models": [model(f"interaction_{kind}.bbmodel", f"interaction_{kind}.json", pose, "black.png"),
-                                    model(f"{kind}.obj", "cab_reverse.json" if reverse else f"{kind}.json", pose)],
+                                    model("cab_reverse.obj" if reverse else f"{kind}.obj",
+                                          "cab_reverse.json" if reverse else f"{kind}.json", "forward.json")],
                          "bogie1Models": [model("bogie.obj", "bogie.json", "forward.json")],
                          "bogie2Models": [model("bogie.obj", "bogie.json", "forward.json")],
                          "hasGangway1": index != 0, "hasGangway2": index != 2,
@@ -184,6 +209,11 @@ no display. Interior boards scroll
 The next station is StationName between stations, and display StationName
 without scrolling at a station, including after doors close until departure.
 The NEXT_STATION_VLINE display mode requires the accompanying updated MTR fork.
+Interior PIDs reuse the original model's roof-mounted units, enlarged in their
+original positions with working screens on both sides. Restart Minecraft after
+replacing an earlier pack so cached display sizes refresh on existing trains.
+Carriage bodies and interiors are 7.5% wider and taller, with the same length,
+boarding floor height, bogie geometry and bogie positions.
 
 Hold the matching depot driver key on a manual-enabled service, or the creative
 driver key, to board the cab. The supplied cab and its closed partition door

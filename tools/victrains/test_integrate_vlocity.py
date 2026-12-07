@@ -95,6 +95,24 @@ def bb_center(element, flipped=False):
     return bb_point([(a + b) / 2 for a, b in zip(element["from"], element["to"])], element, flipped)
 
 
+def native_text_point(element, u, v, flipped=False):
+    """A text pixel through BlockbenchElement, its group, and RenderVehicles.
+
+    Pixel U runs right and V runs down in IDrawing. Keeping these signs
+    separate from authored BB points catches backwards text on a rear face.
+    """
+    origin = element.get("origin", [0, 0, 0])
+    ox, oy, oz = -origin[0] / 16, -origin[1] / 16, origin[2] / 16
+    width, height = [math.floor(element["to"][i] - element["from"][i] + .5) / 16 for i in (0, 1)]
+    x = -element["to"][0] / 16 - ox + u * width
+    y = -element["to"][1] / 16 - oy + v * height
+    z = element["from"][2] / 16 - oz
+    angle = math.radians(-element.get("rotation", [0, 0, 0])[1])
+    x, y, z = pose((ox + x * math.cos(angle) + z * math.sin(angle), oy + y,
+                    oz - x * math.sin(angle) + z * math.cos(angle)), flipped)
+    return -x, -y, z
+
+
 def fixture_box(group, middle, dimensions):
     points = [tuple(middle[i] + sign[i] * dimensions[i] / 2 for i in range(3))
               for sign in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
@@ -120,15 +138,26 @@ def create_fixture(pack):
                 parts.extend((part, fixture_box("window_" + group, (side * 1.33, 2.45, z), (.01, .6, .5))))
         for name, point, yaw, role in (
                 ("destination_side_left", (-1.32, 3.265, -8.2), 90, "DESTINATION"),
-                ("destination_side_right", (1.32, 3.265, -8.2), -90, "DESTINATION"),
-                ("station_1", (0, 3.04, -7.1), 180, "NEXT_STATION_VLINE"),
-                ("station_2", (0, 3.04, 8.0), 0, "NEXT_STATION_VLINE")):
+                ("destination_side_right", (1.32, 3.265, -8.2), -90, "DESTINATION")):
             normal = (-math.sin(math.radians(yaw)), 0, -math.cos(math.radians(yaw)))
             car["displays"].append({"name": name, "center": [point[i] + normal[i] * .0185 for i in range(3)],
                                     "width": .94, "height": .18, "yaw": yaw, "role": role})
-            group = "station_board_backings" if role == "NEXT_STATION_VLINE" else "destination_board_backings"
+            group = "destination_board_backings"
             dimensions = (.98, .21, .035) if yaw in (0, 180) else (.035, .21, .98)
             parts.append(fixture_box(group, point, dimensions))
+        for index, z in enumerate((-.1,) if kind == "cab" else (.2,), 1):
+            group = f"interior_pid_{index}"
+            housing = fixture_box(group, (0, 3.15, z), (1.1, .3, .09))
+            housing_bounds = bounds(housing["positions"])
+            source = fixture_box(group, (0, 3.2525, z), (.73, .095, .09))
+            parts.append(housing)
+            for yaw in (0, 180):
+                car["displays"].append({"name": f"station_{index}_{yaw}", "center": [0, 3.15, z + (-.046 if yaw == 0 else .046)],
+                                        "width": 1.0, "height": .25, "yaw": yaw, "role": "NEXT_STATION_VLINE",
+                                        "housing_group": group, "housing_bounds": housing_bounds,
+                                        "source_object": "interior" if kind == "cab" else "interior.001",
+                                        "source_component_seed": index, "source_vertex_indices": list(range(8)), "source_bounds": bounds(source["positions"]),
+                                        "roof_anchor_y": 3.3, "scale": [1.1 / .73, .3 / .095, 1]})
         car["groups"] = [{"name": part["group"], "stage": "EXTERIOR"} for part in parts]
         report["cars"][kind] = car
         WRITE_OBJ(assets / (kind + ".obj"), parts)
@@ -167,9 +196,28 @@ class GeometryContract:
         for suffix, kind, flipped in (("front", "cab", False), ("middle", "middle", False), ("rear", "cab", True)):
             yield suffix, kind, flipped, self.report["cars"][kind]
 
+    def resource_path(self, identifier):
+        namespace, name = identifier.split(":", 1)
+        return self.pack / "assets" / namespace / name
+
+    def model_flipped(self, model):
+        definitions = read_json(self.resource_path(model["positionDefinitionsResource"]))["positionDefinitions"]
+        self.assertEqual(len(definitions), 1)
+        return bool(definitions[0].get("positionsFlipped"))
+
+    def visual_model(self, label):
+        models = [model for model in self.vehicles["vline_vlocity_" + label]["models"]
+                  if model["modelResource"].endswith(".obj")]
+        self.assertEqual(len(models), 1)
+        return models[0]
+
+    def visual_groups(self, label):
+        model = self.visual_model(label)
+        return obj_groups(self.resource_path(model["modelResource"]), self.model_flipped(model))[0]
+
     def test_each_obj_door_matches_boarding_zone_and_floor(self):
         for label, kind, flipped, car in self.cases():
-            groups, _ = obj_groups(self.assets / (kind + ".obj"), flipped)
+            groups = self.visual_groups(label)
             elements = {element["name"]: element for element in read_json(self.assets / f"interaction_{kind}.bbmodel")["elements"]}
             for door in car["doors"]:
                 with self.subTest(car=label, door=door["group"]):
@@ -191,7 +239,7 @@ class GeometryContract:
 
     def test_displays_face_out_from_actual_obj_backings(self):
         for label, kind, flipped, car in self.cases():
-            groups, _ = obj_groups(self.assets / (kind + ".obj"), flipped)
+            groups = self.visual_groups(label)
             elements = {element["name"]: element for element in read_json(self.assets / f"interaction_{kind}.bbmodel")["elements"]}
             for display in car["displays"]:
                 with self.subTest(car=label, display=display["name"]):
@@ -200,30 +248,87 @@ class GeometryContract:
                     self.assertPointClose(surface, pose(display["center"], flipped))
                     yaw = math.radians(element["rotation"][1])
                     normal = pose((-math.sin(yaw), 0, -math.cos(yaw)), flipped)
-                    group = "station_board_backings" if display["role"] == "NEXT_STATION_VLINE" else "destination_board_backings"
+                    if display["role"] == "NEXT_STATION_VLINE":
+                        group = display["housing_group"]
+                        low, high = bounds(groups[group][:len(display["source_vertex_indices"])])
+                        reported = bounds([pose(p, flipped) for p in display["housing_bounds"]])
+                        self.assertPointClose(low, reported[0])
+                        self.assertPointClose(high, reported[1])
+                        distances = [sum((surface[i] - p[i]) * normal[i] for i in range(3)) for p in groups[group]]
+                        self.assertGreater(min(distances), 0, "Text must sit outside its original PID face")
+                        self.assertLess(min(distances), .02, "Text must remain attached to its original PID face")
+                        self.assertGreaterEqual(surface[1] - display["height"] / 2, low[1] - 1e-6)
+                        self.assertLessEqual(surface[1] + display["height"] / 2, high[1] + 1e-6)
+                        self.assertGreaterEqual(surface[0] - display["width"] / 2, low[0] - 1e-6)
+                        self.assertLessEqual(surface[0] + display["width"] / 2, high[0] + 1e-6)
+                        continue
+                    group = "destination_board_backings"
                     # Each separate housing has eight vertices. Select the housing
                     # physically nearest this text, not another screen on the car.
                     nearest = sorted(groups[group], key=lambda p: sum((p[i] - surface[i]) ** 2 for i in range(3)))[:8]
                     housing = center(nearest)
-                    self.assertPointClose(tuple(surface[i] - housing[i] for i in range(3)), tuple(n * .0185 for n in normal))
+                    scale = car.get("body_scale", {})
+                    axes = (scale.get("x", 1), scale.get("y", 1), scale.get("z", 1))
+                    self.assertPointClose(tuple(surface[i] - housing[i] for i in range(3)),
+                                          tuple(normal[i] * .0185 * axes[i] for i in range(3)))
                     distances = [sum((surface[i] - p[i]) * normal[i] for i in range(3)) for p in nearest]
-                    self.assertAlmostEqual(min(distances), .001, delta=2e-6)
+                    self.assertAlmostEqual(min(distances), .001 * sum(normal[i] ** 2 * axes[i] for i in range(3)), delta=2e-6)
                     self.assertLess(element["to"][0] - element["from"][0], (display["width"] + .04) * 16)
+
+    def test_each_original_pid_has_two_opposite_faces_and_no_manual_housing(self):
+        for label, kind, flipped, car in self.cases():
+            groups = self.visual_groups(label)
+            self.assertNotIn("station_board_backings", groups)
+            faces = {}
+            for display in car["displays"]:
+                if display["role"] == "NEXT_STATION_VLINE":
+                    faces.setdefault(display["housing_group"], []).append(display)
+            self.assertEqual(len(faces), 1)
+            for name, pair in faces.items():
+                with self.subTest(car=label, housing=name):
+                    self.assertEqual(len(pair), 2)
+                    self.assertEqual({face["yaw"] % 360 for face in pair}, {0, 180})
+                    self.assertEqual(pair[0]["housing_bounds"], pair[1]["housing_bounds"])
+                    self.assertEqual(pair[0]["source_component_seed"], pair[1]["source_component_seed"])
+                    for axis in (0, 1):
+                        self.assertAlmostEqual(pair[0]["center"][axis], pair[1]["center"][axis], delta=1e-6)
+
+    def test_text_reads_right_way_up_on_both_faces_including_rear_car(self):
+        for label, kind, flipped, car in self.cases():
+            elements = {element["name"]: element for element in read_json(self.assets / f"interaction_{kind}.bbmodel")["elements"]}
+            for display in car["displays"]:
+                with self.subTest(car=label, display=display["name"]):
+                    element = elements[display["name"]]
+                    middle = native_text_point(element, .5, .5, flipped)
+                    right_pixel = native_text_point(element, 1, .5, flipped)
+                    lower_pixel = native_text_point(element, .5, 1, flipped)
+                    self.assertPointClose(middle, pose(display["center"], flipped))
+                    yaw = math.radians(display["yaw"])
+                    normal = pose((-math.sin(yaw), 0, -math.cos(yaw)), flipped)
+                    viewer_right = (normal[2], 0, -normal[0])
+                    right = tuple(right_pixel[i] - middle[i] for i in range(3))
+                    down = tuple(lower_pixel[i] - middle[i] for i in range(3))
+                    self.assertGreater(sum(right[i] * viewer_right[i] for i in range(3)), 0,
+                                       "Increasing text U must move to the observer's right")
+                    self.assertLess(down[1], 0, "Increasing text V must move down, including on the rear face")
+                    self.assertAlmostEqual(sum(right[i] * normal[i] for i in range(3)), 0, delta=1e-6)
 
     def test_open_doors_plug_outward_and_clear_the_opening_toward_car_center(self):
         for label, kind, flipped, car in self.cases():
-            filename = "cab_reverse.json" if flipped else kind + ".json"
-            parts = {name: part for part in read_json(self.assets / filename)["parts"] for name in part["names"]}
+            model = self.visual_model(label)
+            parts = {name: part for part in read_json(self.resource_path(model["modelPropertiesResource"]))["parts"] for name in part["names"]}
+            visual_flipped = self.model_flipped(model)
+            groups = self.visual_groups(label)
             for door in car["doors"]:
                 with self.subTest(car=label, door=door["group"]):
                     part = parts[door["group"]]
                     self.assertEqual(part["doorAnimationType"], "PLUG_SLOW")
                     # DoorAnimationType at t=0/1: X=.05 / abs(multiplier)+.05;
                     # Z=0 / abs(multiplier). Both signs reverse for flipped parts.
-                    flip_sign = -1 if flipped else 1
+                    flip_sign = -1 if visual_flipped else 1
                     dx = -part["doorXMultiplier"] * flip_sign / 16
                     dz = part["doorZMultiplier"] * flip_sign / 16
-                    closed = pose(door["center"], flipped)
+                    closed = center(groups[door["group"]])
                     self.assertGreater(closed[0] * dx, 0, "door must plug away from the body")
                     self.assertLess(closed[2] * dz, 0, "door must slide toward the middle")
                     self.assertGreater(abs(dz), door["max"][2] - door["min"][2] + .02, "leaf must clear the boarding opening")
@@ -238,10 +343,13 @@ class GeometryContract:
                 expected = sorted(-p if flipped else p for p in car["bogie_positions"])
                 self.assertPointClose((vehicle["bogie1Position"], vehicle["bogie2Position"]), expected)
                 for model in vehicle["models"]:
-                    path = model["positionDefinitionsResource"].split(":", 1)[1]
-                    definition = read_json(self.pack / "assets/mtr" / path)["positionDefinitions"][0]
-                    self.assertEqual(definition.get("positionsFlipped" if flipped else "positions"), [{}])
-                    self.assertFalse(definition.get("positions" if flipped else "positionsFlipped"))
+                    # Rear visual geometry is pre-rotated to avoid the native
+                    # OBJ bake/dynamic-door double flip. BB overlays still flip.
+                    model_flipped = flipped and model["modelResource"].endswith(".bbmodel")
+                    definition = read_json(self.resource_path(model["positionDefinitionsResource"]))["positionDefinitions"][0]
+                    self.assertEqual(definition.get("positionsFlipped" if model_flipped else "positions"), [{}])
+                    self.assertFalse(definition.get("positions" if model_flipped else "positionsFlipped"))
+                self.assertTrue(self.visual_model(label)["modelResource"].endswith("cab_reverse.obj" if label == "rear" else f"{kind}.obj"))
                 self.assertEqual(vehicle["hasGangway1"], label != "front")
                 self.assertEqual(vehicle["hasGangway2"], label != "rear")
                 self.assertEqual(vehicle["bveSoundBaseResource"], "iet_diesel")
