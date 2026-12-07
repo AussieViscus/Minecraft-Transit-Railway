@@ -16,7 +16,7 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 
 	public BlockVictorianSignalExtension(BlockSettings settings) {
 		super(settings);
-		setDefaultState2(getDefaultState2().with(new Property<>(FAR.data), false));
+		setDefaultState2(getDefaultState2().with(new Property<>(FAR.data), false).with(new Property<>(BlockVictorianSignal.SHORT_POLE.data), false));
 	}
 
 	@Override
@@ -24,18 +24,23 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 		super.addBlockProperties(properties);
 		properties.add(VARIANT);
 		properties.add(FAR);
+		properties.add(BlockVictorianSignal.SHORT_POLE);
 		properties.add(FACING);
 		properties.add(BlockSignalBase.IS_22_5);
 		properties.add(BlockSignalBase.IS_45);
 	}
 
 	static BlockState stateFor(BlockVictorianSignal.Variant variant, BlockState root, int distance) {
-		return Blocks.VICTORIAN_SIGNAL_EXTENSION.get().getDefaultState()
+		final BlockState state = Blocks.VICTORIAN_SIGNAL_EXTENSION.get().getDefaultState()
 				.with(new Property<>(VARIANT.data), variant)
-				.with(new Property<>(FAR.data), distance == 2)
-				.with(new Property<>(FACING.data), IBlock.getStatePropertySafe(root, FACING).data)
-				.with(new Property<>(BlockSignalBase.IS_22_5.data), IBlock.getStatePropertySafe(root, BlockSignalBase.IS_22_5))
-				.with(new Property<>(BlockSignalBase.IS_45.data), IBlock.getStatePropertySafe(root, BlockSignalBase.IS_45));
+				.with(new Property<>(FAR.data), distance == 2);
+		return withOrientation(state, root);
+	}
+
+	private static BlockState withOrientation(BlockState state, BlockState source) {
+		return state.with(new Property<>(FACING.data), IBlock.getStatePropertySafe(source, FACING).data)
+				.with(new Property<>(BlockSignalBase.IS_22_5.data), IBlock.getStatePropertySafe(source, BlockSignalBase.IS_22_5))
+				.with(new Property<>(BlockSignalBase.IS_45.data), IBlock.getStatePropertySafe(source, BlockSignalBase.IS_45));
 	}
 
 	private static int distance(BlockState state) {
@@ -66,7 +71,10 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 		final BlockVictorianSignal.Variant variant = IBlock.getStatePropertySafe(state, VARIANT);
 		final int distance = distance(state);
 		if (direction == variant.extensionDirection().getOpposite() && (distance == 1 ? hasRoot(neighbor, variant) : matches(neighbor, variant, 1))) {
-			return stateFor(variant, neighbor, distance);
+			return withOrientation(state, neighbor);
+		}
+		if (distance == variant.extensionCount() && direction == variant.extensionDirection()) {
+			return BlockVictorianSignal.withPoleContact(state, direction, neighbor, new BlockView(world.data), neighborPos);
 		}
 		return super.getStateForNeighborUpdate2(state, direction, neighbor, world, pos, neighborPos);
 	}

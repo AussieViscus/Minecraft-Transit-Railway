@@ -14,7 +14,9 @@ import java.util.List;
 public final class BlockVictorianSignal extends BlockSignalLightBase {
 
 	public static final BooleanProperty EXTENDED = BooleanProperty.of("extended");
+	static final BooleanProperty SHORT_POLE = BooleanProperty.of("short_pole");
 	private static final BooleanProperty RESTORE_POLE = BooleanProperty.of("restore_pole");
+	private static final VoxelShape POLE_FOOTPRINT = BlockStationColorPole.getStationPoleShape();
 	// Upper head's offset in model pixels at 0, 22.5, 45 and 67.5 degrees within each quarter turn.
 	// The opposite head has the same clearance at the mirrored angle.
 	private static final float[] TALL_HEAD_OFFSETS = {2.625F, 3.5545F, 2.625F, 1.912F};
@@ -31,7 +33,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	public BlockVictorianSignal(BlockSettings settings, Variant variant) {
 		super(settings, variant.offset ? 2 : 4, 16);
 		this.variant = variant;
-		setDefaultState2(getDefaultState2().with(new Property<>(EXTENDED.data), false).with(new Property<>(RESTORE_POLE.data), false));
+		setDefaultState2(getDefaultState2().with(new Property<>(EXTENDED.data), false).with(new Property<>(RESTORE_POLE.data), false).with(new Property<>(SHORT_POLE.data), false));
 	}
 
 	@Override
@@ -39,6 +41,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		super.addBlockProperties(properties);
 		properties.add(EXTENDED);
 		properties.add(RESTORE_POLE);
+		properties.add(SHORT_POLE);
 	}
 
 	public static boolean isExtended(BlockState state) {
@@ -58,6 +61,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	@Nullable
 	private BlockState getAssemblyPlacementState(ItemPlacementContext context) {
 		final World world = context.getWorld();
+		final BlockView view = new BlockView(world.data);
 		final BlockPos pos = context.getBlockPos();
 		final BlockState root = super.getPlacementState2(context);
 		for (int i = 1; i <= variant.extensionCount(); i++) {
@@ -65,9 +69,9 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			final BlockState existing = world.getBlockState(other);
 			if (isOutsideWorld(existing) || !existing.canReplace(ItemPlacementContext.offset(context, other, variant.extensionDirection()))) return null;
 			if (context.getPlayer() != null && !world.canPlayerModifyAt(context.getPlayer(), other)) return null;
-			if (!world.canPlace(BlockVictorianSignalExtension.stateFor(variant, root, i), other, ShapeContext.absent())) return null;
+			if (!world.canPlace(extensionState(view, other, root, i), other, ShapeContext.absent())) return null;
 		}
-		return world.canPlace(root.with(new Property<>(EXTENDED.data), true), pos, ShapeContext.absent()) ? root : null;
+		return world.canPlace(extendedRootState(view, pos, root), pos, ShapeContext.absent()) ? root : null;
 	}
 
 	@Override
@@ -92,20 +96,42 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		return state.isOf(org.mtr.mapping.holder.Blocks.getVoidAirMapped());
 	}
 
+	static BlockState withPoleContact(BlockState state, Direction outward, BlockState neighbor, BlockView world, BlockPos neighborPos) {
+		// Aligned VR poles join even when both previously had a shortened end.
+		final boolean connected = neighbor.getBlock().data instanceof BlockVictorianSignal || neighbor.getBlock().data instanceof BlockVictorianSignalExtension ||
+				VoxelShapes.matchesAnywhere(POLE_FOOTPRINT, neighbor.getCollisionShape(world, neighborPos).getFace(outward.getOpposite()), BooleanBiFunction.getAndMapped());
+		return state.with(new Property<>(SHORT_POLE.data), !connected);
+	}
+
+	private static BlockState withPoleContact(BlockState state, Direction outward, BlockView world, BlockPos pos) {
+		final BlockPos neighborPos = pos.offset(outward);
+		return withPoleContact(state, outward, world.getBlockState(neighborPos), world, neighborPos);
+	}
+
+	private BlockState extendedRootState(BlockView world, BlockPos pos, BlockState root) {
+		return withPoleContact(root.with(new Property<>(EXTENDED.data), true), variant.extensionDirection().getOpposite(), world, pos);
+	}
+
+	private BlockState extensionState(BlockView world, BlockPos pos, BlockState root, int distance) {
+		final BlockState state = BlockVictorianSignalExtension.stateFor(variant, root, distance);
+		return distance == variant.extensionCount() ? withPoleContact(state, variant.extensionDirection(), world, pos) : state;
+	}
+
 	private void extend(World world, BlockPos pos, BlockState[] previous) {
 		final BlockState root = world.getBlockState(pos);
 		if (!root.isOf(new Block(this))) return;
+		final BlockView view = new BlockView(world.data);
 		int placed = 0;
 		while (placed < previous.length) {
 			final int distance = placed + 1;
 			final BlockPos other = pos.offset(variant.extensionDirection(), distance);
 			if (isOutsideWorld(previous[placed]) || world.getBlockState(other).data != previous[placed].data ||
-					!world.setBlockState(other, BlockVictorianSignalExtension.stateFor(variant, root, distance))) break;
+					!world.setBlockState(other, extensionState(view, other, root, distance))) break;
 			placed++;
 		}
 		final BlockState current = world.getBlockState(pos);
 		if (placed == previous.length && current.isOf(new Block(this)) &&
-				world.setBlockState(pos, current.with(new Property<>(EXTENDED.data), true).with(new Property<>(RESTORE_POLE.data), previous[0].isOf(Blocks.SIGNAL_POLE.get())))) return;
+				world.setBlockState(pos, extendedRootState(view, pos, current).with(new Property<>(RESTORE_POLE.data), previous[0].isOf(Blocks.SIGNAL_POLE.get())))) return;
 		while (placed > 0) {
 			final BlockPos other = pos.offset(variant.extensionDirection(), placed);
 			if (BlockVictorianSignalExtension.matches(world.getBlockState(other), variant, placed)) {
@@ -137,6 +163,30 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		super.neighborUpdate2(state, world, pos, source, sourcePos, notify);
 		if (!world.isClient() && sourcePos.asLong() == pos.offset(variant.extensionDirection()).asLong()) {
 			removeIfUnpaired(world, pos, state);
+		}
+	}
+
+	@Nonnull
+	@Override
+	public BlockState getStateForNeighborUpdate2(BlockState state, Direction direction, BlockState neighbor, WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+		if (isExtended(state) && direction == variant.extensionDirection().getOpposite()) {
+			return withPoleContact(state, direction, neighbor, new BlockView(world.data), neighborPos);
+		}
+		return super.getStateForNeighborUpdate2(state, direction, neighbor, world, pos, neighborPos);
+	}
+
+	private void refreshPoleEnds(World world, BlockPos pos, BlockState root) {
+		final BlockView view = new BlockView(world.data);
+		final Direction outward = variant.extensionDirection();
+		final BlockState updatedRoot = withPoleContact(root, outward.getOpposite(), view, pos);
+		if (updatedRoot.data != root.data) world.setBlockState(pos, updatedRoot);
+
+		final int distance = variant.extensionCount();
+		final BlockPos tipPos = pos.offset(outward, distance);
+		final BlockState tip = world.getBlockState(tipPos);
+		if (BlockVictorianSignalExtension.matches(tip, variant, distance)) {
+			final BlockState updatedTip = withPoleContact(tip, outward, view, tipPos);
+			if (updatedTip.data != tip.data) world.setBlockState(tipPos, updatedTip);
 		}
 	}
 
@@ -196,11 +246,12 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		public void blockEntityTick() {
 			final World world = getWorld2();
 			final BlockState state = getCachedState2();
-			if (world != null && !world.isClient() && !isExtended(state)) {
+			if (world != null && !world.isClient() && (firstTick || !isExtended(state))) {
 				final BlockPos pos = getPos2();
-				if (firstTick || (world.getTime() + Long.hashCode(pos.asLong())) % 20 == 0) {
-					firstTick = false;
-					final BlockVictorianSignal block = (BlockVictorianSignal) state.getBlock().data;
+				final BlockVictorianSignal block = (BlockVictorianSignal) state.getBlock().data;
+				if (isExtended(state)) {
+					block.refreshPoleEnds(world, pos, state);
+				} else if (firstTick || (world.getTime() + Long.hashCode(pos.asLong())) % 20 == 0) {
 					final BlockPos other = pos.offset(block.variant.extensionDirection());
 					final BlockState existing = world.getBlockState(other);
 					if (existing.isAir() || existing.isOf(Blocks.SIGNAL_POLE.get())) {
@@ -211,6 +262,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 						}
 					}
 				}
+				firstTick = false;
 			}
 			super.blockEntityTick();
 		}
@@ -250,7 +302,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		private final String name;
 		private final Variant canonical;
 		private Variant upwardMount;
-		private final VoxelShape[][] sectionOutlines = new VoxelShape[3][16];
+		private final VoxelShape[][][] sectionOutlines = new VoxelShape[3][2][16];
 
 		Variant(Layout layout, boolean offset, boolean doubleSided) {
 			this(layout, offset, doubleSided, null);
@@ -310,14 +362,23 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			final int index = Math.floorMod(Math.round(angle / 22.5F), 16);
 			// Count down from the top head, independent of where the player anchored the signal.
 			final int section = extendsUp ? extensionCount() - distanceFromRoot : distanceFromRoot;
-			final VoxelShape[] half = sectionOutlines[section];
+			final boolean shortPole = IBlock.getStatePropertySafe(state, SHORT_POLE);
+			final VoxelShape[] half = sectionOutlines[section][shortPole ? 1 : 0];
 			if (half[index] == null) {
 				final double sin = Math.sin(Math.toRadians(angle));
 				final double cos = Math.cos(Math.toRadians(angle));
-				final VoxelShape front = VoxelShapes.union(BlockStationColorPole.getStationPoleShape(), faceOutline(section, index, sin, cos));
+				final VoxelShape front = VoxelShapes.union(poleOutline(section, shortPole), faceOutline(section, index, sin, cos));
 				half[index] = doubleSided ? VoxelShapes.union(front, faceOutline(section, index, -sin, -cos)) : front;
 			}
 			return half[index];
+		}
+
+		private VoxelShape poleOutline(int section, boolean shortPole) {
+			if (!shortPole) return BlockStationColorPole.getStationPoleShape();
+			// Match the rear housing, caution lamp or indicator rim in the baked mount models.
+			if (section == 0) return Block.createCuboidShape(6, 0, 6, 10, 12.58167, 10);
+			final double bottom = hasIndicators() ? 8.85 : hasCaution() ? 0.275 : 6.41833;
+			return Block.createCuboidShape(6, bottom, 6, 10, 16, 10);
 		}
 
 		private VoxelShape compactFaceOutline(int rotationStep, double sin, double cos) {

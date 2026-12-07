@@ -5,17 +5,23 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.mapping.holder.*;
 import org.mtr.mod.Init;
 import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalJunctions;
 import org.mtr.mod.data.SignalLightDisplay;
 import org.mtr.mod.data.SignalNetwork;
 import org.mtr.mod.data.SignalProfiles;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Objects;
 
 public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEntityBase {
 
 	private final SignalAppearance.Layout layout;
 	private final SignalProfiles[] profiles;
 	private final SignalLightDisplay[] displays;
+	private final BlockPos[] routeJunctions;
+	private final long[] junctionEditGenerations;
 	// Two bits per face: local Stop, one ahead, two ahead, clear.
 	private int distances;
 	private int redstoneDistances;
@@ -25,17 +31,41 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	private static final String KEY_DISTANCES = "signal_distances";
 	private static final String KEY_REDSTONE_DISTANCES = "signal_redstone_distances";
 	private static final String KEY_ROUTE_COLORS = "signal_route_colors";
+	private static final String[] KEY_JUNCTIONS = {"front_route_junction", "back_route_junction"};
 
 	protected ConfigurableSignalEntity(BlockEntityType<?> type, boolean doubleSided, SignalAppearance.Layout layout, BlockPos pos, BlockState state) {
 		super(type, doubleSided, pos, state);
 		this.layout = layout;
 		displays = new SignalLightDisplay[doubleSided ? 2 : 1];
 		profiles = new SignalProfiles[displays.length];
+		routeJunctions = new BlockPos[displays.length];
+		junctionEditGenerations = new long[displays.length];
 		for (int face = 0; face < profiles.length; face++) profiles[face] = new SignalProfiles(layout.defaults);
 	}
 
 	public SignalProfiles getProfiles(boolean back) {
 		return profiles[back ? 1 : 0];
+	}
+
+	@Nullable
+	public BlockPos getRouteJunction(boolean back) {
+		return routeJunctions[back ? 1 : 0];
+	}
+
+	public long beginRouteJunctionEdit(boolean back) {
+		return ++junctionEditGenerations[back ? 1 : 0];
+	}
+
+	public boolean isCurrentRouteJunctionEdit(boolean back, long generation) {
+		return junctionEditGenerations[back ? 1 : 0] == generation;
+	}
+
+	public void setRouteJunction(boolean back, @Nullable BlockPos junction) {
+		if (Objects.equals(getRouteJunction(back), junction)) return;
+		routeJunctions[back ? 1 : 0] = junction;
+		if (back) backRouteColor = SignalNetwork.NO_ROUTE_COLOR;
+		else frontRouteColor = SignalNetwork.NO_ROUTE_COLOR;
+		markDirty2();
 	}
 
 	public void setAppearance(boolean back, int routeColor, @Nullable SignalAppearance appearance) {
@@ -95,21 +125,30 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		final IntAVLTreeSet frontFilter = new IntAVLTreeSet(getSignalColors(false));
 		final IntAVLTreeSet backFilter = new IntAVLTreeSet(getSignalColors(true));
 		final boolean outputRedstone = getOutputRedstone();
+		final BlockPos frontLink = getRouteJunction(false);
+		final BlockPos backLink = isDoubleSided ? getRouteJunction(true) : null;
+		final SignalJunctions labels = frontLink == null && backLink == null ? null : SignalJunctions.get(ServerWorld.cast(world));
+		final Map<Position, Integer> frontExits = exits(labels, frontLink);
+		final Map<Position, Integer> backExits = exits(labels, backLink);
 		samplePending = true;
 		network.run(() -> {
 			SignalNetwork.FaceSample frontSample = SignalNetwork.FaceSample.STOP;
 			SignalNetwork.FaceSample backSample = SignalNetwork.FaceSample.STOP;
 			try {
-				if (front != null) frontSample = network.sampleFaceWithRoute(front, angle, frontFilter, outputRedstone);
-				if (back != null) backSample = network.sampleFaceWithRoute(back, angle + 180, backFilter, outputRedstone);
+				if (front != null) frontSample = network.sampleFaceWithRoute(front, angle, frontFilter, outputRedstone, position(frontLink), frontExits);
+				if (back != null) backSample = network.sampleFaceWithRoute(back, angle + 180, backFilter, outputRedstone, position(backLink), backExits);
 			} finally {
 				final int visual = packDistances(frontSample.distance, backSample.distance);
 				final int redstone = packDistances(frontSample.redstoneDistance, backSample.redstoneDistance);
-				final int frontColor = frontSample.routeColor;
-				final int backColor = backSample.routeColor;
+				final int sampledFrontColor = frontSample.routeColor;
+				final int sampledBackColor = backSample.routeColor;
 				server.execute(() -> {
 					samplePending = false;
-					if (!isRemoved2() && (distances != visual || redstoneDistances != redstone || frontRouteColor != frontColor || backRouteColor != backColor)) {
+					if (isRemoved2()) return;
+					// A brush edit while the simulator was sampling invalidates only the route indication.
+					final int frontColor = Objects.equals(frontLink, getRouteJunction(false)) && frontExits == exits(labels, frontLink) ? sampledFrontColor : SignalNetwork.NO_ROUTE_COLOR;
+					final int backColor = isDoubleSided && Objects.equals(backLink, getRouteJunction(true)) && backExits == exits(labels, backLink) ? sampledBackColor : SignalNetwork.NO_ROUTE_COLOR;
+					if (distances != visual || redstoneDistances != redstone || frontRouteColor != frontColor || backRouteColor != backColor) {
 						distances = visual;
 						redstoneDistances = redstone;
 						frontRouteColor = frontColor;
@@ -125,6 +164,15 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		return (front & 3) | ((back & 3) << 2);
 	}
 
+	private static Map<Position, Integer> exits(@Nullable SignalJunctions labels, @Nullable BlockPos junction) {
+		return labels == null || junction == null ? Collections.emptyMap() : labels.getExits(junction);
+	}
+
+	@Nullable
+	private static Position position(@Nullable BlockPos pos) {
+		return pos == null ? null : Init.blockPosToPosition(pos);
+	}
+
 	private static Position node(World world, BlockPos pos, float angle) {
 		final BlockPos node = BlockSignalBase.getNodePos(world, pos, Direction.fromRotation(angle));
 		return node == null ? null : Init.blockPosToPosition(node);
@@ -133,7 +181,10 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	@Override
 	public void readCompoundTag(CompoundTag tag) {
 		super.readCompoundTag(tag);
-		for (int face = 0; face < profiles.length; face++) profiles[face] = SignalProfiles.read(tag, layout, face == 1);
+		for (int face = 0; face < profiles.length; face++) {
+			profiles[face] = SignalProfiles.read(tag, layout, face == 1);
+			routeJunctions[face] = tag.contains(KEY_JUNCTIONS[face], 4) ? BlockPos.fromLong(tag.getLong(KEY_JUNCTIONS[face])) : null;
+		}
 		distances = tag.getInt(KEY_DISTANCES) & 15;
 		final int[] routeColors = tag.getIntArray(KEY_ROUTE_COLORS);
 		frontRouteColor = routeColors.length == 2 ? routeColors[0] : SignalNetwork.NO_ROUTE_COLOR;
@@ -148,7 +199,11 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	@Override
 	public void writeCompoundTag(CompoundTag tag) {
 		super.writeCompoundTag(tag);
-		for (int face = 0; face < profiles.length; face++) profiles[face].write(tag, face == 1);
+		for (int face = 0; face < profiles.length; face++) {
+			profiles[face].write(tag, face == 1);
+			if (routeJunctions[face] == null) tag.remove(KEY_JUNCTIONS[face]);
+			else tag.putLong(KEY_JUNCTIONS[face], routeJunctions[face].asLong());
+		}
 		tag.putInt(KEY_DISTANCES, distances);
 		if (frontRouteColor == SignalNetwork.NO_ROUTE_COLOR && backRouteColor == SignalNetwork.NO_ROUTE_COLOR) tag.remove(KEY_ROUTE_COLORS);
 		else tag.putIntArray(KEY_ROUTE_COLORS, new int[]{frontRouteColor, backRouteColor});

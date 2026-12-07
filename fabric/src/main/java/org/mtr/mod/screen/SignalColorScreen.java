@@ -93,9 +93,9 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 
 		IDrawing.setPositionAndWidth(checkBoxAcceptRedstone, SQUARE_SIZE, SQUARE_SIZE, width - SQUARE_SIZE * 2);
 		IDrawing.setPositionAndWidth(checkBoxOutputRedstone, SQUARE_SIZE, SQUARE_SIZE * 2, width - SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(checkBoxSelectAll, SQUARE_SIZE, SQUARE_SIZE * 3, width - SQUARE_SIZE * 2);
+		IDrawing.setPositionAndWidth(checkBoxSelectAll, SQUARE_SIZE, SQUARE_SIZE * 4, width - SQUARE_SIZE * 2);
 		iterateGrid((x, y, index) -> {
-			IDrawing.setPositionAndWidth(checkBoxes[index], SQUARE_SIZE + x * SQUARE_SIZE * 2, SQUARE_SIZE * 4 + y * SQUARE_SIZE, SQUARE_SIZE * 2);
+			IDrawing.setPositionAndWidth(checkBoxes[index], SQUARE_SIZE + x * SQUARE_SIZE * 2, SQUARE_SIZE * 5 + y * SQUARE_SIZE, SQUARE_SIZE * 2);
 			addChild(new ClickableWidget(checkBoxes[index]));
 		});
 
@@ -103,7 +103,7 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 		addChild(new ClickableWidget(checkBoxOutputRedstone));
 		addChild(new ClickableWidget(checkBoxSelectAll));
 		if (editLamps != null) {
-			IDrawing.setPositionAndWidth(editLamps, SQUARE_SIZE, SQUARE_SIZE * 8, SQUARE_SIZE * 8);
+			IDrawing.setPositionAndWidth(editLamps, SQUARE_SIZE, SQUARE_SIZE * 9, SQUARE_SIZE * 8);
 			addChild(new ClickableWidget(editLamps));
 		}
 		setButtons();
@@ -114,12 +114,13 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 		renderBackground(graphicsHolder);
 		super.render(graphicsHolder, mouseX, mouseY, delta);
 		graphicsHolder.drawText(faceLabel, SQUARE_SIZE, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(TextHelper.translatable("gui.mtr.signal_local_colours"), SQUARE_SIZE, SQUARE_SIZE * 3 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 
 		final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 		guiDrawing.beginDrawingRectangle();
 		iterateGrid((x, y, index) -> {
 			final int color = ItemSignalModifier.COLORS[index];
-			guiDrawing.drawRectangle(SQUARE_SIZE * 2 + x * SQUARE_SIZE * 2, SQUARE_SIZE * 4 + y * SQUARE_SIZE, SQUARE_SIZE * 2 + x * SQUARE_SIZE * 2 + SQUARE_SIZE / (detectedColors.contains(color) ? 1 : 8F), SQUARE_SIZE * 5 + y * SQUARE_SIZE, color | ARGB_BLACK);
+			guiDrawing.drawRectangle(SQUARE_SIZE * 2 + x * SQUARE_SIZE * 2, SQUARE_SIZE * 5 + y * SQUARE_SIZE, SQUARE_SIZE * 2 + x * SQUARE_SIZE * 2 + SQUARE_SIZE / (detectedColors.contains(color) ? 1 : 8F), SQUARE_SIZE * 6 + y * SQUARE_SIZE, color | ARGB_BLACK);
 		});
 		guiDrawing.finishDrawingRectangle();
 	}

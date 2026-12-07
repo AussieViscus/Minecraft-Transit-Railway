@@ -1,6 +1,10 @@
 {
 	"multipart": [
-		{"apply": {"model": "mtr:block/signal_vr_mount"}},
+		{"when": {"short_pole": "false"}, "apply": {"model": "mtr:block/signal_vr_mount"}},
+		{"when": {"short_pole": "true", "variant": "centered_1_up|centered_2_up|offset_1_up|offset_2_up|caution_centered_1_up|caution_centered_2_up|caution_offset_1_up|caution_offset_2_up|indicator_centered_1_up|indicator_centered_2_up|indicator_offset_1_up|indicator_offset_2_up"}, "apply": {"model": "mtr:block/signal_vr_mount_top"}},
+		{"when": {"short_pole": "true", "variant": "centered_1|centered_2|offset_1|offset_2"}, "apply": {"model": "mtr:block/signal_vr_mount_bottom"}},
+		{"when": {"short_pole": "true", "variant": "caution_centered_1|caution_centered_2|caution_offset_1|caution_offset_2"}, "apply": {"model": "mtr:block/signal_vr_mount_caution_bottom"}},
+		{"when": {"short_pole": "true", "variant": "indicator_centered_1|indicator_centered_2|indicator_offset_1|indicator_offset_2"}, "apply": {"model": "mtr:block/signal_vr_mount_indicator_bottom"}},
 		{"when": {"variant": "centered_1|caution_centered_1|centered_1_up|caution_centered_1_up", "facing": "north", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_large_centered"}},
 		{"when": {"variant": "centered_1|caution_centered_1|centered_1_up|caution_centered_1_up", "facing": "east", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_large_centered", "y": 90}},
 		{"when": {"variant": "centered_1|caution_centered_1|centered_1_up|caution_centered_1_up", "facing": "south", "is_22_5": "false", "is_45": "false"}, "apply": {"model": "mtr:block/signal_vr_large_centered", "y": 180}},

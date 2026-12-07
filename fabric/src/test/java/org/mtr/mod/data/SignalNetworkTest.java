@@ -15,6 +15,9 @@ import org.mtr.mixin.signal.VehicleSchemaAccessor;
 
 import java.lang.reflect.Method;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -24,6 +27,128 @@ class SignalNetworkTest {
 
 	private static final Position POST = new Position(16, 0, 0);
 	private static final Position NEXT = new Position(32, 0, 0);
+
+	@Test
+	void advanceFacesUseTheirOwnApproachingTrainAndLocalOccupancy(@TempDir Path save) {
+		final int blue = 0x334CB2, pink = 0xF27FA5, orange = 0xD87F33, red = 0x993333;
+		final TestSimulator simulator = new TestSimulator(save);
+		final Position approach = POST.offset(-16, 0, 0);
+		final Position third = NEXT.offset(16, 0, 0);
+		final Position fork = third.offset(16, 0, 0);
+		final Position top = fork.offset(16, 0, 0);
+		final Position bottom = fork.offset(16, 0, 4);
+		final Rail before = simulator.addRail(approach, POST, 80, 0);
+		final Rail firstRail = simulator.addRail(POST, NEXT, 80, 80, blue);
+		final Rail secondRail = simulator.addRail(NEXT, third, 80, 80, pink);
+		final Rail thirdRail = simulator.addRail(third, fork, 80, 80, blue);
+		final Map<Position, Integer> exits = new HashMap<>();
+		exits.put(top, pink);
+		exits.put(bottom, red);
+		final GateTestVehicle[] trains = new GateTestVehicle[2];
+		final Position[] posts = {POST, NEXT, third, fork};
+		final int[] localDyes = {blue, pink, blue, orange};
+		final float forward = Angle.E.angleDegrees;
+		final IntAVLTreeSet all = new IntAVLTreeSet();
+		final Rail upper = simulator.addRail(fork, top, 80, 80, pink, orange);
+		final Rail lower = simulator.addRail(fork, bottom, 80, 80, red, orange);
+		final SignalNetwork empty = new SignalNetwork(simulator);
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, empty.sampleFaceWithRoute(POST, forward, all, false, fork, exits).routeColor);
+		assertEquals(Collections.singletonList(NEXT), empty.getOutgoingTrainExits(POST));
+
+		for (int i = 0; i < trains.length; i++) {
+			final Position exit = i == 0 ? top : bottom;
+			final Position end = exit.offset(16, 0, 0);
+			final Rail branch = i == 0 ? upper : lower;
+			final Rail after = simulator.addRail(exit, end, 80, 80);
+			final GateTestVehicle train = trains[i] = makeTrain(simulator, 8, ObjectArrayList.of(
+					new PathData(before, 0, 0, 0, 0, 16, approach, Angle.E, POST, Angle.W),
+					new PathData(firstRail, 0, 0, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+					new PathData(secondRail, 0, 0, 0, 32, 48, NEXT, Angle.E, third, Angle.W),
+					new PathData(thirdRail, 0, 0, 0, 48, 64, third, Angle.E, fork, Angle.W),
+					new PathData(branch, 0, 0, 0, 64, 80, fork, Angle.E, exit, Angle.W),
+					new PathData(after, 0, 0, 0, 80, 96, exit, Angle.E, end, Angle.W)));
+			train.moveTo(15, simulator);
+			final SignalNetwork signals = indexTrain(simulator, train, POST, forward);
+			for (int post = 0; post < posts.length; post++) {
+				final IntAVLTreeSet filter = new IntAVLTreeSet(new int[]{localDyes[post]});
+				final SignalNetwork.FaceSample sample = signals.sampleFaceWithRoute(posts[post], forward, filter, true, fork, exits);
+				assertEquals(exits.get(exit).intValue(), sample.routeColor);
+				assertEquals(SignalBlocks.CLEAR, sample.distance);
+				assertEquals(SignalBlocks.CLEAR, sample.redstoneDistance);
+			}
+			assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, Angle.W.angleDegrees, all, false, fork, exits).routeColor);
+			assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, all, false, fork,
+					Collections.singletonMap(i == 0 ? bottom : top, red)).routeColor);
+			assertEquals(blue, signals.sampleFaceWithRoute(POST, forward, all, false, fork, Collections.singletonMap(exit, blue)).routeColor,
+					"An exit label works even when its colour is absent from the exit rail");
+		}
+		for (int i = 0; i < trains.length; i++) {
+			final GateTestVehicle train = trains[i];
+			train.moveTo(15, simulator);
+			final SignalNetwork signals = indexTrain(simulator, train, POST, forward);
+			train.moveTo(17, simulator);
+			assertEquals(i == 0 ? pink : red, signals.sampleFaceWithRoute(POST, forward, all, false, fork, exits).routeColor);
+		}
+
+		// Pink is already near the fork. Red is still approaching the first signal.
+		trains[0].moveTo(62, simulator);
+		trains[1].moveTo(15, simulator);
+		trains[0].initVehiclePositions(simulator.frame);
+		final SignalNetwork signals = indexTrain(simulator, trains[0], POST, forward);
+		signals.indexApproaches(trains[1]);
+		assertEquals(red, signals.sampleFaceWithRoute(POST, forward, all, false, fork, exits).routeColor);
+		assertEquals(pink, signals.sampleFaceWithRoute(fork, forward, all, false, fork, exits).routeColor);
+
+		simulator.addTrain(fork, bottom, trains[0].getId() + 1000);
+		final SignalNetwork.FaceSample blocked = signals.sampleFaceWithRoute(fork, forward, all, true, fork, exits);
+		assertEquals(0, blocked.distance, "A train on the other Orange branch holds the fork at Stop");
+		assertEquals(0, blocked.redstoneDistance);
+		assertEquals(pink, blocked.routeColor);
+		for (Position post : posts) {
+			final SignalNetwork.FaceSample local = signals.sampleFaceWithRoute(post, forward, all, true);
+			final SignalNetwork.FaceSample linked = signals.sampleFaceWithRoute(post, forward, all, true, fork, exits);
+			assertEquals(local.distance, linked.distance);
+			assertEquals(local.redstoneDistance, linked.redstoneDistance);
+		}
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, all, false,
+				top, Collections.singletonMap(top.offset(16, 0, 0), pink)).routeColor, "Red never traverses the junction on the top branch");
+		simulator.rails.remove(lower);
+		simulator.sync();
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, all, false, fork, exits).routeColor);
+		simulator.addRail(fork, bottom, 0, 80, red, orange);
+		assertFalse(signals.getOutgoingTrainExits(fork).contains(bottom));
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, all, false, fork, exits).routeColor,
+				"The old plan cannot select an exit that is now inbound only");
+	}
+
+	@Test
+	void advanceIndicationEndsAtTheNextScheduledStopOrReversal(@TempDir Path save) {
+		for (boolean turnback : new boolean[]{false, true}) {
+			final TestSimulator simulator = new TestSimulator(save.resolve(Boolean.toString(turnback)));
+			final Position far = NEXT.offset(16, 0, 0);
+			final Position end = (turnback ? POST : far).offset(16, 0, 4);
+			final Position approach = POST.offset(-16, 0, 0);
+			final Rail incoming = simulator.addRail(approach, POST, 80, 80);
+			final Rail platform = simulator.addRail(POST, NEXT, 80, 80);
+			final Position outgoingEnd = turnback ? POST : far;
+			final Rail outgoing = turnback ? platform : simulator.addRail(NEXT, far, 80, 80);
+			final Rail last = simulator.addRail(outgoingEnd, end, 80, 80);
+			final Angle direction = turnback ? Angle.W : Angle.E;
+			final GateTestVehicle train = makeTrain(simulator, 8, ObjectArrayList.of(
+					new PathData(incoming, 0, 0, 0, 0, 16, approach, Angle.E, POST, Angle.W),
+					new PathData(platform, turnback ? 0 : 777, turnback ? 0 : 1000, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+					new PathData(outgoing, 0, 0, 0, 32, 48, NEXT, direction, outgoingEnd, direction.getOpposite()),
+					new PathData(last, 0, 0, 0, 48, 64, outgoingEnd, Angle.E, end, Angle.W)));
+			train.moveTo(15, simulator);
+			final SignalNetwork signals = indexTrain(simulator, train, POST, Angle.E.angleDegrees);
+			assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, Angle.E.angleDegrees, new IntAVLTreeSet(), false,
+					NEXT, Collections.singletonMap(outgoingEnd, 123)).routeColor);
+			train.moveTo(24, simulator);
+			final SignalNetwork atPlatform = indexTrain(simulator, train, NEXT, direction.angleDegrees);
+			assertEquals(SignalNetwork.NO_ROUTE_COLOR, atPlatform.sampleFaceWithRoute(NEXT, direction.angleDegrees, new IntAVLTreeSet(), false,
+					NEXT, Collections.singletonMap(outgoingEnd, 123)).routeColor, "An approach across a stop or reversal belongs to the next leg");
+		}
+	}
 
 	@Test
 	void routeColourFollowsTheSelectedTrainThroughTheSharedThroat(@TempDir Path save) {
