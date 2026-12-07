@@ -59,8 +59,200 @@
       ]
     },
     {
-      "name": "vestibule 1",
-      "uuid": "2246870e-00d0-5923-846e-8c6c84bb6e6a",
+      "name": "dmp fire-door folded bench",
+      "uuid": "8528d59c-39db-56ac-b687-0211a67f1e2d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -19,
+        18.72,
+        147
+      ],
+      "to": [
+        14,
+        18.72,
+        167
+      ]
+    },
+    {
+      "name": "dmp fire-door lowered seats",
+      "uuid": "a76502f0-d035-51db-b591-34848bcee308",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -14,
+        18.72,
+        130
+      ],
+      "to": [
+        14,
+        18.72,
+        147
+      ]
+    },
+    {
+      "name": "dmp mixed bay approach",
+      "uuid": "5b1272dc-5794-5be3-bb57-8e7db1090013",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -19,
+        18.72,
+        -58
+      ],
+      "to": [
+        19,
+        18.72,
+        -40
+      ]
+    },
+    {
+      "name": "dmp wheelchair restraint posts",
+      "uuid": "e88134bc-c843-5db1-8151-9350c45776fd",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -10,
+        18.72,
+        -62
+      ],
+      "to": [
+        10,
+        18.72,
+        -57
+      ]
+    },
+    {
+      "name": "dmp paired wheelchair spaces",
+      "uuid": "9b565b6c-e5c8-5015-a3ac-a3a7103b891d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -19,
+        18.72,
+        -106
+      ],
+      "to": [
+        19,
+        18.72,
+        -62
+      ]
+    },
+    {
+      "name": "dmp gangway benches",
+      "uuid": "f6c4d2a7-fb40-5e7a-a30f-3ddb3e78228a",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -14,
+        18.72,
+        -168
+      ],
+      "to": [
+        19,
+        18.72,
+        -130
+      ]
+    },
+    {
+      "name": "dmp vestibule 1",
+      "uuid": "23293fb3-c7ae-5b1a-a974-cb816bce9ba6",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -23,
+        18.72,
+        106
+      ],
+      "to": [
+        23,
+        18.72,
+        130
+      ]
+    },
+    {
+      "name": "dmp vestibule 2",
+      "uuid": "77b696e2-ca7b-5818-9184-1ee5c486dc67",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -23,
+        18.72,
+        -12
+      ],
+      "to": [
+        23,
+        18.72,
+        12
+      ]
+    },
+    {
+      "name": "dmp vestibule 3",
+      "uuid": "b2591dee-fff2-54bf-8a25-1740e57df23e",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -23,
+        18.72,
+        -130
+      ],
+      "to": [
+        23,
+        18.72,
+        -106
+      ]
+    },
+    {
+      "name": "middle bike and pram bays",
+      "uuid": "7e44c3d8-5b37-5e1e-afbf-3d2e949c64dc",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -20,
+        18.72,
+        138
+      ],
+      "to": [
+        20,
+        18.72,
+        168
+      ]
+    },
+    {
+      "name": "middle bench approach",
+      "uuid": "0c7b5d89-ee0f-52ae-9bef-c719690493fa",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -15,
+        18.72,
+        134
+      ],
+      "to": [
+        15,
+        18.72,
+        138
+      ]
+    },
+    {
+      "name": "middle front longitudinal seats",
+      "uuid": "88f6761c-0a00-5342-bfce-06258dcc4aac",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -15,
+        18.72,
+        -168
+      ],
+      "to": [
+        15,
+        18.72,
+        -134
+      ]
+    },
+    {
+      "name": "middle vestibule 1",
+      "uuid": "8bf9d03a-1a2f-5da8-9ccf-b62a0aab5588",
       "type": "cube",
       "box_uv": true,
       "from": [
@@ -75,8 +267,8 @@
       ]
     },
     {
-      "name": "vestibule 2",
-      "uuid": "e3f9e794-3a79-5d06-a8b7-5a5b6ed54d5d",
+      "name": "middle vestibule 2",
+      "uuid": "10c321f7-80c3-5f98-ba89-c5ee221154df",
       "type": "cube",
       "box_uv": true,
       "from": [
@@ -91,8 +283,8 @@
       ]
     },
     {
-      "name": "vestibule 3",
-      "uuid": "a697254f-c1eb-5af9-ae4b-f18f07ca713a",
+      "name": "middle vestibule 3",
+      "uuid": "402e1e20-c4cc-5c35-b9c9-79717ac7ad36",
       "type": "cube",
       "box_uv": true,
       "from": [
@@ -104,102 +296,6 @@
         23,
         18.72,
         -101
-      ]
-    },
-    {
-      "name": "dmp accessible saloon 0",
-      "uuid": "eb29cf4e-2688-54ab-90a4-274a2c7c71f3",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -20,
-        18.72,
-        134
-      ],
-      "to": [
-        20,
-        18.72,
-        168
-      ]
-    },
-    {
-      "name": "dmp accessible saloon 1",
-      "uuid": "6fe04397-db56-5ebd-8d9f-d0bffcc26fd8",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -20,
-        18.72,
-        -101
-      ],
-      "to": [
-        20,
-        18.72,
-        -16
-      ]
-    },
-    {
-      "name": "dmp accessible saloon 2",
-      "uuid": "e8a1815a-f35f-5c2e-979e-3d691700bd95",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -15,
-        18.72,
-        -168
-      ],
-      "to": [
-        15,
-        18.72,
-        -134
-      ]
-    },
-    {
-      "name": "middle accessible saloon 0",
-      "uuid": "587867bd-d3fc-5909-9de0-46b71f34b654",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -20,
-        18.72,
-        138
-      ],
-      "to": [
-        20,
-        18.72,
-        168
-      ]
-    },
-    {
-      "name": "middle accessible saloon 1",
-      "uuid": "0d92a9b1-10d2-59da-9dae-5c29f967529a",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -15,
-        18.72,
-        134
-      ],
-      "to": [
-        15,
-        18.72,
-        138
-      ]
-    },
-    {
-      "name": "middle accessible saloon 2",
-      "uuid": "c7764d6f-589d-5cfd-8e75-51b2278b4e1c",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -15,
-        18.72,
-        -168
-      ],
-      "to": [
-        15,
-        18.72,
-        -134
       ]
     },
     {
@@ -675,10 +771,7 @@
       "children": [
         "33387c1c-4cfc-584b-9882-85116b838673",
         "add30270-54ba-52d9-8714-b2031876ed02",
-        "2a99ea1e-a833-53fb-9805-1bf7f65c34aa",
-        "2246870e-00d0-5923-846e-8c6c84bb6e6a",
-        "e3f9e794-3a79-5d06-a8b7-5a5b6ed54d5d",
-        "a697254f-c1eb-5af9-ae4b-f18f07ca713a"
+        "2a99ea1e-a833-53fb-9805-1bf7f65c34aa"
       ]
     },
     {
@@ -690,9 +783,15 @@
       ],
       "uuid": "2dfe2091-e13e-5e7d-9d16-7e6f35feb685",
       "children": [
-        "eb29cf4e-2688-54ab-90a4-274a2c7c71f3",
-        "6fe04397-db56-5ebd-8d9f-d0bffcc26fd8",
-        "e8a1815a-f35f-5c2e-979e-3d691700bd95"
+        "8528d59c-39db-56ac-b687-0211a67f1e2d",
+        "a76502f0-d035-51db-b591-34848bcee308",
+        "5b1272dc-5794-5be3-bb57-8e7db1090013",
+        "e88134bc-c843-5db1-8151-9350c45776fd",
+        "9b565b6c-e5c8-5015-a3ac-a3a7103b891d",
+        "f6c4d2a7-fb40-5e7a-a30f-3ddb3e78228a",
+        "23293fb3-c7ae-5b1a-a974-cb816bce9ba6",
+        "77b696e2-ca7b-5818-9184-1ee5c486dc67",
+        "b2591dee-fff2-54bf-8a25-1740e57df23e"
       ]
     },
     {
@@ -704,9 +803,12 @@
       ],
       "uuid": "b8dbe52c-251c-53e6-b357-4ce82a6bbb17",
       "children": [
-        "587867bd-d3fc-5909-9de0-46b71f34b654",
-        "0d92a9b1-10d2-59da-9dae-5c29f967529a",
-        "c7764d6f-589d-5cfd-8e75-51b2278b4e1c"
+        "7e44c3d8-5b37-5e1e-afbf-3d2e949c64dc",
+        "0c7b5d89-ee0f-52ae-9bef-c719690493fa",
+        "88f6761c-0a00-5342-bfce-06258dcc4aac",
+        "8bf9d03a-1a2f-5da8-9ccf-b62a0aab5588",
+        "10c321f7-80c3-5f98-ba89-c5ee221154df",
+        "402e1e20-c4cc-5c35-b9c9-79717ac7ad36"
       ]
     },
     {

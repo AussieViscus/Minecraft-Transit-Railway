@@ -27,7 +27,11 @@
 		},
 		"type": {
 			"$ref": "PartType",
-			"typeScriptEnum": "NORMAL|DISPLAY|FLOOR|DOORWAY|SEAT"
+			"typeScriptEnum": "NORMAL|DISPLAY|FLOOR|DOORWAY|SEAT|CAB_DISPLAY"
+		},
+		"cabControl": {
+			"$ref": "CabControl",
+			"typeScriptEnum": "NONE|POWER_BRAKE_LEVER|EMERGENCY_BRAKE_BUTTON"
 		},
 		"displayXPadding": {
 			"type": "number",
@@ -63,7 +67,7 @@
 		},
 		"displayType": {
 			"$ref": "DisplayType",
-			"typeScriptEnum": "DESTINATION|ROUTE_NUMBER|DEPARTURE_INDEX|NEXT_STATION|NEXT_STATION_KCR|NEXT_STATION_MTR|NEXT_STATION_UK|ROUTE_COLOR|ROUTE_COLOR_ROUNDED"
+			"typeScriptEnum": "DESTINATION|ROUTE_NUMBER|DEPARTURE_INDEX|NEXT_STATION|NEXT_STATION_KCR|NEXT_STATION_MTR|NEXT_STATION_UK|ROUTE_COLOR|ROUTE_COLOR_ROUNDED|SPEED_KMH"
 		},
 		"displayDefaultText": {
 			"type": "string"

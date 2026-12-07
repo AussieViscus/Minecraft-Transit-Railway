@@ -30,7 +30,7 @@
   "models": [
     {
       "modelResource": "mtr:melbourne_hcmt/interaction_cab.bbmodel",
-      "textureResource": "mtr:textures/block/white.png",
+      "textureResource": "mtr:melbourne_hcmt/cab_speed_idle.png",
       "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_tc.json",
       "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
       "flipTextureV": false
@@ -53,6 +53,13 @@
       "modelResource": "mtr:melbourne_hcmt/gear_tc.obj",
       "textureResource": "mtr:melbourne_hcmt/gear.png",
       "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+      "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:melbourne_hcmt/cab_controls.obj",
+      "textureResource": "mtr:melbourne_hcmt/saloon.png",
+      "modelPropertiesResource": "mtr:melbourne_hcmt/cab_controls.json",
       "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
       "flipTextureV": true
     }
@@ -468,7 +475,7 @@
   "models": [
     {
       "modelResource": "mtr:melbourne_hcmt/interaction_cab.bbmodel",
-      "textureResource": "mtr:textures/block/white.png",
+      "textureResource": "mtr:melbourne_hcmt/cab_speed_idle.png",
       "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_tc.json",
       "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
       "flipTextureV": false
@@ -491,6 +498,13 @@
       "modelResource": "mtr:melbourne_hcmt/gear_tc.obj",
       "textureResource": "mtr:melbourne_hcmt/gear.png",
       "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+      "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+      "flipTextureV": true
+    },
+    {
+      "modelResource": "mtr:melbourne_hcmt/cab_controls.obj",
+      "textureResource": "mtr:melbourne_hcmt/saloon.png",
+      "modelPropertiesResource": "mtr:melbourne_hcmt/cab_controls.json",
       "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
       "flipTextureV": true
     }

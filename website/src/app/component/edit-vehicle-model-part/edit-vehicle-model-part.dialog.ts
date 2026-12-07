@@ -51,6 +51,7 @@ export class EditVehicleModelPartDialog {
 			condition: new FormControl(modelPropertiesPart.condition),
 			renderStage: new FormControl(modelPropertiesPart.renderStage),
 			type: new FormControl(modelPropertiesPart.type),
+			cabControl: new FormControl(modelPropertiesPart.cabControl ?? "NONE"),
 			displayXPadding: new FormControl(modelPropertiesPart.displayXPadding),
 			displayYPadding: new FormControl(modelPropertiesPart.displayYPadding),
 			displayColorCjk: new FormControl(`#${modelPropertiesPart.displayColorCjk}`),
@@ -99,6 +100,7 @@ export class EditVehicleModelPartDialog {
 			modelPropertiesPart.condition = newData.condition ?? defaultModelPropertiesPart.condition;
 			modelPropertiesPart.renderStage = newData.renderStage ?? defaultModelPropertiesPart.renderStage;
 			modelPropertiesPart.type = newData.type ?? defaultModelPropertiesPart.type;
+			modelPropertiesPart.cabControl = newData.cabControl ?? "NONE";
 			modelPropertiesPart.displayXPadding = newData.displayXPadding ?? defaultModelPropertiesPart.displayXPadding;
 			modelPropertiesPart.displayYPadding = newData.displayYPadding ?? defaultModelPropertiesPart.displayYPadding;
 			modelPropertiesPart.displayColorCjk = newData.displayColorCjk?.substring(1).toUpperCase() ?? defaultModelPropertiesPart.displayColorCjk;
@@ -167,7 +169,8 @@ export class EditVehicleModelPartDialog {
 	}
 
 	isDisplay() {
-		return this.formGroup.getRawValue().type === "DISPLAY";
+		const type = this.formGroup.getRawValue().type;
+		return type === "DISPLAY" || type === "CAB_DISPLAY";
 	}
 
 	isNormal() {

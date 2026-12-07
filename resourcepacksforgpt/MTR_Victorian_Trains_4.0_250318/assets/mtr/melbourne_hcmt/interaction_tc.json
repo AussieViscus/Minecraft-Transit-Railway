@@ -29,6 +29,22 @@
     },
     {
       "names": [
+        "cab_speed"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "CAB_DISPLAY",
+      "displayType": "SPEED_KMH",
+      "displayColor": "E7F4F7",
+      "displayColorCjk": "E7F4F7",
+      "displayOptions": [
+        "SINGLE_LINE"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
         "cab_led"
       ],
       "positionDefinitions": [

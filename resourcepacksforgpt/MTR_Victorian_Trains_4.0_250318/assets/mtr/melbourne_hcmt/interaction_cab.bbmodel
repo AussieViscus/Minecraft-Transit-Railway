@@ -43,88 +43,72 @@
       ]
     },
     {
-      "name": "vestibule 1",
-      "uuid": "780638fb-1b51-5992-ba49-e84ee8d97a5b",
+      "name": "tc gangway benches",
+      "uuid": "ce5c9277-a65e-54fc-97ff-97c52a993df7",
       "type": "cube",
       "box_uv": true,
       "from": [
-        -23,
+        -19,
         18.72,
-        118
+        146
       ],
       "to": [
-        23,
-        18.72,
-        151
-      ]
-    },
-    {
-      "name": "vestibule 2",
-      "uuid": "7f2ef0bb-4bce-577c-b788-561522f36486",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -23,
-        18.72,
-        0
-      ],
-      "to": [
-        23,
-        18.72,
-        34
-      ]
-    },
-    {
-      "name": "vestibule 3",
-      "uuid": "3e5449c9-7ace-53cd-ae27-ef6e9f37f32a",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -23,
-        18.72,
-        -118
-      ],
-      "to": [
-        23,
-        18.72,
-        -84
-      ]
-    },
-    {
-      "name": "tc accessible saloon 0",
-      "uuid": "93b7edeb-4951-52b2-8068-743f8fd33840",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -20,
-        18.72,
-        150
-      ],
-      "to": [
-        20,
+        14,
         18.72,
         188
       ]
     },
     {
-      "name": "tc accessible saloon 1",
-      "uuid": "fef1c164-18f8-57f5-909e-74ffaba80190",
+      "name": "tc mixed bay approach",
+      "uuid": "965cf6e1-a25b-543c-8b52-c7d0b972a7c9",
       "type": "cube",
       "box_uv": true,
       "from": [
-        -20,
+        -19,
         18.72,
-        -84
+        -41
       ],
       "to": [
-        20,
+        19,
         18.72,
-        1
+        -23
       ]
     },
     {
-      "name": "tc accessible saloon 2",
-      "uuid": "63edeb63-f05a-5220-a405-6ab5a03802c8",
+      "name": "tc wheelchair restraint posts",
+      "uuid": "0de6c20c-1eb9-5c65-b44f-0219b3e993ad",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -10,
+        18.72,
+        -45
+      ],
+      "to": [
+        10,
+        18.72,
+        -40
+      ]
+    },
+    {
+      "name": "tc paired wheelchair spaces",
+      "uuid": "0be63475-5907-586e-89e3-a24b4739a27d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -19,
+        18.72,
+        -89
+      ],
+      "to": [
+        19,
+        18.72,
+        -45
+      ]
+    },
+    {
+      "name": "tc cab-side wheelchair spaces",
+      "uuid": "2a806d24-2a02-538c-92b3-a7a1c82a5084",
       "type": "cube",
       "box_uv": true,
       "from": [
@@ -135,12 +119,12 @@
       "to": [
         20,
         18.72,
-        -117
+        -113
       ]
     },
     {
-      "name": "tc accessible saloon 3",
-      "uuid": "5f824f8d-e606-544c-affe-d7fc376ab037",
+      "name": "tc companions",
+      "uuid": "760a9073-3e0f-5420-97fa-f6187eadccd6",
       "type": "cube",
       "box_uv": true,
       "from": [
@@ -152,6 +136,54 @@
         15,
         18.72,
         -130
+      ]
+    },
+    {
+      "name": "tc vestibule 1",
+      "uuid": "2e002f3e-fc96-5554-b55e-a616d5650623",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -23,
+        18.72,
+        122
+      ],
+      "to": [
+        23,
+        18.72,
+        146
+      ]
+    },
+    {
+      "name": "tc vestibule 2",
+      "uuid": "b2d58bba-e880-5ac5-99be-9d4c8d9acc0b",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -23,
+        18.72,
+        5
+      ],
+      "to": [
+        23,
+        18.72,
+        29
+      ]
+    },
+    {
+      "name": "tc vestibule 3",
+      "uuid": "81c9f779-96e6-53b9-af9d-ebc4ad44e187",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -23,
+        18.72,
+        -113
+      ],
+      "to": [
+        23,
+        18.72,
+        -89
       ]
     },
     {
@@ -182,38 +214,6 @@
       ],
       "to": [
         20,
-        18.72,
-        -160
-      ]
-    },
-    {
-      "name": "left cab approach",
-      "uuid": "06afac3f-327b-5d08-afef-cd0dd759a020",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -7,
-        18.72,
-        -161
-      ],
-      "to": [
-        20,
-        18.72,
-        -153
-      ]
-    },
-    {
-      "name": "right cab approach",
-      "uuid": "c0e009e1-640f-5024-9870-04b6f93a6125",
-      "type": "cube",
-      "box_uv": true,
-      "from": [
-        -20,
-        18.72,
-        -161
-      ],
-      "to": [
-        -10,
         18.72,
         -153
       ]
@@ -735,6 +735,32 @@
         0,
         0
       ]
+    },
+    {
+      "name": "digital speedometer",
+      "uuid": "afe62d28-dd47-5327-ac04-505666be73ca",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -1.856,
+        35.404,
+        -181.328
+      ],
+      "to": [
+        2.144,
+        36.404,
+        -181.328
+      ],
+      "origin": [
+        0.144,
+        35.904,
+        -181.328
+      ],
+      "rotation": [
+        22.760893,
+        180,
+        0
+      ]
     }
   ],
   "outliner": [
@@ -748,10 +774,7 @@
       "uuid": "0929562a-a941-59dd-8aa3-9a3edbdfc647",
       "children": [
         "bd03bb90-3236-5674-9fe2-5448a357f56a",
-        "0fcd7ed6-ecdb-5589-9ab7-644404894f1d",
-        "780638fb-1b51-5992-ba49-e84ee8d97a5b",
-        "7f2ef0bb-4bce-577c-b788-561522f36486",
-        "3e5449c9-7ace-53cd-ae27-ef6e9f37f32a"
+        "0fcd7ed6-ecdb-5589-9ab7-644404894f1d"
       ]
     },
     {
@@ -763,10 +786,15 @@
       ],
       "uuid": "95868a4d-537a-5544-a630-ae58d0804ca5",
       "children": [
-        "93b7edeb-4951-52b2-8068-743f8fd33840",
-        "fef1c164-18f8-57f5-909e-74ffaba80190",
-        "63edeb63-f05a-5220-a405-6ab5a03802c8",
-        "5f824f8d-e606-544c-affe-d7fc376ab037"
+        "ce5c9277-a65e-54fc-97ff-97c52a993df7",
+        "965cf6e1-a25b-543c-8b52-c7d0b972a7c9",
+        "0de6c20c-1eb9-5c65-b44f-0219b3e993ad",
+        "0be63475-5907-586e-89e3-a24b4739a27d",
+        "2a806d24-2a02-538c-92b3-a7a1c82a5084",
+        "760a9073-3e0f-5420-97fa-f6187eadccd6",
+        "2e002f3e-fc96-5554-b55e-a616d5650623",
+        "b2d58bba-e880-5ac5-99be-9d4c8d9acc0b",
+        "81c9f779-96e6-53b9-af9d-ebc4ad44e187"
       ]
     },
     {
@@ -780,8 +808,6 @@
       "children": [
         "de62a1e8-2541-55d6-ae67-c682f5bf9034",
         "1783ffad-caca-5215-85e7-3c78d3109b74",
-        "06afac3f-327b-5d08-afef-cd0dd759a020",
-        "c0e009e1-640f-5024-9870-04b6f93a6125",
         "01335cb0-cef7-555d-a156-fe6e14815028",
         "8c2cc80e-fd30-5477-a8a8-af721237f4dd"
       ]
@@ -860,6 +886,18 @@
       "uuid": "9e18656e-d680-525d-bdcc-f6131a788410",
       "children": [
         "a07e9ef8-11f2-5cc4-acb9-0b9a38571cc9"
+      ]
+    },
+    {
+      "name": "cab_speed",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "38ba0ca9-f55c-53be-b350-34849ec6b61b",
+      "children": [
+        "afe62d28-dd47-5327-ac04-505666be73ca"
       ]
     }
   ]
