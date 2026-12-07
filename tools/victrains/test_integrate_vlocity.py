@@ -122,8 +122,7 @@ def create_fixture(pack):
                 ("destination_side_left", (-1.32, 3.265, -8.2), 90, "DESTINATION"),
                 ("destination_side_right", (1.32, 3.265, -8.2), -90, "DESTINATION"),
                 ("station_1", (0, 3.04, -7.1), 180, "NEXT_STATION_VLINE"),
-                ("station_2", (0, 3.04, 9.1), 0, "NEXT_STATION_VLINE"),
-                *(([("destination_front", (0, 2.995, -10.8), 0, "DESTINATION")]) if kind == "cab" else [])):
+                ("station_2", (0, 3.04, 8.0), 0, "NEXT_STATION_VLINE")):
             normal = (-math.sin(math.radians(yaw)), 0, -math.cos(math.radians(yaw)))
             car["displays"].append({"name": name, "center": [point[i] + normal[i] * .0185 for i in range(3)],
                                     "width": .94, "height": .18, "yaw": yaw, "role": role})
@@ -246,9 +245,9 @@ class GeometryContract:
                 self.assertEqual(vehicle["hasGangway1"], label != "front")
                 self.assertEqual(vehicle["hasGangway2"], label != "rear")
                 self.assertEqual(vehicle["bveSoundBaseResource"], "iet_diesel")
-                if kind == "cab":
-                    front = next(d for d in car["displays"] if d["name"] == "destination_front")
-                    self.assertLess(pose(front["center"], flipped)[2] * (-1 if flipped else 1), -.4 * car["length"])
+                self.assertEqual({d["name"] for d in car["displays"] if d["role"] == "DESTINATION"},
+                                 {"destination_side_left", "destination_side_right"},
+                                 "Only the side destination boards remain; neither cab nose has one")
 
 
 class FixtureGeometryTest(GeometryContract, unittest.TestCase):

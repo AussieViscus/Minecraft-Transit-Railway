@@ -78,7 +78,12 @@ def group_name(obj):
 
 def stage_for(group):
     if group == 'glass' or group.startswith('window_'):
-        return 'INTERIOR_TRANSLUCENT'
+        # MTR's ordinary translucent OBJ pass writes depth before buffered signal
+        # lamps finish drawing. The glowing translucent pass still depth-tests
+        # against solid geometry, but does not write depth: lamps remain visible
+        # through both fixed panes and moving door windows. Keep the subtle alpha
+        # tint in glass.png; this stage does not make the panes opaque.
+        return 'ALWAYS_ON_LIGHT'
     if group in ('head_lights', 'tail_lights', 'saloon_lights'):
         return 'LIGHT'
     if group.startswith('interior') or group in ('seats', 'station_board_backings'):
@@ -155,8 +160,10 @@ def boards(parts, kind, center_x):
     for side,yaw in ((-1,90),(1,-90)):
         board('destination_side_'+('left' if side<0 else 'right'),'destination_board_backings',(side*1.32,3.265,side_z),.97,.22,yaw)
     if kind=='cab':
-        board('destination_front','destination_board_backings',(0,2.995,-(10.13-center_x)),.98,.18,0)
-        station_z=[-(6.30-center_x),-(-9.85-center_x)]
+        # The toilet partition reaches X=-9.327 in the supplied cab-car mesh.
+        # Keep the complete rear PID in the open saloon, including its left edge;
+        # the previous X=-9.85 position cut into that wall and hid part of the text.
+        station_z=[-(6.30-center_x),-(-8.80-center_x)]
     else:
         station_z=[-9.2,9.2]
     for index,z in enumerate(station_z):
@@ -185,7 +192,7 @@ def write_obj(path, parts):
         lines.extend('vn '+' '.join(f'{v:.6f}' for v in (-n[0],n[1],-n[2])) for n in normals)
         previous=None
         for mat,corners in part['faces']:
-            if mat!=previous:lines.append('usemtl '+(mat+'#translucent' if mat=='glass' else mat));previous=mat
+            if mat!=previous:lines.append('usemtl '+mat);previous=mat
             face=[]
             for vi,uv,n in corners:
                 ti=uv_ids[tuple(round(v,7) for v in uv)]+tex_offset
@@ -295,8 +302,8 @@ def main():
         png_rgba(output/(material+'.png'),color);material_paths[material]=output/(material+'.png')
     mtl=[]
     for material,path in material_paths.items():
-        obj_material=material+'#translucent' if material=='glass' else material
-        mtl.extend([f'newmtl {obj_material}','Ka 1 1 1','Kd 1 1 1','Ks 0 0 0',f'map_Kd {path.name}',''])
+        # Leave shader selection to the model part's renderStage, including glass.
+        mtl.extend([f'newmtl {material}','Ka 1 1 1','Kd 1 1 1','Ks 0 0 0',f'map_Kd {path.name}',''])
     (output/'vlocity.mtl').write_text('\n'.join(mtl),encoding='utf-8')
     report={'source':source.name,'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'blender_version':bpy.app.version_string,'meters_per_unit':1,'front_direction':'negative Z',
             'coordinate_space':'Physical vehicle coordinates, shared with Blockbench overlays and previews',

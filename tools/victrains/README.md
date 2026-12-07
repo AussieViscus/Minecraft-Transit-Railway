@@ -13,9 +13,10 @@ Repeat the complete sequence for 6, 9, 12, 15 or more cars. A three-car unit
 occupies approximately 69.840 blocks; the existing siding-length rules apply.
 There is a gangway between cars within a unit and a nose coupling between units.
 
-All three cars reference the built-in `iet_diesel` sound profile. Exterior
-boards show the service destination. Interior boards use `NEXT_STATION_VLINE`
-to scroll `The next station is StationName`, then hold the station name still
+All three cars reference the built-in `iet_diesel` sound profile. Exterior side
+boards show the service destination; the cab noses have no display. Interior
+boards use `NEXT_STATION_VLINE` to scroll `The next station is StationName`,
+then hold the station name still
 at a scheduled station until departure. A stop at a signal does not count as a
 station stop. Missing route data displays `Not in service`.
 
@@ -58,6 +59,13 @@ fleets need inward scaling. Existing wheel diameters, wheelbases and vertical
 coordinates are unchanged. The target is the default rail's **lateral spacing**;
 this does not alter the differing heights of MTR's 2D and 3D rail models.
 
+Doorway interaction surfaces are at floor height: MTR samples platform blocks
+around their top face to decide which visual doors can open. Full-height door
+boxes would move that sample above a normal platform. Fixed and moving window
+panes use MTR's non-depth-writing translucent pass (`ALWAYS_ON_LIGHT`), retaining
+their subtle alpha tint without hiding signal lamps drawn later in the frame.
+The opaque body and cab partitions still occlude objects normally.
+
 To generate Blender review images alongside an export:
 
 ```text
@@ -70,6 +78,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 python -B -m unittest discover -s tools/victrains -p "test_*.py"
 python -B tools/victrains/test_integrate_vlocity.py --pack resourcepacksforgpt/MTR_VicTrains_RP.zip
 python -B tools/victrains/validate_pack.py --pack build/vlocity/pack --base /path/to/original/MTR_VicTrains_RP.zip --repo . --report build/vlocity/validation.json
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_displays.py -- --source "/path/to/source/Vline Sketchfab.blend"
 ./gradlew fabric:test --tests org.mtr.mod.data.VLineDisplayStateTest -PminecraftVersion=1.20.1
 ```
 
@@ -84,6 +93,13 @@ parts, diesel assignments, display roles, formation lengths up to 15 cars, and
 that the existing fleet differs from the original only in its bogie geometry.
 The integration tests check the actual exported ZIP against MTR's coordinate
 transforms, including door clearance, display faces, floors and reversed cars.
+Door regressions also reproduce the original failed platform scan and check
+both sides, carriage directions and boarding heights. The Blender display
+checks test board intersections and passenger sightlines against the supplied
+interior mesh, including the toilet partition.
+Glazing checks cover every glass-material face in the ZIP and, when `javap`
+is available from a JDK, verify the bundled renderer's alpha blending and
+depth behavior for Fabric and Forge.
 The display-state tests cover platform arrival, doors closing, departure,
 manual platform stops, signal stops, reversal, loop routes and missing names.
 

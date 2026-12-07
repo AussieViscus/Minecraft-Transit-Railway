@@ -70,7 +70,10 @@ def interaction(asset_dir, kind, car):
         center = door["center"]
         z1, z2 = door["min"][2], door["max"][2]
         model.cube("floors", door["group"] + " vestibule", [-width + 0.08, y, z1 - 0.1], [width - 0.08, y, z2 + 0.1])
-        model.cube("doorways", door["group"] + " boarding zone", [center[0] - 0.13, y, z1], [center[0] + 0.13, y + 2.05, z2])
+        # MTR uses a doorway's top face as its boarding plane and searches for
+        # platforms around that Y. A full-height door box searches above normal
+        # platforms, leaving its visual door permanently in the closed mesh.
+        model.cube("doorways", door["group"] + " boarding zone", [center[0] - 0.13, y, z1], [center[0] + 0.13, y, z2])
     for display in car["displays"]:
         cx, cy, cz = display["center"]
         # MTR rounds Blockbench dimensions to pixels. Keep the text inside its bezel.
@@ -176,7 +179,8 @@ The nose coupling heads meet between units; there is no passenger gangway
 through the coupled driver cabs. Interior gangways connect each three-car unit.
 
 All three cars use MTR's built-in Class 802 TPE diesel sound profile (iet_diesel).
-Exterior black/orange boards show the route destination. Interior boards scroll
+Exterior black/orange side boards show the route destination; cab noses have
+no display. Interior boards scroll
 The next station is StationName between stations, and display StationName
 without scrolling at a station, including after doors close until departure.
 The NEXT_STATION_VLINE display mode requires the accompanying updated MTR fork.
