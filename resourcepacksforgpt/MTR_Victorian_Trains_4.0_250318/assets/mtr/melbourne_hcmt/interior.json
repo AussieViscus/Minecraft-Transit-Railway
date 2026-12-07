@@ -1,0 +1,23 @@
+{
+  "parts": [
+    {
+      "names": [
+        "saloon"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "windbreakers"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR_TRANSLUCENT"
+    }
+  ],
+  "modelYOffset": 0
+}

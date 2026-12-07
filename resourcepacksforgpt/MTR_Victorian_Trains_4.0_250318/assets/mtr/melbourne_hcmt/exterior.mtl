@@ -1,0 +1,53 @@
+newmtl trim
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd exterior_palette.png
+
+newmtl door_outside
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd door_outside.png
+
+newmtl door_inside
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd door_inside.png
+
+newmtl fleet_numbers
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd fleet_numbers.png
+
+newmtl saloon_glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon_glass.png
+
+newmtl door_decal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd door_decal.png
+
+newmtl skin_intermediate
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd skin_intermediate.png
+
+newmtl skin_tc
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd skin_tc.png
+
+newmtl cab_mask
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_mask.png

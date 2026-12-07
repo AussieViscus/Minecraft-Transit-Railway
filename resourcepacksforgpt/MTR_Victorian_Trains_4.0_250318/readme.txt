@@ -25,3 +25,41 @@ V/Line Sprinter Railcar
 Metro Trains Melbourne Alstom X'trapolis EMU
 Metro Trains Melbourne Comeng Alstom Refurbished EMU
 Metro Trains Melbourne Siemens Nexas EMU
+Metro Trains Melbourne High Capacity Metro Train (HCMT)
+
+HCMT set E001
+To make a resource-pack zip, select pack.mcmeta, pack.png, assets and this
+readme inside this folder. Enable the pack in Minecraft with MTR 4. In the
+siding's vehicle selector, search for "Melbourne HCMT" and add these cars
+from front to back. Allow room for the full 160.196 m set.
+
+9001  Tc    Front cab
+9101  DMp   Accessible motor with pantograph
+9201  Mp1   Motor with pantograph
+9301  DT    Centre trailer
+9701  Mp2   Motor with pantograph
+9801  DMp   Accessible motor with pantograph
+9901  Tc    Rear cab
+
+Assign the train to a route to populate the cab and side destination boards.
+The ceiling screens show the next station in motion and the current station
+at a stop with doors open. The side saloon screens show the destination.
+For cab access, hold the matching depot driver key on a manual-enabled
+service, or use the creative driver key, and board at the side crew door.
+
+The HCMT models and textures are original to this addition. The train uses
+MTR's built-in electric Class 802 TPE sound profile. Body dimensions and
+carriage types follow the published fleet specifications. Seating arrangement,
+cab fittings and bogie centres are reconstructed from photographs. The four
+raised pantographs match the contact height of the pack's Metro fleet.
+
+HCMT references
+Metro rolling stock manual, section 6.5.5, page 9
+https://cmsportal.metrotrains.com.au/docnum.aspx?id=A8520
+https://vicsig.net/suburban/train/HCMT
+https://www.vic.gov.au/high-capacity-metro-trains-project
+https://www.railtram.com.au/high-capacity-metro-train-hcmt
+https://www.aunzrailfan.com/hcmt.html
+https://www.metrotrains.com.au/drivers-getting-up-to-speed-for-new-trains/
+https://railgallery.wongm.com/melbourne-emu-interiors/F141_4193.jpg.html
+https://commons.wikimedia.org/wiki/File:HCMT_PID_Albion_2026.jpg

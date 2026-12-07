@@ -1,0 +1,14 @@
+{
+  "parts": [
+    {
+      "names": [
+        "bogie"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    }
+  ],
+  "modelYOffset": 0
+}
