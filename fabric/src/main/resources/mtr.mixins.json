@@ -16,6 +16,7 @@
 		"ClientWorldRenderingMixin",
 		"RailNodeChunkMixin",
 		"compat.MagicRouteFolderStoreMixin",
+		"compat.MagicSidingSpeedLabelMixin",
 		"PlayerRendererOffsetMixin"
 	],
 	"server": [],

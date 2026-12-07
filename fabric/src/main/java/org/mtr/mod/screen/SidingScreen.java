@@ -31,7 +31,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private final CheckboxWidgetExtension buttonEarlyVehicleIncreaseDwellTime;
 	private final CheckboxWidgetExtension buttonIsManual;
 	private final WidgetShorterSlider sliderMaxManualSpeed;
-	private final TextFieldWidgetExtension textFieldTrainSpeed;
+	private final TrainSpeedSlider trainSpeedSlider;
 
 	private static final MutableText SELECTED_TRAIN_TEXT = TranslationProvider.GUI_MTR_SELECTED_VEHICLE.getMutableText();
 	private static final MutableText MAX_TRAINS_TEXT = TranslationProvider.GUI_MTR_MAX_VEHICLES.getMutableText();
@@ -42,6 +42,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private static final MutableText MANUAL_TO_AUTOMATIC_TIME = TranslationProvider.GUI_MTR_MANUAL_TO_AUTOMATIC_TIME.getMutableText();
 	private static final MutableText MAX_MANUAL_SPEED = TranslationProvider.GUI_MTR_MAX_MANUAL_SPEED.getMutableText();
 	private static final MutableText MAX_TRAIN_SPEED = TranslationProvider.GUI_MTR_MAX_TRAIN_SPEED.getMutableText();
+	private static final boolean MAGIC_SPEED_SLIDER = hasMagicSpeedSlider();
 	private static final int MAX_TRAINS_TEXT_LENGTH = 3;
 	private static final int MAX_TRAINS_WIDTH = 80;
 	private static final MathContext TRAIN_SPEED_DISPLAY_PRECISION = new MathContext(15);
@@ -68,9 +69,9 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 			setButtons();
 		});
 		buttonIsManual.setMessage2(TranslationProvider.GUI_MTR_IS_MANUAL.getText());
-		sliderMaxManualSpeed = new WidgetShorterSlider(0, MAX_TRAINS_WIDTH * 2, RailType.DIAMOND.ordinal(), SidingScreen::speedSliderFormatter, null);
-		textFieldTrainSpeed = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 512, TextCase.DEFAULT, "[^\\d.]", TranslationProvider.GUI_MTR_TRAIN_SPEED_DEFAULT.getString());
-		textFieldTrainSpeed.setText2(formatTrainSpeed(siding.getMaxManualSpeed()));
+		trainSpeedSlider = new TrainSpeedSlider(siding.getMaxManualSpeed());
+		// MAGIC customises the fifth slider constructor and moves this same widget in init2.
+		sliderMaxManualSpeed = new WidgetShorterSlider(0, MAX_TRAINS_WIDTH * 2, isTrainSiding() ? TrainSpeedSlider.MAX_VALUE : RailType.DIAMOND.ordinal(), isTrainSiding() ? this::trainSpeedSliderFormatter : SidingScreen::speedSliderFormatter, null);
 		buttonUnlimitedTrains = new CheckboxWidgetExtension(0, 0, 0, SQUARE_SIZE, true, checked -> {
 			if (checked) {
 				buttonIsManual.setChecked(false);
@@ -132,10 +133,12 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 
 		IDrawing.setPositionAndWidth(buttonIsManual, SQUARE_SIZE, SQUARE_SIZE * 9 + TEXT_FIELD_PADDING * 2, width - textWidth - SQUARE_SIZE * 2);
 
-		if (savedRailBase.getTransportMode() != TransportMode.TRAIN) {
-			sliderMaxManualSpeed.setX2(SQUARE_SIZE + textWidth);
-			sliderMaxManualSpeed.setY2(SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2);
-			sliderMaxManualSpeed.setHeight(SQUARE_SIZE);
+		sliderMaxManualSpeed.setX2(SQUARE_SIZE + textWidth);
+		sliderMaxManualSpeed.setY2(SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2);
+		sliderMaxManualSpeed.setHeight(SQUARE_SIZE);
+		if (isTrainSiding()) {
+			sliderMaxManualSpeed.setValue(trainSpeedSlider.getInitialValue());
+		} else {
 			for (final RailType railType : RailType.values()) {
 				if (Math.abs(Utilities.kilometersPerHourToMetersPerMillisecond(railType.speedLimit) - savedRailBase.getMaxManualSpeed()) < 0.001) {
 					sliderMaxManualSpeed.setValue(railType.ordinal());
@@ -158,12 +161,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 			addChild(new ClickableWidget(sliderDelayedVehicleReduceDwellTimePercentage));
 			addChild(new ClickableWidget(buttonEarlyVehicleIncreaseDwellTime));
 			addChild(new ClickableWidget(buttonIsManual));
-			if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
-				IDrawing.setPositionAndWidth(textFieldTrainSpeed, SQUARE_SIZE + textWidth + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2, MAX_TRAINS_WIDTH * 2 - TEXT_FIELD_PADDING);
-				addChild(new ClickableWidget(textFieldTrainSpeed));
-			} else {
-				addChild(new ClickableWidget(sliderMaxManualSpeed));
-			}
+			addChild(new ClickableWidget(sliderMaxManualSpeed));
 		}
 
 		setButtons();
@@ -173,9 +171,6 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	public void tick2() {
 		super.tick2();
 		textFieldMaxTrains.tick2();
-		if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
-			textFieldTrainSpeed.tick2();
-		}
 	}
 
 	@Override
@@ -188,10 +183,9 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 			graphicsHolder.drawText(DECELERATION_CONSTANT_TEXT, SQUARE_SIZE, SQUARE_SIZE * 5 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			graphicsHolder.drawText(DELAYED_VEHICLE_SPEED_INCREASE_PERCENTAGE_TEXT, SQUARE_SIZE, SQUARE_SIZE * 6 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			graphicsHolder.drawText(DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT, SQUARE_SIZE, SQUARE_SIZE * 7 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
-				graphicsHolder.drawText(MAX_TRAIN_SPEED, SQUARE_SIZE, SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			} else if (buttonIsManual.isChecked2()) {
-				graphicsHolder.drawText(MAX_MANUAL_SPEED, SQUARE_SIZE, SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			// MAGIC supplies the automatic-mode label alongside its relocated slider.
+			if (buttonIsManual.isChecked2() || isTrainSiding() && !MAGIC_SPEED_SLIDER) {
+				graphicsHolder.drawText(isTrainSiding() ? MAX_TRAIN_SPEED : MAX_MANUAL_SPEED, SQUARE_SIZE, SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			}
 			if (buttonIsManual.isChecked2()) {
 				graphicsHolder.drawText(MANUAL_TO_AUTOMATIC_TIME, SQUARE_SIZE, SQUARE_SIZE * 11 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
@@ -235,20 +229,9 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 		savedRailBase.setDelayedVehicleReduceDwellTimePercentage(sliderDelayedVehicleReduceDwellTimePercentage.getIntValue());
 		savedRailBase.setEarlyVehicleIncreaseDwellTime(buttonEarlyVehicleIncreaseDwellTime.isChecked2());
 
-		if (savedRailBase.getTransportMode() == TransportMode.TRAIN) {
-			final String text = textFieldTrainSpeed.getText2();
-			if (!text.equals(formatTrainSpeed(savedRailBase.getMaxManualSpeed()))) {
-				try {
-					final double kmh = text.isEmpty() ? 0 : Double.parseDouble(text);
-					if (Double.isFinite(kmh) && kmh >= 0) {
-						savedRailBase.setMaxManualSpeed(Utilities.kilometersPerHourToMetersPerMillisecond(kmh == 0 ? 0 : Math.max(1, kmh)));
-					}
-				} catch (NumberFormatException ignored) {
-					// Keep the stored limit when the field contains an incomplete decimal.
-				}
-			}
-		} else {
-			savedRailBase.setMaxManualSpeed(Utilities.kilometersPerHourToMetersPerMillisecond(convertMaxManualSpeed(sliderMaxManualSpeed.getIntValue()).speedLimit));
+		// MAGIC persists its own 1-500 / No limit scale at the end of onClose2.
+		if (!MAGIC_SPEED_SLIDER) {
+			savedRailBase.setMaxManualSpeed(isTrainSiding() ? trainSpeedSlider.getSpeed(sliderMaxManualSpeed.getIntValue()) : Utilities.kilometersPerHourToMetersPerMillisecond(convertMaxManualSpeed(sliderMaxManualSpeed.getIntValue()).speedLimit));
 		}
 		savedRailBase.setManualToAutomaticTime(sliderDwellTimeMin.getIntValue() * SECONDS_PER_MINUTE * Utilities.MILLIS_PER_SECOND + sliderDwellTimeSec.getIntValue() * Utilities.MILLIS_PER_SECOND / 2);
 
@@ -263,7 +246,8 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	}
 
 	private void setButtons() {
-		sliderMaxManualSpeed.visible = buttonIsManual.isChecked2();
+		// Keep this first checkbox call: MAGIC redirects it to expose its speed slider.
+		sliderMaxManualSpeed.visible = buttonIsManual.isChecked2() || isTrainSiding();
 		sliderDwellTimeMin.visible = buttonIsManual.isChecked2();
 		sliderDwellTimeSec.visible = buttonIsManual.isChecked2();
 	}
@@ -280,6 +264,25 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private static String speedSliderFormatter(int value) {
 		final RailType railType = convertMaxManualSpeed(value);
 		return String.format("%s km/h", railType.speedLimit);
+	}
+
+	public boolean isTrainSiding() {
+		return savedRailBase.getTransportMode() == TransportMode.TRAIN;
+	}
+
+	private String trainSpeedSliderFormatter(int value) {
+		final double speed = trainSpeedSlider.getSpeed(value);
+		return speed == 0 ? TranslationProvider.GUI_MTR_TRAIN_SPEED_DEFAULT.getString() : formatTrainSpeed(speed) + " km/h";
+	}
+
+	private static boolean hasMagicSpeedSlider() {
+		try {
+			// Check the applied mixin, rather than assuming that an installed addon enabled it.
+			SidingScreen.class.getDeclaredField("JME_MAX_MANUAL_SPEED_SLIDER_KMH");
+			return true;
+		} catch (NoSuchFieldException ignored) {
+			return false;
+		}
 	}
 
 	private static String formatTrainSpeed(double metersPerMillisecond) {

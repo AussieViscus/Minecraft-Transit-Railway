@@ -15,6 +15,7 @@
 	"client": [
 		"ClientWorldRenderingMixin",
 		"RailNodeChunkMixin",
+		"compat.MagicSidingSpeedLabelMixin",
 		"PlayerRendererOffsetMixin"
 	],
 	"server": [],
