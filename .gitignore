@@ -1,5 +1,8 @@
 # gradle
 
+# Local resource-pack tooling
+tools/victrains/__pycache__/
+
 .gradle/
 build/
 out/

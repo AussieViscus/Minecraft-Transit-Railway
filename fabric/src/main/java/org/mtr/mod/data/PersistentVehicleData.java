@@ -31,6 +31,7 @@ public final class PersistentVehicleData {
 
 	public final boolean[] rayTracing;
 	public final double[] longestDimensions;
+	public final VLineDisplayState vLineDisplayState = new VLineDisplayState();
 	private final TransportMode transportMode;
 	private final ObjectArrayList<VehicleSoundBase> vehicleSoundBaseList = new ObjectArrayList<>();
 	private final ObjectArrayList<ObjectArrayList<ScrollingText>> scrollingTexts = new ObjectArrayList<>();

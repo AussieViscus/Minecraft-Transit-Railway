@@ -50,4 +50,18 @@ public class ScrollingText implements IGui {
 			});
 		}
 	}
+
+	/** Draws the same LED text without motion, fitting the complete station name. */
+	public void drawStaticText(StoredMatrixTransformations storedMatrixTransformations) {
+		if (dynamicResource != null && dynamicResource.width > 0 && dynamicResource.height > 0 && availableWidth > 0 && availableHeight > 0) {
+			final double scale = Math.min(availableWidth / dynamicResource.width, availableHeight / dynamicResource.height);
+			final double width = dynamicResource.width * scale;
+			final double height = dynamicResource.height * scale;
+			MainRenderer.scheduleRender(dynamicResource.identifier, true, QueuedRenderLayer.LIGHT_2, (graphicsHolder, offset) -> {
+				storedMatrixTransformations.transform(graphicsHolder, offset);
+				IDrawing.drawTexture(graphicsHolder, (float) ((availableWidth - width) / 2), (float) ((availableHeight - height) / 2), (float) width, (float) height, 0, 0, 1, 1, Direction.UP, ARGB_WHITE, GraphicsHolder.getDefaultLight());
+				graphicsHolder.pop();
+			});
+		}
+	}
 }
