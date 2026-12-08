@@ -204,16 +204,20 @@ The nose coupling heads meet between units; there is no passenger gangway
 through the coupled driver cabs. Interior gangways connect each three-car unit.
 
 All three cars use MTR's built-in Class 802 TPE diesel sound profile (iet_diesel).
-Exterior black/orange side boards show the route destination; cab noses have
-no display. Interior boards scroll
+One black/orange destination PID per side sits behind the first fixed saloon
+window near the forward vestibule (the cab end on both end cars). Cab noses
+have no display. Interior boards scroll
 The next station is StationName between stations, and display StationName
 without scrolling at a station, including after doors close until departure.
 The NEXT_STATION_VLINE display mode requires the accompanying updated MTR fork.
-Interior PIDs reuse the original model's roof-mounted units, enlarged in their
-original positions with working screens on both sides. Restart Minecraft after
+Interior PIDs reuse the original model's roof-mounted units, with wider, shorter
+screens on both sides. Slim roof brackets keep them clear of the ceiling lights.
+Restart Minecraft after
 replacing an earlier pack so cached display sizes refresh on existing trains.
-Carriage bodies and interiors are 7.5% wider and taller, with the same length,
-boarding floor height, bogie geometry and bogie positions.
+Carriage bodies and interiors are 7.5% wider and taller, with the same length.
+The whole VLocity is raised 0.252391 blocks to place its wheel treads on the
+default 3D rail heads and leave a small gap beneath the body. Floors, doors,
+gangways and displays follow the lift. Wheel size and bogie spacing are unchanged.
 
 Hold the matching depot driver key on a manual-enabled service, or the creative
 driver key, to board the cab. The supplied cab and its closed partition door

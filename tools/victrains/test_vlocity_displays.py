@@ -87,19 +87,23 @@ class VLocityDisplayPlacementTest(unittest.TestCase):
                 if face['role'] == 'NEXT_STATION_VLINE':
                     units.setdefault(face['housing_group'], []).append(face)
                     excluded.setdefault(face['source_object'], set()).update(face['source_vertex_indices'])
-            # Exclude only the old PID components. Source roof, walls, lamps and
-            # bathroom remain in the collision/sightline mesh.
-            vertices, faces = [], []
-            for part in original.values():
+            # Test against the retained static mesh, including the two restored
+            # glass triangles replacing each old baked destination insert.
+            # Source roof, walls, lamps and bathroom remain in the sightline mesh.
+            vertices, faces, opaque_faces, glass_faces = [], [], [], []
+            for part in parts:
+                if part['group'].startswith('interior_pid') or part['group']=='destination_board_backings':continue
                 offset = len(vertices)
                 vertices.extend(part['positions'])
-                removed = excluded.get(part['source'], set())
-                for _, corners in part['faces']:
+                for material, corners in part['faces']:
                     indices = [corner[0] for corner in corners]
-                    if not all(index in removed for index in indices):
-                        faces.append(tuple(offset + index for index in indices))
+                    triangle=tuple(offset + index for index in indices)
+                    faces.append(triangle)
+                    (glass_faces if material=='glass' else opaque_faces).append(triangle)
             cls.cars[kind] = {'original': original, 'parts': parts, 'displays': displays,
-                              'units': units, 'geometry': BVHTree.FromPolygons(vertices, faces, all_triangles=True)}
+                              'units': units, 'geometry': BVHTree.FromPolygons(vertices, faces, all_triangles=True),
+                              'opaque': BVHTree.FromPolygons(vertices, opaque_faces, all_triangles=True),
+                              'glass': BVHTree.FromPolygons(vertices, glass_faces, all_triangles=True)}
 
     def assert_points_close(self, actual, expected, tolerance=2e-6):
         for a, b in zip(actual, expected):
@@ -123,10 +127,14 @@ class VLocityDisplayPlacementTest(unittest.TestCase):
                     retained = next(part for part in car['parts'] if part['source'] == face['source_object'])
                     remaining = [(material, corners) for material, corners in original['faces']
                                  if not all(corner[0] in connected for corner in corners)]
+                    old_insert_boxes=[part['removed_housing_bounds'] for part in car['parts'] if part.get('restored_destination_window')]
+                    remaining=[(material,corners) for material,corners in remaining if not any(
+                        all(all(low[axis]-1e-5<=original['positions'][index][axis]<=high[axis]+1e-5 for axis in range(3))
+                            for index,_,_ in corners) for low,high in old_insert_boxes)]
                     self.assertEqual(face_signatures(retained, retained['faces']), face_signatures(original, remaining),
                                      'Unrelated geometry/UVs, including KEEP CLEAR signage, must survive exactly')
 
-    def test_enlargement_keeps_source_position_and_top_roof_anchor(self):
+    def test_wider_shorter_housing_retains_roof_mount_and_clears_lights(self):
         for kind, car in self.cars.items():
             for group, pair in car['units'].items():
                 with self.subTest(car=kind, housing=group):
@@ -137,18 +145,27 @@ class VLocityDisplayPlacementTest(unittest.TestCase):
                     actual = bounds(frame)
                     original_centre, new_centre = centre(source), centre(actual)
                     self.assert_points_close((new_centre[0], new_centre[2]), (original_centre[0], original_centre[2]))
-                    self.assertAlmostEqual(actual[1][1], source[1][1], delta=2e-6)
+                    self.assertAlmostEqual(actual[1][1], face['housing_anchor_y'], delta=2e-6)
                     self.assertAlmostEqual(face['roof_anchor_y'], source[1][1], delta=2e-6)
                     for actual_bound, reported_bound in zip(actual, face['housing_bounds']):
                         self.assert_points_close(actual_bound, reported_bound)
-                    self.assertGreater(actual[1][0] - actual[0][0], source[1][0] - source[0][0])
-                    self.assertGreater(actual[1][1] - actual[0][1], 1.5 * (source[1][1] - source[0][1]))
+                    self.assertGreater(actual[1][0] - actual[0][0], .78 * 1.15)
+                    self.assertLess(actual[1][1] - actual[0][1], .28 * .8)
+                    light_bottom=min(p[1] for part in car['original'].values() if part['group']=='saloon_lights'
+                                     for p in part['positions'] if .39<abs(p[0])<.61)
+                    self.assertGreaterEqual(light_bottom-actual[1][1], .0099)
+                    bracket=next(part for part in car['parts'] if part['group']==group.replace('interior_pid_','interior_pid_mount_'))
+                    bracket_bounds=bounds(bracket['positions'])
+                    self.assertAlmostEqual(bracket_bounds[0][1], actual[1][1], delta=2e-6)
+                    self.assertAlmostEqual(bracket_bounds[1][1], source[1][1], delta=2e-6)
+                    self.assertLess(bracket_bounds[1][0]-bracket_bounds[0][0], .2)
                     original = car['original'][face['source_object']]
                     expected = []
                     for index in face['source_vertex_indices']:
                         point = original['positions'][index]
                         anchor = (original_centre[0], face['roof_anchor_y'], original_centre[2])
-                        expected.append(tuple(anchor[i] + (point[i] - anchor[i]) * face['scale'][i] for i in range(3)))
+                        expected.append(tuple((face['housing_anchor_y'] if i==1 else anchor[i]) +
+                                              (point[i] - anchor[i]) * face['scale'][i] for i in range(3)))
                     self.assertEqual(sorted(tuple(round(v, 5) for v in p) for p in frame),
                                      sorted(tuple(round(v, 5) for v in p) for p in expected))
                     attachment = Vector((original_centre[0], face['roof_anchor_y'], original_centre[2]))
@@ -168,7 +185,7 @@ class VLocityDisplayPlacementTest(unittest.TestCase):
                         original = face['source_bounds']
                         old_area = (original[1][0] - original[0][0]) * (original[1][1] - original[0][1])
                         self.assertGreater(face['width'] * face['height'], 1.5 * old_area)
-                        self.assertGreaterEqual(math.floor(face['height'] * 16), 3)
+                        self.assertGreaterEqual(math.floor(face['height'] * self.exporter.BODY_SCALE * 16), 3)
                         low, high = face['housing_bounds']
                         for axis, size in ((0, face['width']), (1, face['height'])):
                             self.assertGreaterEqual(face['center'][axis] - size / 2, low[axis] - 1e-6)
@@ -203,6 +220,57 @@ class VLocityDisplayPlacementTest(unittest.TestCase):
                 housings = [part for part in car['parts'] if part['group'] == 'destination_board_backings']
                 self.assertEqual(len(housings), 2)
                 self.assertTrue(all(abs(display['yaw']) == 90 for display in destinations))
+
+    def test_side_screens_fit_behind_front_fixed_windows_without_body_occlusion(self):
+        for kind,car in self.cars.items():
+            for display in car['displays']:
+                if display['role']!='DESTINATION':continue
+                with self.subTest(car=kind,display=display['name']):
+                    low,high=display['window_bounds']
+                    self.assertLess(display['center'][2], -5)
+                    self.assertTrue(display['window_source'].startswith('windows'))
+                    self.assertGreater(display['center'][2]-display['width']/2,low[2])
+                    self.assertLess(display['center'][2]+display['width']/2,high[2])
+                    self.assertLess(display['center'][1]+display['height']/2,high[1])
+                    normal=Vector((-math.sin(math.radians(display['yaw'])),0,0))
+                    for horizontal in (-.5,0,.5):
+                        for vertical in (-.5,0,.5):
+                            target=Vector(display['center'])+Vector((0,vertical*display['height'],horizontal*display['width']))
+                            glass,_,_,distance=car['glass'].ray_cast(target,normal,.1)
+                            self.assertIsNotNone(glass,'Every screen edge must be inside an existing glass pane')
+                            self.assertGreater(distance,.005)
+                            self.assertLess(distance,.04)
+                            obstruction,_,_,_=car['opaque'].ray_cast(target,normal,.15)
+                            self.assertIsNone(obstruction,'Window frames or opaque walls must not hide the text')
+
+    def test_baked_destination_inserts_become_glass_preserving_other_body_decals(self):
+        for kind,car in self.cars.items():
+            restored=[part for part in car['parts'] if part.get('restored_destination_window')]
+            self.assertEqual(len(restored),1 if kind=='cab' else 2)
+            for patch in restored:
+                self.assertEqual(len(patch['faces']),2)
+                self.assertTrue(all(material=='glass' for material,_ in patch['faces']))
+                self.assertEqual(len(patch['positions']),4)
+                original=car['original'][patch['source']]
+                self.assertTrue(all(point in original['positions'] for point in patch['positions']))
+                self.assertEqual(len({normal for _,corners in patch['faces'] for _,_,normal in corners}),1,
+                                 'Restored glass must be planar, without the old insert crease')
+                low,high=patch['removed_housing_bounds']
+                self.assertLess(high[0]-low[0],.09)
+                self.assertAlmostEqual(high[1]-low[1],.128235,delta=1e-5)
+                self.assertAlmostEqual(high[2]-low[2],.89989,delta=1e-5)
+            removed_count=0
+            for retained in (part for part in car['parts'] if part['group']=='body'):
+                original=car['original'][retained['source']]
+                old_faces=face_signatures(original,original['faces']);new_faces=face_signatures(retained,retained['faces'])
+                new_set=set(new_faces);removed=[face for face in old_faces if face not in new_set];removed_set=set(removed)
+                self.assertEqual(new_faces,[face for face in old_faces if face not in removed_set],
+                                 'Every unrelated body face, normal and texture coordinate must survive unchanged')
+                removed_count+=len(removed)
+                for _,corners in removed:
+                    self.assertTrue(any(all(all(low[i]-1e-5<=point[i]<=high[i]+1e-5 for i in range(3))
+                                           for point,_,_ in corners) for low,high in (bounds(patch['positions']) for patch in restored)))
+            self.assertEqual(removed_count,2*len(restored))
 
 
 if __name__ == '__main__':

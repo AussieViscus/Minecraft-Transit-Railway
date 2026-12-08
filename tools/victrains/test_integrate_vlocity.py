@@ -80,6 +80,47 @@ def obj_groups(path, flipped=False):
     return groups, normals
 
 
+def obj_triangles(path, flipped=False):
+    """Read physical triangles, retaining glass materials and fixed/moving groups."""
+    vertices, triangles = [], []
+    group = material = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        fields = line.split()
+        if not fields:
+            continue
+        if fields[0] == "v":
+            vertices.append(native_obj_point(tuple(map(float, fields[1:4])), flipped))
+        elif fields[0] == "g":
+            group = fields[1]
+        elif fields[0] == "usemtl":
+            material = fields[1]
+        elif fields[0] == "f":
+            polygon = [vertices[int(corner.split("/", 1)[0]) - 1] for corner in fields[1:]]
+            triangles.extend((group, material, (polygon[0], polygon[index], polygon[index + 1]))
+                             for index in range(1, len(polygon) - 1))
+    return triangles
+
+
+def outward_surface_hits(triangles, point, side, distance=.2):
+    """Intersect a short X ray with triangles using their projected Y/Z barycentrics."""
+    hits = []
+    for group, material, (a, b, c) in triangles:
+        by, bz = b[1] - a[1], b[2] - a[2]
+        cy, cz = c[1] - a[1], c[2] - a[2]
+        determinant = by * cz - bz * cy
+        if abs(determinant) < 1e-12:
+            continue
+        py, pz = point[1] - a[1], point[2] - a[2]
+        u, v = (py * cz - pz * cy) / determinant, (by * pz - bz * py) / determinant
+        if min(u, v, 1 - u - v) < -1e-6:
+            continue
+        x = a[0] + u * (b[0] - a[0]) + v * (c[0] - a[0])
+        gap = (x - point[0]) * side
+        if 1e-5 < gap <= distance:
+            hits.append((gap, group, material))
+    return hits
+
+
 def bb_point(point, element, flipped=False):
     # BlockbenchElement/GroupTransformations negate X/Y and rotation Y;
     # RenderVehicles cancels X/Y. The resulting physical rotation is +Y.
@@ -377,6 +418,39 @@ if __name__ == "__main__":
     if args.pack:
         class ExportedGeometryTest(GeometryContract, unittest.TestCase):
             pack = args.pack.resolve()
+
+            def test_side_destinations_are_inside_fixed_forward_windows(self):
+                for label, kind, flipped, car in self.cases():
+                    model = self.visual_model(label)
+                    triangles = obj_triangles(self.resource_path(model["modelResource"]), self.model_flipped(model))
+                    displays = [display for display in car["displays"] if display["role"] == "DESTINATION"]
+                    self.assertEqual(len(displays), 2, "One exterior PID belongs on each side of every carriage")
+                    self.assertEqual({math.copysign(1, display["center"][0]) for display in displays}, {-1, 1})
+                    elements = {element["name"]: element for element in read_json(self.assets / f"interaction_{kind}.bbmodel")["elements"]}
+                    for display in displays:
+                        with self.subTest(car=label, display=display["name"]):
+                            # The rear cab rotates as a whole, keeping its PID near
+                            # that cab end rather than moving it to the gangway.
+                            self.assertLess(display["center"][2], -car["length"] / 6)
+                            element = elements[display["name"]]
+                            face = bb_center(element, flipped)
+                            side = math.copysign(1, face[0])
+                            # Only nearby faces can intersect this viewport. This
+                            # keeps the actual high-detail model check inexpensive.
+                            nearby = [(group, material, points) for group, material, points in triangles
+                                      if min(p[1] for p in points) <= face[1] + display["height"] / 2
+                                      and max(p[1] for p in points) >= face[1] - display["height"] / 2
+                                      and min(p[2] for p in points) <= face[2] + display["width"] / 2
+                                      and max(p[2] for p in points) >= face[2] - display["width"] / 2
+                                      and max((p[0] - face[0]) * side for p in points) > 0]
+                            for u in (0, .5, 1):
+                                for v in (0, .5, 1):
+                                    point = native_text_point(element, u, v, flipped)
+                                    hits = outward_surface_hits(nearby, point, side)
+                                    self.assertTrue(any(group == "glass" and material == "glass" for _, group, material in hits),
+                                                    f"Text sample {u, v} must sit behind the fixed window pane")
+                                    self.assertFalse([(group, material) for _, group, material in hits if material != "glass"],
+                                                     f"Text sample {u, v} is hidden by an opaque frame or body panel")
 
             @classmethod
             def setUpClass(cls):

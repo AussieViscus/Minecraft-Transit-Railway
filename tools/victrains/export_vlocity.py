@@ -22,7 +22,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scale_vlocity import BODY_SCALE, scale_geometry, scale_door, scale_display
+from scale_vlocity import BODY_SCALE, RAIL_HEAD_Y, RAIL_Y_OFFSET, SOURCE_TREAD_Y, scale_geometry, scale_door, scale_display, translate_geometry
 
 
 RAIL_HEAD_CENTRE = 0.7516915
@@ -172,12 +172,13 @@ def compact_part(part, faces):
 
 
 def reuse_roof_pids(parts, kind):
-    """Enlarge the source roof PIDs in place and expose both existing faces.
+    """Reshape the source roof PIDs and expose both existing faces.
 
     These are independent islands of the supplied interior mesh, identified by
     evaluated vertex index and checked against their measured dimensions. Their
     lateral/longitudinal centres and roof contact heights stay unchanged. The
-    cream bezel keeps its original UVs; no replacement housing is introduced.
+    wider, shallower cream bezel keeps its original UVs. A slim central bracket
+    suspends it just below the adjacent roof lights, without cutting the lights.
     """
     # The nearby cab-vestibule island 4816 is a KEEP CLEAR sign, not a PID.
     # Leave it untouched along with every other source interior component.
@@ -193,33 +194,39 @@ def reuse_roof_pids(parts, kind):
         selected.update(island)
         housing=compact_part({**part,'group':f'interior_pid_{number}'},
                              [(material,corners) for material,corners in part['faces'] if corners[0][0] in island])
-        # A wider box would overlap the original light strips at X=+/-0.39985.
-        # Preserve the aisle-centred roof attachment and enlarge downward.
-        width=.78;height=.28
+        # The original light strips start at X=+/-0.39985. A wider screen must
+        # hang below them, with a narrow bracket retaining the roof attachment.
+        width=.94;height=.20
         scale=(width/dimensions[0],height/dimensions[1],1.)
         anchor=((lo[0]+hi[0])/2,hi[1],(lo[2]+hi[2])/2)
-        housing['positions']=[tuple(anchor[i]+(p[i]-anchor[i])*scale[i] for i in range(3)) for p in housing['positions']]
+        light_bottom=min(p[1] for light in parts if light['group']=='saloon_lights'
+                         for p in light['positions'] if .39<abs(p[0])<.61)
+        housing_anchor=(anchor[0],min(anchor[1],light_bottom-.01),anchor[2])
+        housing['positions']=[tuple(housing_anchor[i]+(p[i]-anchor[i])*scale[i] for i in range(3)) for p in housing['positions']]
         housing['faces']=[(material,[(vi,uv,tuple(Vector(tuple(n[i]/scale[i] for i in range(3))).normalized())) for vi,uv,n in corners])
                           for material,corners in housing['faces']]
         housing_bounds=bbox(housing['positions']);housings.append(housing)
         metadata={'housing_group':housing['group'],'source_object':source,'source_component_seed':seed,
                   'source_vertex_indices':indices,'source_bounds':source_bounds,'housing_bounds':housing_bounds,
-                  'roof_anchor_y':anchor[1],'scale':list(scale)}
+                  'roof_anchor_y':anchor[1],'housing_anchor_y':housing_anchor[1],'scale':list(scale)}
+        bracket_height=anchor[1]-housing_anchor[1]
+        add_box(housings,f'interior_pid_mount_{number}',
+                (anchor[0],(anchor[1]+housing_anchor[1])/2,anchor[2]),(.10,bracket_height,.04))
         for yaw,face_index in ((0,0),(180,1)):
             direction=-1 if yaw==0 else 1
             face_z=housing_bounds[face_index][2]+direction*.001
             # Blank the old baked legends on the existing two broad faces. A
             # thin inset preserves the original textured cream perimeter while
             # providing a useful screen height without a large hanging box.
-            screen_width=width-.08;screen_height=height-.04
+            screen_width=width-.08;screen_height=height-.02
             screen_z=housing_bounds[face_index][2]+direction*.0005
-            start=len(housing['positions']);cy=anchor[1]-height/2
+            start=len(housing['positions']);cy=housing_anchor[1]-height/2
             housing['positions'].extend((anchor[0]+x*screen_width/2,cy+y*screen_height/2,screen_z)
                                         for x,y in ((-1,-1),(1,-1),(1,1),(-1,1)))
             for triangle in ((0,2,1),(0,3,2)) if yaw==0 else ((0,1,2),(0,2,3)):
                 housing['faces'].append(('black',[(start+i,(.5,.5),(0,0,direction)) for i in triangle]))
             displays.append({**metadata,'name':f'station_{number}_'+('forward' if yaw==0 else 'backward'),
-                             'center':[anchor[0],anchor[1]-height/2,face_z],
+                             'center':[anchor[0],cy,face_z],
                              'width':screen_width,'height':screen_height,'yaw':yaw,'role':'NEXT_STATION_VLINE'})
     # Split the original islands out of their old group exactly once; all other
     # authored geometry and texture coordinates survive without modification.
@@ -229,18 +236,104 @@ def reuse_roof_pids(parts, kind):
     return displays
 
 
+def restore_destination_window_glass(parts):
+    """Replace only the source's baked destination inserts with glazing.
+
+    Some source windows have a small rectangular notch occupied by two textured
+    body triangles. Keeping that old legend as well as a generated display would
+    create a duplicate. Remove just those triangles and restore the complete
+    planar pane through its original four outer corners. The notch's inset
+    vertices/normals would otherwise leave a visible glass crease.
+    """
+    inserts=[];restored=[]
+    for pane in list(parts):
+        if pane['group']!='glass':continue
+        seen=set();removed=set()
+        for index in range(len(pane['positions'])):
+            if index in seen:continue
+            indices=component_vertices(pane,index);seen.update(indices)
+            points=[pane['positions'][i] for i in indices];lo,hi=bbox(points)
+            if len(indices)!=8 or not (.65<hi[1]-lo[1]<.8 and 1.2<hi[2]-lo[2]<1.5):continue
+            inner=[p for p in points if lo[1]+.01<p[1]<hi[1]-.01]
+            if len(inner)!=2:continue
+            notch=bbox(inner+[p for p in points if abs(p[1]-hi[1])<1e-5 and
+                             any(abs(p[2]-q[2])<1e-5 for q in inner)])
+            inserts.append(notch)
+            outer=[]
+            for y,z in ((lo[1],lo[2]),(hi[1],lo[2]),(hi[1],hi[2]),(lo[1],hi[2])):
+                outer.append(next(i for i in indices if abs(pane['positions'][i][1]-y)<1e-5 and abs(pane['positions'][i][2]-z)<1e-5))
+            if lo[0]<0:outer.reverse()
+            positions=[pane['positions'][i] for i in outer]
+            normal=tuple((Vector(positions[1])-Vector(positions[0])).cross(Vector(positions[2])-Vector(positions[0])).normalized())
+            uvs={i:uv for _,corners in pane['faces'] for i,uv,_ in corners if i in outer}
+            restored.append({'group':'glass','positions':positions,'source':pane['source'],'restored_destination_window':True,
+                             'faces':[('glass',[(i,uvs[outer[i]],normal) for i in triangle]) for triangle in ((0,1,2),(0,2,3))]})
+            removed.update(indices)
+        if removed:
+            parts[parts.index(pane)]=compact_part(pane,[face for face in pane['faces'] if face[1][0][0] not in removed])
+    for patch,(low,high) in zip(restored,inserts):
+        count=0
+        for part in list(parts):
+            if part['group']!='body':continue
+            selected=[];remaining=[]
+            for face in part['faces']:
+                inside=all(all(low[axis]-1e-5<=part['positions'][index][axis]<=high[axis]+1e-5
+                               for axis in range(3)) for index,_,_ in face[1])
+                (selected if inside else remaining).append(face)
+            if selected:
+                count+=len(selected)
+                parts[parts.index(part)]=compact_part(part,remaining)
+        if count!=2:raise ValueError(f'Expected two baked destination insert triangles, found {count}: {low}, {high}')
+        # The insert's recessed box belongs to the interior mesh. Its three
+        # rim faces project ahead of the new screen and must leave with the old
+        # legend. Restrict the removal to this 10cm-deep, measured insert volume.
+        inner_low=list(low);inner_high=list(high)
+        if low[0]>0:inner_low[0]-=.10
+        else:inner_high[0]+=.10
+        removed=[]
+        for part in list(parts):
+            if part['group'] not in ('interior','interior_middle'):continue
+            selected=[];remaining=[]
+            for face in part['faces']:
+                inside=all(all(inner_low[axis]-1e-5<=part['positions'][index][axis]<=inner_high[axis]+1e-5
+                               for axis in range(3)) for index,_,_ in face[1])
+                (selected if inside else remaining).append(face)
+            if selected:
+                removed.extend(part['positions'][index] for _,corners in selected for index,_,_ in corners)
+                parts[parts.index(part)]=compact_part(part,remaining)
+        if len(removed)!=24:raise ValueError(f'Expected eight old destination housing triangles, found {len(removed)//3}')
+        patch['removed_housing_bounds']=bbox(removed)
+    parts.extend(restored)
+
+
 def boards(parts, kind, center_x):
     result=reuse_roof_pids(parts,kind)
-    def board(name, group, center, width, height, yaw):
-        size=(width,height,.035) if yaw in (0,180) else (.035,height,width)
-        add_box(parts,group,center,size)
-        normal=Vector((-math.sin(math.radians(yaw)),0,-math.cos(math.radians(yaw))))
-        face=Vector(center)+normal*.0185
-        result.append({'name':name,'center':list(face),'width':width-.04,'height':height-.03,'yaw':yaw,'role':'DESTINATION' if 'destination' in name else 'NEXT_STATION_VLINE'})
-    # Plain side boards sit above the forward passenger doors, clear of the moving leaves.
-    side_z=-(7.542126-center_x) if kind=='cab' else -9.65
+    restore_destination_window_glass(parts)
+    # One destination screen in the first fixed saloon window on each side.
+    # Selecting authored glass islands avoids cab/door glazing and keeps the
+    # rear cab's board beside its cab end when the carriage is reversed.
+    panes=[]
+    for part in parts:
+        if part['group']!='glass':continue
+        seen=set()
+        for index in range(len(part['positions'])):
+            if index in seen:continue
+            indices=component_vertices(part,index);seen.update(indices)
+            bounds=bbox([part['positions'][i] for i in indices]);lo,hi=bounds
+            if min(abs(lo[0]),abs(hi[0]))>1.3 and hi[0]-lo[0]<.06 and hi[2]-lo[2]>1.2 and .65<hi[1]-lo[1]<.8:
+                panes.append((bounds,part['source']))
     for side,yaw in ((-1,90),(1,-90)):
-        board('destination_side_'+('left' if side<0 else 'right'),'destination_board_backings',(side*1.32,3.265,side_z),.97,.22,yaw)
+        candidates=[pane for pane in panes if pane[0][0][0]*side>0]
+        if not candidates:raise ValueError(f'No fixed saloon window found for {kind}, side {side}')
+        bounds,source=min(candidates,key=lambda pane:sum(p[2] for p in pane[0]))
+        lo,hi=bounds;width=1.08;height=.22
+        face_x=side*(min(abs(lo[0]),abs(hi[0]))-.01)
+        center=(face_x-side*.0185,hi[1]-.01-height/2,(lo[2]+hi[2])/2)
+        add_box(parts,'destination_board_backings',center,(.035,height,width))
+        result.append({'name':'destination_side_'+('left' if side<0 else 'right'),
+                       'center':[face_x,center[1],center[2]],'width':width-.04,'height':height-.03,
+                       'yaw':yaw,'role':'DESTINATION','window_bounds':bounds,'window_source':source,
+                       'housing_bounds':bbox(parts[-1]['positions'])})
     return result
 
 
@@ -421,17 +514,18 @@ def main():
                 bounds=bbox(part['positions']);doors.append({'group':part['group'],'min':bounds[0],'max':bounds[1],'center':[(a+b)/2 for a,b in zip(*bounds)]})
         displays=boards(parts,kind,center_x)
         floor_y=1.07817
-        # Resize the carriage around its boarding floor. Bogies are exported
-        # separately below and keep their existing mesh, gauge and positions.
-        scale_geometry(parts,floor_y)
-        for door in doors:scale_door(door,floor_y)
-        for display in displays:scale_display(display,floor_y)
+        # Resize around the source floor, then lift the complete train to the
+        # default 3D rail head. Boarding surfaces and displays follow the body;
+        # the bogies below receive the same lift without being resized.
+        scale_geometry(parts,floor_y,y_offset=RAIL_Y_OFFSET)
+        for door in doors:scale_door(door,floor_y,y_offset=RAIL_Y_OFFSET)
+        for display in displays:scale_display(display,floor_y,y_offset=RAIL_Y_OFFSET)
         parts=merge_parts(parts);cars[kind]=parts;write_obj(output/(kind+'.obj'),parts)
         bounds=bbox([p for part in parts for p in part['positions']])
         report['cars'][kind]={'source_root':root_name,'source_center_x':center_x,'source_envelope':source_bounds,'source_coupling_planes':[interface_min,interface_max],
                             'length':interface_max-interface_min,'width':(source_bounds[1][1]-source_bounds[0][1])*BODY_SCALE,
                             'body_scale':{'x':BODY_SCALE,'y':BODY_SCALE,'z':1,'anchor_y':floor_y},
-                            'floor_y':floor_y,'bounds':bounds,'bogie_positions':sorted(bogie_positions),'doors':doors,'displays':displays,
+                            'vertical_offset':RAIL_Y_OFFSET,'floor_y':floor_y+RAIL_Y_OFFSET,'bounds':bounds,'bogie_positions':sorted(bogie_positions),'doors':doors,'displays':displays,
                             'coupling_padding1':0 if kind=='cab' else .1,'coupling_padding2':.1,
                             'triangles':sum(len(part['faces'])+sum(mat=='glass' for mat,_ in part['faces']) for part in parts),
                             'groups':[{'name':p['group'],'stage':stage_for(p['group']),'source':p['source'],'triangles':len(p['faces'])+sum(mat=='glass' for mat,_ in p['faces'])} for p in parts]}
@@ -440,8 +534,10 @@ def main():
     bogie=[]
     for obj in sorted([bogie_root,*bogie_root.children_recursive],key=lambda o:o.name):
         part=evaluate_object(obj,transform,deps,BOGIE_LATERAL_SCALE,obj.name.startswith('wheel'));part['group']='bogie';bogie.append(part)
+    translate_geometry(bogie,RAIL_Y_OFFSET)
     bogie=merge_parts(bogie);write_obj(output/'bogie.obj',bogie)
-    report['bogie']={'triangles':sum(len(p['faces']) for p in bogie),'bounds':bbox([v for p in bogie for v in p['positions']]),'tread_center':RAIL_HEAD_CENTRE,'tread_y':.01190}
+    report['bogie']={'triangles':sum(len(p['faces']) for p in bogie),'bounds':bbox([v for p in bogie for v in p['positions']]),
+                     'tread_center':RAIL_HEAD_CENTRE,'source_tread_y':SOURCE_TREAD_Y,'tread_y':RAIL_HEAD_Y,'vertical_offset':RAIL_Y_OFFSET}
     report['three_car_triangles']=2*report['cars']['cab']['triangles']+report['cars']['middle']['triangles']+6*report['bogie']['triangles']
     (output/'export-report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print('VLOCITY_EXPORT '+json.dumps({'cars':{k:{n:v[n] for n in ['length','width','bogie_positions','triangles']} for k,v in report['cars'].items()},'three_car_triangles':report['three_car_triangles']}))
