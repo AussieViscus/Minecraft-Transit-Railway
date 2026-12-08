@@ -99,17 +99,22 @@ def interaction(asset_dir, kind, car):
         # MTR rounds Blockbench dimensions to pixels. Keep the text inside its bezel.
         w = max(1, math.floor(display["width"] * 16)) / 16
         h = max(1, math.floor(display["height"] * 16)) / 16
-        group = "station_displays" if display["role"] == "NEXT_STATION_VLINE" else "destination_displays"
+        group = {"NEXT_STATION_VLINE": "station_displays", "SPEED_KMH": "cab_speed"}.get(display["role"], "destination_displays")
         model.cube(group, display["name"], [cx - w / 2, cy - h / 2, cz], [cx + w / 2, cy + h / 2, cz],
                    display["center"], [0, display["yaw"], 0])
     write_json(asset_dir / f"interaction_{kind}.bbmodel", model.data())
     parts = [{"names": [name], "positionDefinitions": ["pose"], "type": part_type}
              for name, part_type in (("floors", "FLOOR"), ("doorways", "DOORWAY"))]
-    for group, display_type in (("destination_displays", "DESTINATION"), ("station_displays", "NEXT_STATION_VLINE")):
+    for group, display_type in (("destination_displays", "CURRENT_ROUTE_DESTINATION"), ("station_displays", "NEXT_STATION_VLINE")):
         parts.append({"names": [group], "positionDefinitions": ["pose"], "type": "DISPLAY", "displayType": display_type,
                       "displayColor": "FF9900", "displayColorCjk": "FF9900", "displayDefaultText": "Not in service",
-                      "displayOptions": ["SCROLL_NORMAL"], "displayXPadding": 0.1, "displayYPadding": 0.05,
+                      "displayOptions": ["SCROLL_NORMAL"] if group == "station_displays" else ["SINGLE_LINE"], "displayXPadding": 0.1, "displayYPadding": 0.05,
                       "renderStage": "INTERIOR" if group == "station_displays" else "EXTERIOR"})
+    if "cab_speed" in model.groups:
+        parts.append({"names": ["cab_speed"], "positionDefinitions": ["pose"], "type": "CAB_DISPLAY",
+                      "displayType": "SPEED_KMH", "displayColor": "E7F4F7", "displayColorCjk": "E7F4F7",
+                      "displayOptions": ["SINGLE_LINE"], "displayXPadding": 0, "displayYPadding": 0,
+                      "renderStage": "INTERIOR"})
     properties = {"parts": parts, "modelYOffset": 0, "gangwayWidth": 1.1 * scale_x, "gangwayHeight": 2.05 * scale_y,
                   "gangwayYOffset": y, "gangwayZOffset": 0.08,
                   "gangwayInnerSideResource": "mtr:melbourne_hcmt/gangway_side.png",
@@ -156,6 +161,28 @@ def model(model_file, properties, pose, texture="exterior.png"):
             "flipTextureV": model_file.endswith(".obj")}
 
 
+def cab_control_resources(asset_dir, controls):
+    """Place pivot-relative control meshes using the native HCMT animation path.
+
+    The rear body is pre-rotated for its doors. These separate control meshes
+    retain their local axes and receive exactly one native flipped pose instead.
+    """
+    write_json(asset_dir / "cab_controls.json", {"modelYOffset": 0, "parts": [
+        {"names": [control["name"]], "positionDefinitions": [control["name"]],
+         "cabControl": control["cab_control"], "renderStage": "INTERIOR"}
+        for control in controls
+    ]})
+    for reverse in (False, True):
+        key = "positionsFlipped" if reverse else "positions"
+        definitions = []
+        for control in controls:
+            x, y, z = control["pivot"]
+            definitions.append({"name": control["name"], key: [{"x": x * 16 * (1 if reverse else -1),
+                                                               "y": -y * 16, "z": z * 16}]})
+        write_json(asset_dir / ("controls_reverse.json" if reverse else "controls_forward.json"),
+                   {"positionDefinitions": definitions})
+
+
 def integrate(pack):
     asset_dir = pack / "assets/mtr/vline_vlocity"
     report = json.loads((asset_dir / "export-report.json").read_text(encoding="utf-8"))
@@ -168,6 +195,9 @@ def integrate(pack):
         interaction(asset_dir, kind, car)
         visual_properties(asset_dir, kind, car)
     visual_properties(asset_dir, "cab", report["cars"]["cab"], True)
+    controls = report["cars"]["cab"].get("cab_controls", [])
+    if controls:
+        cab_control_resources(asset_dir, controls)
     vehicles = []
     for index, label in enumerate(("Front", "Middle", "Rear")):
         kind = "middle" if index == 1 else "cab"
@@ -188,6 +218,9 @@ def integrate(pack):
                          "bogie2Models": [model("bogie.obj", "bogie.json", "forward.json")],
                          "hasGangway1": index != 0, "hasGangway2": index != 2,
                          "hasBarrier1": False, "hasBarrier2": False, "bveSoundBaseResource": "iet_diesel"})
+        if kind == "cab" and controls:
+            vehicles[-1]["models"].append(model("cab_controls.obj", "cab_controls.json",
+                                               "controls_reverse.json" if reverse else "controls_forward.json"))
     resources = pack / "assets/mtr/mtr_custom_resources.json"
     registry = json.loads(resources.read_text(encoding="utf-8"))
     registry["vehicles"] = [vehicle for vehicle in registry["vehicles"] if vehicle["id"] not in IDS] + rounded(vehicles)
@@ -205,11 +238,13 @@ through the coupled driver cabs. Interior gangways connect each three-car unit.
 
 All three cars use MTR's built-in Class 802 TPE diesel sound profile (iet_diesel).
 One black/orange destination PID per side sits behind the first fixed saloon
-window near the forward vestibule (the cab end on both end cars). Cab noses
-have no display. Interior boards scroll
+window near the forward vestibule (the cab end on both end cars). It shows only
+the current route's destination without scrolling, or Not in service off-route.
+Cab noses have no display. Interior boards scroll
 The next station is StationName between stations, and display StationName
 without scrolling at a station, including after doors close until departure.
-The NEXT_STATION_VLINE display mode requires the accompanying updated MTR fork.
+The CURRENT_ROUTE_DESTINATION and NEXT_STATION_VLINE display modes require
+the accompanying updated MTR fork.
 Interior PIDs reuse the original model's roof-mounted units, with wider, shorter
 screens on both sides. Slim roof brackets keep them clear of the ceiling lights.
 Restart Minecraft after
@@ -220,12 +255,18 @@ default 3D rail heads and leave a small gap beneath the body. Floors, doors,
 gangways and displays follow the lift. Wheel size and bogie spacing are unchanged.
 
 Hold the matching depot driver key on a manual-enabled service, or the creative
-driver key, to board the cab. The supplied cab and its closed partition door
-are retained; the door is visually closed but the floor permits walking through.
+driver key, to board the cab. The rebuilt dashboard has labelled controls and
+a live digital speedometer. Use the same driving keys as HCMT: Up for power,
+Down for braking; Down past B7 selects emergency braking, and Up releases it
+back to service braking. The lever pulls back for power, and the red emergency
+button depresses at E. Controls follow keyboard inputs, not mouse clicks.
+Other switches and pressure gauges are decorative. The supplied cabin and its
+closed partition door remain; the floor permits walking through the partition.
 
 VLocity geometry and livery come from the user-supplied Vline Sketchfab.blend and
-associated textures. The authored cab instruments, controls, seats and bulkhead
-are retained. Export and build provenance is recorded in victrains-build.json.
+associated textures. Dashboard artwork and controls are generated by the pack
+tools; the cabin, seats, telephone and bulkhead remain. Export and build
+provenance is recorded in victrains-build.json.
 The existing authorship and attribution of this pack remains unchanged.
 
 Comeng, Siemens Nexas, X'Trapolis, HCMT and VLocity wheel tread spacing matches

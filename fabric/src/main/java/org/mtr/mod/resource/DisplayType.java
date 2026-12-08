@@ -1,6 +1,7 @@
 package org.mtr.mod.resource;
 
 import org.mtr.core.data.InterchangeColorsForStationName;
+import org.mtr.core.data.VehicleExtraData;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.render.MainRenderer;
@@ -11,7 +12,19 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public enum DisplayType {
-	DESTINATION, ROUTE_NUMBER, DEPARTURE_INDEX, NEXT_STATION, NEXT_STATION_KCR, NEXT_STATION_MTR, NEXT_STATION_UK, NEXT_STATION_VLINE, ROUTE_COLOR, ROUTE_COLOR_ROUNDED, SPEED_KMH;
+	DESTINATION, ROUTE_NUMBER, DEPARTURE_INDEX, NEXT_STATION, NEXT_STATION_KCR, NEXT_STATION_MTR, NEXT_STATION_UK, NEXT_STATION_VLINE, ROUTE_COLOR, ROUTE_COLOR_ROUNDED, SPEED_KMH, CURRENT_ROUTE_DESTINATION;
+
+	public static String getCurrentRouteDestination(VehicleExtraData data, boolean onRoute, String defaultText) {
+		final String fallback = defaultText.isEmpty() ? "Not in service" : defaultText;
+		// The server's destination is the current route's terminal station (or
+		// its configured destination override), independent of the next stop.
+		// Adjacent route snapshots can remain populated after leaving a route.
+		if (!onRoute || data.getThisRouteId() == 0) {
+			return fallback;
+		}
+		final String destination = data.getThisRouteDestination().trim();
+		return destination.isEmpty() ? fallback : destination;
+	}
 
 	public static String getHongKongNextStationString(String thisStationName, String nextStationName, boolean atPlatform, boolean isKcr) {
 		if (atPlatform) {

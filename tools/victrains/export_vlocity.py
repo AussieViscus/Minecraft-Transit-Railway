@@ -22,7 +22,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from scale_vlocity import BODY_SCALE, RAIL_HEAD_Y, RAIL_Y_OFFSET, SOURCE_TREAD_Y, scale_geometry, scale_door, scale_display, translate_geometry
+from scale_vlocity import BODY_SCALE, RAIL_HEAD_Y, RAIL_Y_OFFSET, SOURCE_TREAD_Y, body_point, scale_geometry, scale_door, scale_display, translate_geometry
+from vlocity_cab import MATERIALS as CAB_MATERIALS, remodel as remodel_cab, write_atlas as write_cab_atlas
 
 
 RAIL_HEAD_CENTRE = 0.7516915
@@ -36,6 +37,7 @@ TEXTURES = {
     'interior_middle': ('interior_middle_BaseColor.png', 'interior_middle.png'),
 }
 SOLID_MATERIALS = {
+    **CAB_MATERIALS,
     'glass': (80, 112, 125, 40),
     'black': (3, 3, 3, 255),
     'head_light': (255, 245, 218, 255),
@@ -471,6 +473,7 @@ def main():
         shutil.copyfile(texture_dir/filename,output/destination);material_paths[material]=output/destination
     for material,color in SOLID_MATERIALS.items():
         png_rgba(output/(material+'.png'),color);material_paths[material]=output/(material+'.png')
+    write_cab_atlas(output/'cab_panel.png');material_paths['cab_panel']=output/'cab_panel.png'
     mtl=[]
     for material,path in material_paths.items():
         # Leave shader selection to the model part's renderStage, including glass.
@@ -480,7 +483,7 @@ def main():
             'coordinate_space':'Physical vehicle coordinates, shared with Blockbench overlays and previews',
             'axis_conversion':'Physical MTR X=-Blender Y, MTR Y=Blender Z, MTR Z=-(Blender X-car center)',
             'raw_obj_conversion':'Negate physical X and Z (including normals); compensates native MTR ObjModel/render rotation',
-            'rail_head_centres':[-RAIL_HEAD_CENTRE,RAIL_HEAD_CENTRE],'source_tread_center':SOURCE_TREAD_CENTRE,'bogie_lateral_scale':BOGIE_LATERAL_SCALE,'cars':{},'source_cab':'Preserved authored cab console, seats, controls, gauges, telephone and closed bulkhead door from interior mesh.'}
+            'rail_head_centres':[-RAIL_HEAD_CENTRE,RAIL_HEAD_CENTRE],'source_tread_center':SOURCE_TREAD_CENTRE,'bogie_lateral_scale':BOGIE_LATERAL_SCALE,'cars':{},'source_cab':'Authored cabin, desk foundation, seats, telephone and closed partition preserved; instrument fascias and controls rebuilt with a live speed readout, power/brake lever and emergency brake button.'}
     # Only repetitive high-detail components are simplified; wheel profiles, cab,
     # door seals, exterior silhouette and glazing remain at their authored detail.
     for obj in bpy.data.objects:
@@ -512,7 +515,9 @@ def main():
             part=evaluate_object(obj,transform,deps);parts.append(part)
             if obj.name.startswith('door_'):
                 bounds=bbox(part['positions']);doors.append({'group':part['group'],'min':bounds[0],'max':bounds[1],'center':[(a+b)/2 for a,b in zip(*bounds)]})
+        cab=remodel_cab(parts,component_vertices) if kind=='cab' else None
         displays=boards(parts,kind,center_x)
+        if cab:displays.append(cab['display'])
         floor_y=1.07817
         # Resize around the source floor, then lift the complete train to the
         # default 3D rail head. Boarding surfaces and displays follow the body;
@@ -520,6 +525,13 @@ def main():
         scale_geometry(parts,floor_y,y_offset=RAIL_Y_OFFSET)
         for door in doors:scale_door(door,floor_y,y_offset=RAIL_Y_OFFSET)
         for display in displays:scale_display(display,floor_y,y_offset=RAIL_Y_OFFSET)
+        if cab:
+            # Controls use their own pivot-relative model, leaving animation to
+            # native MTR cab controls instead of baking them into the body OBJ.
+            scale_geometry(cab['parts'],0)
+            for control in cab['controls']:
+                control['pivot']=body_point(control['pivot'],floor_y,y_offset=RAIL_Y_OFFSET)
+            write_obj(output/'cab_controls.obj',cab['parts'])
         parts=merge_parts(parts);cars[kind]=parts;write_obj(output/(kind+'.obj'),parts)
         bounds=bbox([p for part in parts for p in part['positions']])
         report['cars'][kind]={'source_root':root_name,'source_center_x':center_x,'source_envelope':source_bounds,'source_coupling_planes':[interface_min,interface_max],
@@ -529,6 +541,13 @@ def main():
                             'coupling_padding1':0 if kind=='cab' else .1,'coupling_padding2':.1,
                             'triangles':sum(len(part['faces'])+sum(mat=='glass' for mat,_ in part['faces']) for part in parts),
                             'groups':[{'name':p['group'],'stage':stage_for(p['group']),'source':p['source'],'triangles':len(p['faces'])+sum(mat=='glass' for mat,_ in p['faces'])} for p in parts]}
+        if cab:
+            report['cars'][kind]['cab_controls']=cab['controls']
+            report['cars'][kind]['cab_remodel']={key:cab[key] for key in ('source_control_seeds','source_vertices_removed','source_control_triangles_removed')}
+            report['cars'][kind]['cab_control_triangles']=sum(len(part['faces']) for part in cab['parts'])
+            if args.previews:
+                for part,control in zip(cab['parts'],cab['controls']):
+                    cars[kind].append({**part,'positions':[tuple(p[i]+control['pivot'][i] for i in range(3)) for p in part['positions']]})
     bogie_root=bpy.data.objects['bogies'];bogie_center=bogie_root.matrix_world.translation.x
     transform=AXES@Matrix.Translation(Vector((-bogie_center,0,0)))
     bogie=[]
@@ -538,7 +557,7 @@ def main():
     bogie=merge_parts(bogie);write_obj(output/'bogie.obj',bogie)
     report['bogie']={'triangles':sum(len(p['faces']) for p in bogie),'bounds':bbox([v for p in bogie for v in p['positions']]),
                      'tread_center':RAIL_HEAD_CENTRE,'source_tread_y':SOURCE_TREAD_Y,'tread_y':RAIL_HEAD_Y,'vertical_offset':RAIL_Y_OFFSET}
-    report['three_car_triangles']=2*report['cars']['cab']['triangles']+report['cars']['middle']['triangles']+6*report['bogie']['triangles']
+    report['three_car_triangles']=2*(report['cars']['cab']['triangles']+report['cars']['cab'].get('cab_control_triangles',0))+report['cars']['middle']['triangles']+6*report['bogie']['triangles']
     (output/'export-report.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print('VLOCITY_EXPORT '+json.dumps({'cars':{k:{n:v[n] for n in ['length','width','bogie_positions','triangles']} for k,v in report['cars'].items()},'three_car_triangles':report['three_car_triangles']}))
     preview(args,cars,bogie,report,material_paths)

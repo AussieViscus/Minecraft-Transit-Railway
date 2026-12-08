@@ -7,7 +7,9 @@ IDs and body dimensions are preserved.
 
 ## Using the pack
 
-Use the updated MTR build from `devbranch_gpt_VLocityTrain`. Enable the pack,
+Use the updated MTR build from `devbranch_gpt_VLocityTrain` with this pack;
+the current-route displays and reversed VLocity controller require the new JAR.
+The current build target is **Minecraft 1.20.1, Fabric**. Enable the pack,
 search for **VLocity** in the siding selector, and add **Front, Middle, Rear**.
 Repeat the complete sequence for 6, 9, 12, 15 or more cars. A three-car unit
 occupies approximately 69.840 blocks; the existing siding-length rules apply.
@@ -19,9 +21,13 @@ Floors, doors, gangways and displays move with the body. Carriage length, wheel
 diameters, gauge and longitudinal bogie positions are unchanged.
 
 All three cars reference the built-in `iet_diesel` sound profile. Exactly one
-exterior PID on each side shows the service destination from behind the first
+exterior PID on each side shows a static service destination from behind the first
 fixed saloon window near the forward vestibule. Both cab carriages use their
-cab end, including the rear carriage; the cab noses have no display. Interior
+cab end, including the rear carriage; the cab noses have no display.
+`CURRENT_ROUTE_DESTINATION` uses only the active route's destination (normally
+its terminus, respecting any configured destination override), and shows
+`Not in service` off-route or without current route data. It never borrows a
+previous or next route's destination and does not scroll. Interior
 boards use `NEXT_STATION_VLINE` to scroll `The next station is StationName`,
 then hold the station name still at a scheduled station until departure.
 A stop at a signal does not count as a
@@ -36,10 +42,20 @@ keeping the wider housings below the ceiling light strips. The earlier added
 interior boards are removed. After replacing a previous pack, restart Minecraft
 so existing trains refresh cached text sizes.
 
+The dashboard has rebuilt instrument fascias, labelled control plates, raised
+buttons, selector knobs, a combined power/brake lever, an emergency brake button
+and a live digital speedometer in km/h. The cabin shell, windows, driver seat,
+desk foundation, telephone and partition are retained. Pressure gauges and
+auxiliary switches are visual details; speed and the two primary controls are live.
+
 Cab boarding uses the normal matching depot key on a manual-enabled service,
-or the creative driver key. The original detailed cab and closed partition are
-retained, with continuous floor coverage allowing the player to walk through.
-This uses existing MTR access behavior, without a separate cab permission system.
+or the creative driver key. As with the HCMT, use MTR's driving keys: **Up**
+increases power and **Down** reduces power/applies braking. Down beyond B7 selects
+emergency braking (E); Up returns to service braking. The VLocity handle pulls
+toward the driver for power and pushes forward for braking. Its red emergency
+button depresses at E. These controls follow keyboard driving inputs rather than
+mouse clicks. Only the leading cab's controls animate; inactive cabs stay neutral.
+Continuous floor coverage still allows walking through the closed partition.
 
 ## Rebuilding
 
@@ -104,9 +120,12 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 ```text
 python -B -m unittest discover -s tools/victrains -p "test_*.py"
 python -B tools/victrains/test_integrate_vlocity.py --pack resourcepacksforgpt/MTR_VicTrains_RP.zip
+python -B tools/victrains/test_vlocity_cab.py --pack resourcepacksforgpt/MTR_VicTrains_RP.zip
 python -B tools/victrains/validate_pack.py --pack build/vlocity/pack --base /path/to/original/MTR_VicTrains_RP.zip --repo . --report build/vlocity/validation.json
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_displays.py -- --source "/path/to/source/Vline Sketchfab.blend"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_cab_geometry.py -- --source "/path/to/source/Vline Sketchfab.blend"
 ./gradlew fabric:test --tests org.mtr.mod.data.VLineDisplayStateTest -PminecraftVersion=1.20.1
+./gradlew fabric:test --tests org.mtr.mod.resource.CurrentRouteDestinationTest --tests org.mtr.mod.resource.CabControlTest --tests org.mtr.core.data.VehicleCabControlsTest -PminecraftVersion=1.20.1
 ```
 
 Quote the complete `-PminecraftVersion=1.20.1` argument when using PowerShell.
@@ -120,6 +139,8 @@ parts, diesel assignments, display roles, formation lengths up to 15 cars, and
 that the existing fleet differs from the original only in its bogie geometry.
 The integration tests check the actual exported ZIP against MTR's coordinate
 transforms, including door clearance, display faces, floors and reversed cars.
+Cab tests cover pivot placement and reversed-car animation, live speed displays,
+and actual native driving inputs through power, service braking and emergency.
 Door regressions also reproduce the original failed platform scan and check
 both sides, carriage directions and boarding heights. The Blender display
 checks verify the original roof attachments, preservation of other interior
@@ -139,8 +160,12 @@ exported geometry and appearance but do not replace these gameplay checks.
 
 ## Provenance
 
-VLocity model and textures: user-supplied Blender archive. The original cab's
-instruments, seats, controls and partition are retained. Existing Victorian
+VLocity model and textures: user-supplied Blender archive. The cabin, seats,
+telephone and partition are retained; dashboard instrument artwork and control
+geometry are generated by `vlocity_cab.py`. The visual layout is informed by the
+[ATSB's VLocity console description](https://www.atsb.gov.au/investigations/ro-2014-016)
+and [Marcus Wong's control-desk photograph](https://railgallery.wongm.com/vline-carriage-interiors/F139_5908.JPG.html);
+reference photographs are not included in the pack. Existing Victorian
 pack attribution remains in its `readme.txt`. The original interior PID housings
 are resized while preserving their roof attachments. Recessed side destination boards
 and MTR interaction definitions are generated by these tools. The output includes

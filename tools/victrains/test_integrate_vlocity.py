@@ -248,7 +248,7 @@ class GeometryContract:
 
     def visual_model(self, label):
         models = [model for model in self.vehicles["vline_vlocity_" + label]["models"]
-                  if model["modelResource"].endswith(".obj")]
+                  if model["modelResource"].endswith(".obj") and not model["modelResource"].endswith("cab_controls.obj")]
         self.assertEqual(len(models), 1)
         return models[0]
 
@@ -283,6 +283,8 @@ class GeometryContract:
             groups = self.visual_groups(label)
             elements = {element["name"]: element for element in read_json(self.assets / f"interaction_{kind}.bbmodel")["elements"]}
             for display in car["displays"]:
+                if display["role"] == "SPEED_KMH":
+                    continue  # Cab instrument geometry is covered by test_vlocity_cab.
                 with self.subTest(car=label, display=display["name"]):
                     element = elements[display["name"]]
                     surface = bb_center(element, flipped)
@@ -384,6 +386,8 @@ class GeometryContract:
                 expected = sorted(-p if flipped else p for p in car["bogie_positions"])
                 self.assertPointClose((vehicle["bogie1Position"], vehicle["bogie2Position"]), expected)
                 for model in vehicle["models"]:
+                    if model["modelResource"].endswith("cab_controls.obj"):
+                        continue  # Independent pivot poses are covered by test_vlocity_cab.
                     # Rear visual geometry is pre-rotated to avoid the native
                     # OBJ bake/dynamic-door double flip. BB overlays still flip.
                     model_flipped = flipped and model["modelResource"].endswith(".bbmodel")

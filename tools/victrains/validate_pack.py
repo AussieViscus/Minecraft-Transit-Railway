@@ -236,7 +236,7 @@ def validate_model(resources: Resources, model: dict, vehicle_id: str) -> list[d
         part_type = part.get("type", "NORMAL")
         if part_type in ("FLOOR", "DOORWAY", "DISPLAY", "CAB_DISPLAY"):
             require(model_name.endswith(".bbmodel"), f"{part_type} must use a Blockbench interaction model: {vehicle_id}")
-        if part_type == "DISPLAY" and part.get("displayType") in ("DESTINATION", "NEXT_STATION_VLINE"):
+        if part_type == "DISPLAY" and part.get("displayType") in ("CURRENT_ROUTE_DESTINATION", "NEXT_STATION_VLINE"):
             color = str(part.get("displayColor", "")).lstrip("#").upper()
             cjk_color = str(part.get("displayColorCjk", "")).lstrip("#").upper()
             require(color == "FF9900" and cjk_color in ("", "FF9900"), f"VLocity display must use orange FF9900: {props_name}")
@@ -244,6 +244,9 @@ def validate_model(resources: Resources, model: dict, vehicle_id: str) -> list[d
             if part.get("displayType") == "NEXT_STATION_VLINE":
                 require(part.get("renderStage") == "INTERIOR", f"Next-station display must be interior: {props_name}")
                 require("SCROLL_NORMAL" in part.get("displayOptions", []), f"Next-station display must enable normal scrolling: {props_name}")
+            else:
+                require(not any(option.startswith("SCROLL_") for option in part.get("displayOptions", [])),
+                        f"Exterior destination must remain static: {props_name}")
     return parts
 
 
@@ -304,8 +307,8 @@ def validate_pack(pack_path: Path, repo: Path, base_path: Path | None = None) ->
             part_types = {part.get("type", "NORMAL") for part in parts}
             require({"FLOOR", "DOORWAY", "DISPLAY"} <= part_types, f"Missing floor, doorway or display interactions for {vehicle_id}")
             display_types = {part.get("displayType") for part in parts if part.get("type") == "DISPLAY"}
-            require({"NEXT_STATION_VLINE", "DESTINATION"} <= display_types, f"Missing destination/next-station board roles for {vehicle_id}")
-            require(any(part.get("type") == "DISPLAY" and part.get("displayType") == "DESTINATION" and part.get("renderStage", "EXTERIOR") == "EXTERIOR" for part in parts), f"No exterior destination board for {vehicle_id}")
+            require({"NEXT_STATION_VLINE", "CURRENT_ROUTE_DESTINATION"} <= display_types, f"Missing destination/next-station board roles for {vehicle_id}")
+            require(any(part.get("type") == "DISPLAY" and part.get("displayType") == "CURRENT_ROUTE_DESTINATION" and part.get("renderStage", "EXTERIOR") == "EXTERIOR" for part in parts), f"No exterior destination board for {vehicle_id}")
             cars.append(vehicle)
         front, _, rear = cars
         for first, second in (("length", "length"), ("width", "width"), ("couplingPadding1", "couplingPadding2"), ("couplingPadding2", "couplingPadding1")):

@@ -611,6 +611,9 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			case DESTINATION:
 				text = vehicle.getIsOnRoute() ? destination : displayDefaultText;
 				break;
+			case CURRENT_ROUTE_DESTINATION:
+				text = DisplayType.getCurrentRouteDestination(vehicle.vehicleExtraData, vehicle.getIsOnRoute(), displayDefaultText);
+				break;
 			case ROUTE_NUMBER:
 				text = vehicle.getIsOnRoute() ? routeNumber : displayDefaultText;
 				break;
