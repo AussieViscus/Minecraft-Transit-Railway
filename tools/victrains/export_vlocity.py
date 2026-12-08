@@ -483,7 +483,7 @@ def main():
             'coordinate_space':'Physical vehicle coordinates, shared with Blockbench overlays and previews',
             'axis_conversion':'Physical MTR X=-Blender Y, MTR Y=Blender Z, MTR Z=-(Blender X-car center)',
             'raw_obj_conversion':'Negate physical X and Z (including normals); compensates native MTR ObjModel/render rotation',
-            'rail_head_centres':[-RAIL_HEAD_CENTRE,RAIL_HEAD_CENTRE],'source_tread_center':SOURCE_TREAD_CENTRE,'bogie_lateral_scale':BOGIE_LATERAL_SCALE,'cars':{},'source_cab':'Authored cabin, desk foundation, seats, telephone and closed partition preserved; instrument fascias and controls rebuilt with a live speed readout, power/brake lever and emergency brake button.'}
+            'rail_head_centres':[-RAIL_HEAD_CENTRE,RAIL_HEAD_CENTRE],'source_tread_center':SOURCE_TREAD_CENTRE,'bogie_lateral_scale':BOGIE_LATERAL_SCALE,'cars':{},'source_cab':'Complete closed moulded control desk rebuilt with aligned instrument fascias, knee recess, skirts and mounted controls; authored cabin, windows, seats, telephone and closed partition preserved. Live speed readout, power/brake lever and emergency button use native MTR state.'}
     # Only repetitive high-detail components are simplified; wheel profiles, cab,
     # door seals, exterior silhouette and glazing remain at their authored detail.
     for obj in bpy.data.objects:
@@ -543,7 +543,8 @@ def main():
                             'groups':[{'name':p['group'],'stage':stage_for(p['group']),'source':p['source'],'triangles':len(p['faces'])+sum(mat=='glass' for mat,_ in p['faces'])} for p in parts]}
         if cab:
             report['cars'][kind]['cab_controls']=cab['controls']
-            report['cars'][kind]['cab_remodel']={key:cab[key] for key in ('source_control_seeds','source_vertices_removed','source_control_triangles_removed')}
+            report['cars'][kind]['cab_remodel']={key:cab[key] for key in ('source_control_seeds','source_vertices_removed','source_control_triangles_removed','source_desk_face_indices_removed')}
+            report['cars'][kind]['cab_desk']=cab['desk']
             report['cars'][kind]['cab_control_triangles']=sum(len(part['faces']) for part in cab['parts'])
             if args.previews:
                 for part,control in zip(cab['parts'],cab['controls']):
