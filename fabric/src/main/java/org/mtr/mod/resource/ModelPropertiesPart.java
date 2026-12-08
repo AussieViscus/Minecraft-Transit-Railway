@@ -244,7 +244,9 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 						if (displayType == DisplayType.ROUTE_COLOR || displayType == DisplayType.ROUTE_COLOR_ROUNDED) {
 							renderLineColor(storedMatrixTransformations, vehicle, fromResourcePackCreator);
 						} else {
-							if (displayOptions.contains(DisplayOption.SEVEN_SEGMENT.toString())) {
+							if (displayType == DisplayType.NEXT_STATION_VLINE) {
+								renderScrollingDisplay(storedMatrixTransformations, vehicle, carNumber, scrollingDisplayIndexTracker);
+							} else if (displayOptions.contains(DisplayOption.SEVEN_SEGMENT.toString())) {
 								renderSevenSegmentDisplay(storedMatrixTransformations, vehicle);
 							} else if (displayOptions.contains(DisplayOption.SCROLL_NORMAL.toString()) || displayOptions.contains(DisplayOption.SCROLL_LIGHT_RAIL.toString())) {
 								renderScrollingDisplay(storedMatrixTransformations, vehicle, carNumber, scrollingDisplayIndexTracker);
@@ -488,6 +490,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 
 	private void renderScrollingDisplay(StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int carNumber, int[] scrollingDisplayIndexTracker) {
 		final String text = formatText(vehicle);
+		final boolean scrolling = displayType != DisplayType.NEXT_STATION_VLINE || vehicle.persistentVehicleData.vLineDisplayState.shouldScroll();
 		final ObjectArrayList<ScrollingText> scrollingTexts = vehicle.persistentVehicleData.getScrollingText(carNumber);
 
 		displayPartDetailsList.forEach(displayPartDetails -> {
@@ -509,7 +512,13 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				}
 
 				scrollingTexts.get(scrollingDisplayIndexTracker[0]).changeImage(text.isEmpty() ? null : DynamicTextureCache.instance.getPixelatedText(text, ARGB_BLACK | displayColorInt, Integer.MAX_VALUE, displayCjkSizeRatio, height < 0.1));
-				scrollingTexts.get(scrollingDisplayIndexTracker[0]).scrollText(storedMatrixTransformations2);
+				// Static V/Line boards retain their slot so subsequent boards do not
+				// inherit another board's dimensions or scrolling offset at a stop.
+				if (scrolling) {
+					scrollingTexts.get(scrollingDisplayIndexTracker[0]).scrollText(storedMatrixTransformations2);
+				} else {
+					scrollingTexts.get(scrollingDisplayIndexTracker[0]).drawStaticText(storedMatrixTransformations2);
+				}
 				scrollingDisplayIndexTracker[0]++;
 			}));
 		});
@@ -628,6 +637,9 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				break;
 			case NEXT_STATION_UK:
 				text = vehicle.getIsOnRoute() ? DisplayType.getLondonNextStationString(routeName, thisStation, nextStation, vehicle.vehicleExtraData::iterateInterchanges, destination, doorsOpen, vehicle.vehicleExtraData.getIsTerminating()) : displayDefaultText;
+				break;
+			case NEXT_STATION_VLINE:
+				text = vehicle.persistentVehicleData.vLineDisplayState.getText(displayDefaultText);
 				break;
 			default:
 				text = "";
