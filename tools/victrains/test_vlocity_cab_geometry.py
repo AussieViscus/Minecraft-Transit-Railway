@@ -144,6 +144,58 @@ class VLocityCabGeometryTest(unittest.TestCase):
         self.assertFalse(structure.overlap(self.geometry(panes, include_glass=True)),
                          'The new side liners must remain below or inside the preserved window panes')
 
+    def test_corner_lining_blocks_downward_views_from_both_cab_sides(self):
+        # Measured sightlines through the holes beneath the curved window jambs.
+        # An exterior body face or a floor far below must not count as a repair.
+        interior = self.geometry([part for part in self.parts if part['group'].startswith('interior')])
+        views = (
+            ((0, 2.44, -10.35), ((1.0, 1.924, -11.02), (1.05, 1.924, -10.94), (1.1, 1.924, -10.9))),
+            ((0, 2.9, -10.35), ((-.9, 1.924, -11.10), (-1.0, 1.924, -11.06), (-1.1, 1.924, -11.02))),
+            ((-.5, 2.7, -10.35), ((-.9, 1.924, -11.10), (-1.0, 1.924, -11.06), (-1.1, 1.924, -11.02))),
+            # The front corner slopes down to the windscreen ledge, below the
+            # horizontal side returns. Probe the sill on that same sightline.
+            ((.5, 2.9, -10.35), ((.637922, 1.846299, -11.197798),)),
+        )
+        for origin, targets in views:
+            eye = Vector(origin)
+            for point in targets:
+                with self.subTest(eye=origin, target=point):
+                    ray = Vector(point) - eye
+                    hit, normal, _, _ = interior.ray_cast(eye, ray.normalized(), ray.length + .05)
+                    self.assertIsNotNone(hit, 'The cab lining must close the view beneath the window jamb')
+                    if hit is not None:
+                        self.assertLess((hit - Vector(point)).length, .05,
+                                        'Coverage must join the window surround, not hide a gap with a distant face')
+                        self.assertGreater(normal.dot(eye - hit), 0,
+                                           'The lining must face the cab so backface culling cannot reopen the hole')
+
+    def test_window_sill_faces_survive_desk_replacement(self):
+        original = next(part for part in self.original if part['source'] == 'interior')
+        retained = next(part for part in self.parts if part['source'] == 'interior')
+        # These source triangles complete the windscreen and right window sill.
+        # They share vertices with the old desk but belong to the retained cabin.
+        for number in (913, 917, 940, 953, 1028, 1047):
+            with self.subTest(source_face=number):
+                self.assertTrue(original['faces'][number] in retained['faces'],
+                                'The original sill triangle, UVs and normals must remain intact')
+
+    def test_lining_keeps_windscreen_and_low_side_window_views_clear(self):
+        interior = self.geometry([part for part in self.parts if part['group'].startswith('interior')])
+        glass = self.geometry([{**part, 'faces': [face for face in part['faces'] if face[0] == 'glass']}
+                               for part in self.original], include_glass=True)
+        eye = Vector((0, 2.44, -10.35))
+        targets = ((0, 2.44, -11.35), (-.45, 2.25, -11.35), (.45, 2.25, -11.35),
+                   (-1.25, 2.25, -10.6), (1.25, 2.25, -10.6),
+                   (-1.25, 2.05, -10.6), (1.25, 2.05, -10.6))
+        for point in targets:
+            with self.subTest(target=point):
+                ray = Vector(point) - eye
+                direction = ray.normalized()
+                pane, _, _, _ = glass.ray_cast(eye, direction, ray.length + .01)
+                self.assertIsNotNone(pane, 'The visibility probe must pass through an actual original window')
+                hit, _, _, _ = interior.ray_cast(eye, direction, ray.length + .01)
+                self.assertIsNone(hit, 'Closing the lower cab lining must not cover the window opening')
+
     def test_speed_readout_is_visible_from_the_driver_seat(self):
         geometry = self.geometry(self.parts)
         display = self.cab['display']

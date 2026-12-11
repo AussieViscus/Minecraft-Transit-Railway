@@ -462,6 +462,61 @@ def _tile_control(part, center, size, basis, tile, pixel, style, material='cab_r
         _box(part,_point(center,u,v,n,x,y,.039),(radius*.32,radius*1.4,.004),'cab_silver',basis)
 
 
+def _lining_strip(part, outer, inner):
+    """Close a return between the authored sill and the inset desk lining.
+
+    Each rail follows its own height; a level, straight wall leaves a wedge
+    beneath the curved window jamb when viewed from the driver's seat.
+    The underside and end caps keep the return solid from below as well.
+    """
+    top = outer + list(reversed(inner))
+    if _area([(x, z) for x, _, z in top]) < 0:
+        outer, inner = inner, outer
+    lower_outer = [(x, y - .025, z) for x, y, z in outer]
+    lower_inner = [(x, y - .025, z) for x, y, z in inner]
+    for i in range(len(outer) - 1):
+        j = i + 1
+        for corners in ((outer[i], inner[i], inner[j], outer[j]),
+                        (lower_outer[i], lower_outer[j], lower_inner[j], lower_inner[i]),
+                        (outer[i], outer[j], lower_outer[j], lower_outer[i]),
+                        (inner[i], lower_inner[i], lower_inner[j], inner[j])):
+            _quad(part, corners, 'cab_desk_grey')
+    _quad(part, (outer[0], lower_outer[0], lower_inner[0], inner[0]), 'cab_desk_grey')
+    _quad(part, (outer[-1], inner[-1], lower_inner[-1], lower_outer[-1]), 'cab_desk_grey')
+
+
+def _cab_lining(parts, interior, side_path):
+    """Join the replacement desk to the original curved jambs and window sills."""
+    lining = _part('interior_cab_lining')
+    parts.append(lining)
+    # Exact retained sill/jamb vertices, ordered from the side window toward
+    # the windscreen. The source is slightly asymmetric, so do not mirror it.
+    contours = ((719, 715, 716, 672, 3093, 695, 3091, 3094),
+                (635, 633, 634, 966, 965, 967, 968, 969))
+    front_joins = []
+    for side, indices in zip((-1, 1), contours):
+        outer = [interior['positions'][index] for index in indices]
+        inner = []
+        for x, y, z in outer:
+            # Meet the existing liner just inside its rounded top edge.
+            sample_z = max(side_path[-1][1] + .01, z)
+            for (ax, az), (bx, bz) in zip(side_path, side_path[1:]):
+                if bz <= sample_z <= az:
+                    t = (sample_z - az) / (bz - az)
+                    inner.append((side * (ax + t * (bx - ax) - .01), 1.908, sample_z))
+                    break
+            else:
+                raise ValueError('Cab sill no longer meets the replacement side lining')
+        _lining_strip(lining, outer, inner)
+        front_joins.append(inner[-1])
+    # A separate shallow apron closes the narrow gap behind the centre fascia
+    # and joins both corner returns to the lower windscreen ledge.
+    outer = [interior['positions'][index] for index in (3094, 663, 575, 3090, 969)]
+    inner = [front_joins[0], (-.62, 1.79, -11.0), (0, 1.79, -11.105),
+             (.62, 1.79, -10.95), front_joins[1]]
+    _lining_strip(lining, outer, inner)
+
+
 def remodel(parts, component_vertices):
     """Replace the complete welded desk and its old controls, retaining the cabin.
 
@@ -487,6 +542,10 @@ def remodel(parts, component_vertices):
                 1.06<interior['positions'][i][1]<2.11 and interior['positions'][i][2]<-9.85 for i,_,_ in corners):
             desk_faces.append(index)
     if len(desk_faces)!=310:raise ValueError(f'Source desk topology changed: {len(desk_faces)} faces')
+    # These small triangles belong to the adjoining window/windscreen ledges,
+    # despite sharing a vertex with the old desk. Keep their original UVs.
+    sill_faces = {913, 917, 940, 953, 1028, 1047}
+    desk_faces = [index for index in desk_faces if index not in sill_faces]
     removed_faces=set(desk_faces)|{i for i,face in enumerate(original_faces) if face[1][0][0] in removed}
     interior['faces']=[face for i,face in enumerate(original_faces) if i not in removed_faces]
     desk=_part('interior_cab_console');shell=_part('interior_cab_desk');parts.extend((desk,shell));panels=[]
@@ -507,6 +566,7 @@ def remodel(parts, component_vertices):
         path=[(side*x,z) for x,z in side_path]
         liner=[(x-.02,z) for x,z in path]+[(x+.02,z) for x,z in reversed(path)]
         _desk_prism(shell,liner,1.085,1.918,'cab_desk_grey',.005,.008)
+    _cab_lining(parts, interior, side_path)
     _desk_prism(shell,[(-1.16,-10.78),(-1.18,-9.88),(-.94,-9.88),(-.94,-10.36),(-1.04,-10.76)],
                 1.72,1.80,'cab_desk_grey',.018,.025)
     # Driver-side service covers and ventilation are recessed into the skirt.
@@ -558,6 +618,6 @@ def remodel(parts, component_vertices):
             'source_control_seeds':list(seeds),'source_vertices_removed':sorted(removed),
             'source_control_triangles_removed':sum(face[1][0][0] in removed for face in original_faces),
             'source_desk_face_indices_removed':desk_faces,
-            'desk':{'groups':['interior_cab_desk'],'panels':panels,'driver_eye':[0,2.44,-10.35],
+            'desk':{'groups':['interior_cab_desk','interior_cab_lining'],'panels':panels,'driver_eye':[0,2.44,-10.35],
                     'source_face_indices_removed':desk_faces,'countertop_y':1.80,
                     'coordinate_space':'source_before_body_scale'}}

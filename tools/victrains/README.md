@@ -48,8 +48,11 @@ fitted to the new console, with raised buttons, selector switches and an origina
 2048 x 2048 instrument atlas with fine lettering and numbered pressure gauges.
 A combined power/brake lever, emergency brake button and live digital
 speedometer in km/h retain their native cab behaviour. The cabin shell, windows,
-driver seat, telephone and partition are retained. Pressure gauges and auxiliary
-switches are visual details; speed and the two primary controls are live.
+driver seat, telephone and partition are retained. Shaped grey returns join the
+desk lining to the curved window surrounds and windscreen ledge, closing the
+gaps beneath both cab windows while preserving the original sill textures.
+Pressure gauges and auxiliary switches are visual details; speed and the two
+primary controls are live.
 
 The desk revision changes only resource-pack assets; it works with the Fabric
 1.20.1 JAR supplied with the preceding cab-controls update.
