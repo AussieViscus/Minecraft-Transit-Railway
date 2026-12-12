@@ -129,6 +129,7 @@ public final class Init implements Utilities {
 		REGISTRY.registerPacket(PacketSignalJunction.class, PacketSignalJunction::new);
 		REGISTRY.registerPacket(PacketSignalJunctionResponse.class, PacketSignalJunctionResponse::new);
 		REGISTRY.registerPacket(PacketLinkSignalJunction.class, PacketLinkSignalJunction::new);
+		REGISTRY.registerPacket(PacketUpdateCurveSpeedSign.class, PacketUpdateCurveSpeedSign::new);
 
 		// Register command
 		REGISTRY.registerCommand("mtr", commandBuilderMtr -> {

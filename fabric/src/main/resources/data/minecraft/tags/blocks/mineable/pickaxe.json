@@ -105,6 +105,8 @@
 		"mtr:signal_semaphore_1",
 		"mtr:signal_semaphore_2",
 		"mtr:signal_pole",
+		"mtr:curve_speed_sign",
+		"mtr:curve_speed_sign_pole",
 		"mtr:station_name_entrance",
 		"mtr:station_name_tall_block",
 		"mtr:station_name_tall_block_double_sided",

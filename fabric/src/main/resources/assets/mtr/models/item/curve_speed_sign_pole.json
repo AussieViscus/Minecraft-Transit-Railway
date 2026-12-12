@@ -1,0 +1,9 @@
+{
+	"parent": "mtr:block/curve_speed_sign_pole",
+	"display": {
+		"gui": {
+			"rotation": [ 15, 225, 0 ],
+			"scale": [ 1.4, 0.95, 1.4 ]
+		}
+	}
+}
