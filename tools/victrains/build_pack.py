@@ -29,6 +29,16 @@ def extract(archive: Path, destination: Path) -> None:
         source.extractall(root)
 
 
+def set_static_hcmt_displays(pack: Path) -> None:
+    for kind in ("tc", "dmp", "middle"):
+        path = pack / "assets/mtr/melbourne_hcmt" / f"interaction_{kind}.json"
+        properties = json.loads(path.read_text(encoding="utf-8"))
+        for part in properties["parts"]:
+            if part.get("displayType") == "DESTINATION" and part["names"] in (["cab_led"], ["side_led"]):
+                part["displayOptions"] = ["SINGLE_LINE"]
+        path.write_text(json.dumps(properties, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
 def package(directory: Path, output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -60,6 +70,7 @@ def main() -> None:
         ["git", "show", f"{BASE_REF}:{PACK_PATH}"], cwd=repo))
     pack = work / "pack"
     extract(base, pack)
+    set_static_hcmt_displays(pack)
     extract(source, work / "source")
     tools = Path(__file__).resolve().parent
     environment = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")

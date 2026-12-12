@@ -3,7 +3,8 @@
 The pack in `resourcepacksforgpt/MTR_VicTrains_RP.zip` adds three separately
 selectable VLocity carriages and adjusts the wheel spacing of Comeng, Siemens
 Nexas, X'Trapolis and HCMT to MTR's default rails. The earlier Melbourne train
-IDs and body dimensions are preserved.
+IDs and body dimensions are preserved. HCMT front and side destination LEDs
+show the destination or `Not in service` on a single line without scrolling.
 
 ## Using the pack
 
@@ -145,7 +146,7 @@ run it on a disposable checkout rather than including it in a clean-tree check.
 
 The pack validator checks resource references, OBJ groups/materials, interaction
 parts, diesel assignments, display roles, formation lengths up to 15 cars, and
-that the existing fleet differs from the original only in its bogie geometry.
+the existing fleet's dimensions and the expected bogie geometry changes.
 The integration tests check the actual exported ZIP against MTR's coordinate
 transforms, including door clearance, display faces, floors and reversed cars.
 Cab tests cover pivot placement and reversed-car animation, live speed displays,
