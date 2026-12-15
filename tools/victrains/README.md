@@ -3,34 +3,69 @@
 The pack in `resourcepacksforgpt/MTR_VicTrains_RP.zip` adds three separately
 selectable VLocity carriages and adjusts the wheel spacing of Comeng, Siemens
 Nexas, X'Trapolis and HCMT to MTR's default rails. The earlier Melbourne train
-IDs and body dimensions are preserved.
+IDs and body dimensions are preserved. HCMT front and side destination LEDs
+show the destination or `Not in service` on a single line without scrolling.
 
 ## Using the pack
 
-Use the updated MTR build from `devbranch_gpt_VLocityTrain`. Enable the pack,
+Use the updated MTR build from `devbranch_gpt_VLocityTrain` with this pack;
+the current-route displays and reversed VLocity controller require the new JAR.
+The current build target is **Minecraft 1.20.1, Fabric**. Enable the pack,
 search for **VLocity** in the siding selector, and add **Front, Middle, Rear**.
 Repeat the complete sequence for 6, 9, 12, 15 or more cars. A three-car unit
 occupies approximately 69.840 blocks; the existing siding-length rules apply.
 There is a gangway between cars within a unit and a nose coupling between units.
 VLocity bodies and interiors are 7.5% wider and taller than the source model.
-Their length, floor height, bogie geometry and bogie positions are unchanged.
+The entire train is raised 0.252391 blocks to put its wheel treads on the default
+3D rail heads, leaving about 0.079 blocks of clearance under the cab nose.
+Floors, doors, gangways and displays move with the body. Carriage length, wheel
+diameters, gauge and longitudinal bogie positions are unchanged.
 
-All three cars reference the built-in `iet_diesel` sound profile. Exterior side
-boards show the service destination; the cab noses have no display. Interior
+All three cars reference the built-in `iet_diesel` sound profile. Exactly one
+exterior PID on each side shows a static service destination from behind the first
+fixed saloon window near the forward vestibule. Both cab carriages use their
+cab end, including the rear carriage; the cab noses have no display.
+`CURRENT_ROUTE_DESTINATION` uses only the active route's destination (normally
+its terminus, respecting any configured destination override), and shows
+`Not in service` off-route or without current route data. It never borrows a
+previous or next route's destination and does not scroll. Interior
 boards use `NEXT_STATION_VLINE` to scroll `The next station is StationName`,
-then hold the station name still
-at a scheduled station until departure. A stop at a signal does not count as a
+then hold the station name still at a scheduled station until departure.
+A stop at a signal does not count as a
 station stop. Missing route data displays `Not in service`.
+The source model's old baked destination inserts are restored to window glass
+so they do not leave duplicate displays; other body decals are preserved.
 
-Interior text uses enlarged versions of the supplied model's original
-roof-mounted PID units, at their original locations, with a working screen on
-each side. The earlier added interior boards are removed. After replacing a
-previous pack, restart Minecraft so existing trains refresh cached text sizes.
+Interior text uses the supplied model's original roof-mounted PID units, with
+screens about 23% wider and 25% shorter than the previous pack and a working
+screen on each side. Slim central brackets retain their roof attachments while
+keeping the wider housings below the ceiling light strips. The earlier added
+interior boards are removed. After replacing a previous pack, restart Minecraft
+so existing trains refresh cached text sizes.
+
+The dashboard has a fully rebuilt desk, including its top, front and back,
+side supports and driver knee recess. The existing instrument panel models are
+fitted to the new console, with raised buttons, selector switches and an original
+2048 x 2048 instrument atlas with fine lettering and numbered pressure gauges.
+A combined power/brake lever, emergency brake button and live digital
+speedometer in km/h retain their native cab behaviour. The cabin shell, windows,
+driver seat, telephone and partition are retained. Shaped grey returns join the
+desk lining to the curved window surrounds and windscreen ledge, closing the
+gaps beneath both cab windows while preserving the original sill textures.
+Pressure gauges and auxiliary switches are visual details; speed and the two
+primary controls are live.
+
+The desk revision changes only resource-pack assets; it works with the Fabric
+1.20.1 JAR supplied with the preceding cab-controls update.
 
 Cab boarding uses the normal matching depot key on a manual-enabled service,
-or the creative driver key. The original detailed cab and closed partition are
-retained, with continuous floor coverage allowing the player to walk through.
-This uses existing MTR access behavior, without a separate cab permission system.
+or the creative driver key. As with the HCMT, use MTR's driving keys: **Up**
+increases power and **Down** reduces power/applies braking. Down beyond B7 selects
+emergency braking (E); Up returns to service braking. The VLocity handle pulls
+toward the driver for power and pushes forward for braking. Its red emergency
+button depresses at E. These controls follow keyboard driving inputs rather than
+mouse clicks. Only the leading cab's controls animate; inactive cabs stay neutral.
+Continuous floor coverage still allows walking through the closed partition.
 
 ## Rebuilding
 
@@ -53,7 +88,7 @@ Blender's bundled Python executable can run the ordinary Python steps too.
 The pipeline exports evaluated geometry, integrates native MTR interaction and
 display models, calibrates wheel spacing, validates references and formations,
 and creates a ZIP with stable entry order and timestamps. It preserves supplied
-UVs and diffuse textures, including the authored cab, and simplifies only
+UVs and diffuse textures outside the rebuilt driver desk, and simplifies only
 repeated seat and bogie details. No Blender preferences are changed.
 
 The source is metre-scale. The exporter converts its X-longitudinal/Z-up axes
@@ -62,12 +97,14 @@ to MTR's negative-Z-forward/Y-up physical axes. OBJ output includes the extra
 Blockbench interaction models. Bogie widths use measured wheel tread
 centres, not overall suspension-frame bounds. The VLocity source already has
 narrow wheels and therefore needs a small outward calibration; the other four
-fleets need inward scaling. Existing wheel diameters, wheelbases and vertical
-coordinates are unchanged. The target is the default rail's **lateral spacing**;
-this does not alter the differing heights of MTR's 2D and 3D rail models.
+fleets need inward scaling. Existing wheel diameters and wheelbases are unchanged.
+VLocity's tread height is calibrated to the default **3D** rail head at Y=0.264280;
+MTR's flat 2D rails have a different height. The other fleets retain their vertical
+coordinates.
 VLocity alone receives a further 1.075 scale in physical X and Y, around its
 boarding floor, with no Z scaling. Interaction floors, gangways, doors and
 display coordinates follow that enlargement; the separate bogie export does not.
+After scaling, both the body and bogies receive the same vertical translation.
 
 Doorway interaction surfaces are at floor height: MTR samples platform blocks
 around their top face to decide which visual doors can open. Full-height door
@@ -93,9 +130,12 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 ```text
 python -B -m unittest discover -s tools/victrains -p "test_*.py"
 python -B tools/victrains/test_integrate_vlocity.py --pack resourcepacksforgpt/MTR_VicTrains_RP.zip
+python -B tools/victrains/test_vlocity_cab.py --pack resourcepacksforgpt/MTR_VicTrains_RP.zip
 python -B tools/victrains/validate_pack.py --pack build/vlocity/pack --base /path/to/original/MTR_VicTrains_RP.zip --repo . --report build/vlocity/validation.json
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_displays.py -- --source "/path/to/source/Vline Sketchfab.blend"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_cab_geometry.py -- --source "/path/to/source/Vline Sketchfab.blend"
 ./gradlew fabric:test --tests org.mtr.mod.data.VLineDisplayStateTest -PminecraftVersion=1.20.1
+./gradlew fabric:test --tests org.mtr.mod.resource.CurrentRouteDestinationTest --tests org.mtr.mod.resource.CabControlTest --tests org.mtr.core.data.VehicleCabControlsTest -PminecraftVersion=1.20.1
 ```
 
 Quote the complete `-PminecraftVersion=1.20.1` argument when using PowerShell.
@@ -106,9 +146,14 @@ run it on a disposable checkout rather than including it in a clean-tree check.
 
 The pack validator checks resource references, OBJ groups/materials, interaction
 parts, diesel assignments, display roles, formation lengths up to 15 cars, and
-that the existing fleet differs from the original only in its bogie geometry.
+the existing fleet's dimensions and the expected bogie geometry changes.
 The integration tests check the actual exported ZIP against MTR's coordinate
 transforms, including door clearance, display faces, floors and reversed cars.
+Cab tests cover pivot placement and reversed-car animation, live speed displays,
+and actual native driving inputs through power, service braking and emergency.
+Blender cab checks also verify enclosed desk geometry, support behind every
+panel, driver sightlines and lever clearance at every driving notch, while
+preserving every source face, UV and normal outside the replaced desk.
 Door regressions also reproduce the original failed platform scan and check
 both sides, carriage directions and boarding heights. The Blender display
 checks verify the original roof attachments, preservation of other interior
@@ -128,10 +173,14 @@ exported geometry and appearance but do not replace these gameplay checks.
 
 ## Provenance
 
-VLocity model and textures: user-supplied Blender archive. The original cab's
-instruments, seats, controls and partition are retained. Existing Victorian
+VLocity model and textures: user-supplied Blender archive. The cabin, seats,
+telephone and partition are retained; the desk shell, dashboard instrument
+artwork and control geometry are generated by `vlocity_cab.py`. The visual layout is informed by the
+[ATSB's VLocity console description](https://www.atsb.gov.au/investigations/ro-2014-016)
+and [Marcus Wong's control-desk photograph](https://railgallery.wongm.com/vline-carriage-interiors/F139_5908.JPG.html);
+reference photographs are not included in the pack. Existing Victorian
 pack attribution remains in its `readme.txt`. The original interior PID housings
-are enlarged while preserving their roof attachments. Side destination boards
+are resized while preserving their roof attachments. Recessed side destination boards
 and MTR interaction definitions are generated by these tools. The output includes
 `victrains-build.json` and the VLocity `export-report.json` with source hashes,
 dimensions, triangle counts and gauge measurements.

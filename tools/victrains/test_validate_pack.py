@@ -36,7 +36,7 @@ class ValidatePackTest(unittest.TestCase):
             {"names": ["floors"], "positionDefinitions": ["pose"], "type": "FLOOR"},
             {"names": ["doorways"], "positionDefinitions": ["pose"], "type": "DOORWAY"},
             {"names": ["next"], "positionDefinitions": ["pose"], "type": "DISPLAY", "displayType": "NEXT_STATION_VLINE", "displayColor": "FF9900", "displayDefaultText": "Not in service", "displayOptions": ["SCROLL_NORMAL"], "renderStage": "INTERIOR"},
-            {"names": ["destination"], "positionDefinitions": ["pose"], "type": "DISPLAY", "displayType": "DESTINATION", "displayColor": "FF9900", "displayDefaultText": "Not in service", "renderStage": "EXTERIOR"},
+            {"names": ["destination"], "positionDefinitions": ["pose"], "type": "DISPLAY", "displayType": "CURRENT_ROUTE_DESTINATION", "displayColor": "FF9900", "displayDefaultText": "Not in service", "renderStage": "EXTERIOR"},
         ]
         self.write("assets/mtr/vline_vlocity/interaction.json", {"parts": parts})
         shell = {"modelResource": "mtr:vline_vlocity/body.obj", "textureResource": "mtr:vline_vlocity/body.png", "modelPropertiesResource": "mtr:vline_vlocity/shell.json", "positionDefinitionsResource": "mtr:vline_vlocity/pose.json"}
@@ -121,6 +121,14 @@ class ValidatePackTest(unittest.TestCase):
         props["parts"][2]["displayType"] = "NEXT_STATION"
         path.write_text(json.dumps(props), encoding="utf-8")
         with self.assertRaisesRegex(ValidationError, "Missing destination/next-station board roles"):
+            self.validate()
+
+    def test_scrolling_exterior_destination_is_rejected(self):
+        path = self.assets / "interaction.json"
+        props = json.loads(path.read_text())
+        props["parts"][3]["displayOptions"] = ["SCROLL_NORMAL"]
+        path.write_text(json.dumps(props), encoding="utf-8")
+        with self.assertRaisesRegex(ValidationError, "Exterior destination must remain static"):
             self.validate()
 
     def test_bogie_outside_body_is_rejected(self):

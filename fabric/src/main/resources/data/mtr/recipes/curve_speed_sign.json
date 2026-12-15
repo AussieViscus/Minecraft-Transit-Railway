@@ -1,0 +1,21 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		"IYI",
+		" P "
+	],
+	"key": {
+		"I": {
+			"tag": "c:iron_ingots"
+		},
+		"Y": {
+			"tag": "c:yellow_dyes"
+		},
+		"P": {
+			"item": "mtr:curve_speed_sign_pole"
+		}
+	},
+	"result": {
+		"item": "mtr:curve_speed_sign"
+	}
+}

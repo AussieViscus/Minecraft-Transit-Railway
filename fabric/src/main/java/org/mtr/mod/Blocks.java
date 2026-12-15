@@ -131,6 +131,8 @@ public final class Blocks {
 		SIGNAL_SEMAPHORE_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_1"), () -> new Block(new BlockSignalSemaphore1(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_SEMAPHORE_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_2"), () -> new Block(new BlockSignalSemaphore2(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_pole"), () -> new Block(new BlockStationColorPole(false)), CreativeModeTabs.RAILWAY_FACILITIES);
+		CURVE_SPEED_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign"), () -> new Block(new BlockCurveSpeedSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
+		CURVE_SPEED_SIGN_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign_pole"), () -> new Block(new BlockCurveSpeedSignPole(createDefaultBlockSettings(false))), CreativeModeTabs.RAILWAY_FACILITIES);
 
 		// name
 		STATION_NAME_ENTRANCE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "station_name_entrance"), () -> new Block(new BlockStationNameEntrance(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
@@ -368,6 +370,8 @@ public final class Blocks {
 	public static final BlockRegistryObject SIGNAL_LIGHT_4_ASPECT_2;
 	public static final BlockRegistryObject VICTORIAN_SIGNAL_EXTENSION;
 	public static final BlockRegistryObject SIGNAL_POLE;
+	public static final BlockRegistryObject CURVE_SPEED_SIGN;
+	public static final BlockRegistryObject CURVE_SPEED_SIGN_POLE;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_1;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_2;
 	public static final BlockRegistryObject STATION_COLOR_ANDESITE;
