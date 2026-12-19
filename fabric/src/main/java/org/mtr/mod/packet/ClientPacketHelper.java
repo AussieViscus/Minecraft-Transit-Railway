@@ -7,6 +7,7 @@ import org.mtr.mapping.mapper.ScreenExtension;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.*;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.data.ApproachSpeedOptions;
 import org.mtr.mod.data.SignalPaths;
 import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalRouteSource;
@@ -109,6 +110,13 @@ public final class ClientPacketHelper {
 			((SignalJunctionScreen) current.data).update(requestId, paths, names, rejected);
 		} else if (current != null && current.data instanceof RailModifierScreen) {
 			((RailModifierScreen) current.data).junctionUpdated(requestId, paths, names, copied);
+		}
+	}
+
+	public static void updateApproachSpeed(long requestId, ApproachSpeedOptions options, boolean rejected) {
+		final Screen current = MinecraftClient.getInstance().getCurrentScreenMapped();
+		if (current != null && current.data instanceof ApproachSpeedScreen) {
+			((ApproachSpeedScreen) current.data).update(requestId, options, rejected);
 		}
 	}
 

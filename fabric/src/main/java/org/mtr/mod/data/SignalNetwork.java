@@ -98,6 +98,17 @@ public final class SignalNetwork {
 		simulator.run(task);
 	}
 
+	/** Only access the selected rail on the simulator thread. */
+	@Nullable
+	public Rail approachRail(Position from, Position to) {
+		final Rail rail = Data.tryGet(simulator.positionsToRail, from, to);
+		return isOutgoingTrainRail(rail, from) && rail.canHaveApproachSpeeds() ? rail : null;
+	}
+
+	public void refreshApproachSpeeds() {
+		simulator.sidings.forEach(Siding::refreshApproachSpeeds);
+	}
+
 	public List<Position> getOutgoingTrainExits(Position junction) {
 		final Map<Position, Rail> rails = simulator.positionsToRail.get(junction);
 		final List<Position> exits = new ObjectArrayList<>();

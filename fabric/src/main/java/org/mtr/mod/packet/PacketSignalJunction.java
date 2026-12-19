@@ -98,7 +98,7 @@ public final class PacketSignalJunction extends PacketHandler {
 		final World world = player.getEntityWorld();
 		if (operation < READ || operation > RENAME_EXIT || !dimension.equals(Init.getWorldId(world)) ||
 				!SignalProfiles.isRouteColor(expectedColor) || !SignalProfiles.isRouteColor(newColor)) return;
-		final ItemStack brush = editingBrush(player, world);
+		final ItemStack brush = editingBrush(player, world, junction);
 		final SignalNetwork network = Init.getSignalNetwork(world);
 		if (brush == null || network == null) {
 			reply(player, SignalPaths.MISSING, SignalPathNames.EMPTY, false, true);
@@ -109,7 +109,7 @@ public final class PacketSignalJunction extends PacketHandler {
 			if (operation == COPY && endpoint != null) {
 				final SignalPaths paths = network.getSignalPaths(null, 0, new IntAVLTreeSet(), node, endpoint, false, Collections.emptyMap());
 				server.execute(() -> {
-					final ItemStack current = editingBrush(player, world);
+					final ItemStack current = editingBrush(player, world, junction);
 					final boolean copy = current != null && current.data == brush.data && !paths.missing && !paths.colors.isEmpty();
 					if (copy) SignalJunctions.remember(current, world, junction, Init.positionToBlockPos(endpoint));
 					final SignalPathNames names = copy ? SignalPathNames.snapshot(SignalJunctions.get(player.getServerWorld()), junction, paths.colors.keySet(), null) : SignalPathNames.EMPTY;
@@ -119,7 +119,7 @@ public final class PacketSignalJunction extends PacketHandler {
 			}
 			final SignalPaths live = network.getSignalPaths(null, 0, new IntAVLTreeSet(), node, null, false, Collections.emptyMap());
 			server.execute(() -> {
-				final ItemStack current = editingBrush(player, world);
+				final ItemStack current = editingBrush(player, world, junction);
 				if (current == null || current.data != brush.data) {
 					reply(player, SignalPaths.MISSING, SignalPathNames.EMPTY, false, true);
 					return;
@@ -146,7 +146,7 @@ public final class PacketSignalJunction extends PacketHandler {
 	}
 
 	@Nullable
-	private ItemStack editingBrush(ServerPlayerEntity player, World world) {
+	static ItemStack editingBrush(ServerPlayerEntity player, World world, BlockPos junction) {
 		if (player.isSpectator() || player.getEntityWorld().data != world.data || !world.isRegionLoaded(junction, junction) ||
 				player.getBlockPos().getManhattanDistance(new Vector3i(junction.data)) > 12) return null;
 		final PlayerEntity editor = new PlayerEntity(player.data);

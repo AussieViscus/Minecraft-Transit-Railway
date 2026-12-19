@@ -271,13 +271,13 @@ class TrainSpeedLimitTest {
 		boat.assertMovement(EIGHTY, 50 + 50 * EIGHTY);
 	}
 
-	private static final class TestVehicle extends Vehicle {
+	static final class TestVehicle extends Vehicle {
 
 		private TestVehicle(TransportMode mode, Data data, double front, double initialSpeed) {
 			this(vehicleData(), mode, data, front, initialSpeed);
 		}
 
-		private TestVehicle(VehicleExtraData extraData, TransportMode mode, Data data, double front, double initialSpeed) {
+		TestVehicle(VehicleExtraData extraData, TransportMode mode, Data data, double front, double initialSpeed) {
 			super(extraData, null, mode, data);
 			railProgress = front;
 			speed = initialSpeed;
@@ -289,13 +289,13 @@ class TrainSpeedLimitTest {
 			assertEquals(expectedFront, railProgress, 1E-10);
 		}
 
-		private void setDriver(UUID driver, boolean toggleAto) {
+		void setDriver(UUID driver, boolean toggleAto) {
 			final ObjectArrayList<VehicleRidingEntity> riders = new ObjectArrayList<>();
 			riders.add(new VehicleRidingEntity(driver, 0, 0, 0, 0, false, true, false, false, false, toggleAto, false));
 			updateRidingEntities(riders);
 		}
 
-		private double getSpeed() {
+		double getSpeed() {
 			return speed;
 		}
 	}
