@@ -35,15 +35,15 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension buttonStyleFlip;
 	private final ButtonWidgetExtension buttonRouteMarker;
 	@Nullable
-	private final ButtonWidgetExtension buttonCopyJunction;
+	private ButtonWidgetExtension buttonCopyJunction;
 	@Nullable
-	private final ButtonWidgetExtension buttonManualLabels;
-	private final MutableText approachText;
+	private ButtonWidgetExtension buttonManualLabels;
+	private MutableText approachText;
 	private MutableText copyHint;
 	private long pendingCopy, pendingNames;
 	private String junctionTitle = "";
-	@Nullable private final BlockPos junction;
-	@Nullable private final String dimension;
+	@Nullable private BlockPos junction;
+	@Nullable private String dimension;
 	private final ButtonWidgetExtension buttonMinus2;
 	private final ButtonWidgetExtension buttonMinus1;
 	private final ButtonWidgetExtension buttonMinus0;
@@ -55,12 +55,10 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final MutableText styleText = TranslationProvider.GUI_MTR_RAIL_STYLES.getMutableText();
 	private final MutableText radiusText = TranslationProvider.GUI_MTR_RAIL_RADIUS.getMutableText();
 	private final int xStart;
+	// MAGIC's RailModifierScreenMixin shadows this field to align its tilt controls.
+	private final int buttonsWidth;
 
 	public RailModifierScreen(String railId) {
-		this(railId, null);
-	}
-
-	public RailModifierScreen(String railId, @Nullable BlockPos node) {
 		super();
 		rail = MinecraftClientData.getInstance().railIdMap.get(railId);
 		shape = rail == null ? Rail.Shape.QUADRATIC : rail.railMath.getShape();
@@ -102,13 +100,25 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 				MinecraftClient.getInstance().openScreen(null);
 			}
 		});
+		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
+		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
+		buttonMinus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-0.1"), button -> update(radius - 0.1, true));
+		buttonPlus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+0.1"), button -> update(radius + 0.1, true));
+		buttonPlus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+1"), button -> update(radius + 1, true));
+		buttonPlus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+10"), button -> update(radius + 10, true));
+		textFieldRadius = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 256, TextCase.DEFAULT, "[^\\d\\.]", "0");
+		xStart = Math.max(GraphicsHolder.getTextWidth(shapeText), GraphicsHolder.getTextWidth(radiusText)) + TEXT_PADDING * 2;
+		buttonsWidth = Math.min(MinecraftClient.getInstance().getWindow().getScaledWidth() - xStart - TEXT_PADDING,
+				SQUARE_SIZE * 12 + GraphicsHolder.getTextWidth(styleText) + TEXT_PADDING * 2);
+	}
+
+	public RailModifierScreen(String railId, @Nullable BlockPos node) {
+		// Run the original constructor so add-ons can initialise their rail-specific state.
+		this(railId);
 		final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
 		junction = node;
 		dimension = world == null ? null : Init.getWorldId(new World(world.data));
-		if (node == null || rail == null || world == null) {
-			buttonCopyJunction = buttonManualLabels = null;
-			approachText = null;
-		} else {
+		if (node != null && rail != null && world != null) {
 			final Position start = Init.blockPosToPosition(node);
 			final Position end = start.equals(rail.getPosition1()) ? rail.getPosition2() : rail.getPosition1();
 			final boolean inbound = rail.getSpeedLimitMetersPerMillisecond(end) > 0;
@@ -120,33 +130,25 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 			buttonManualLabels = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.mtr.signal_brush_manual"),
 					button -> MinecraftClient.getInstance().openScreen(new Screen(new SignalJunctionScreen(this, dimension, node, end, inbound))));
 		}
-		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
-		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
-		buttonMinus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-0.1"), button -> update(radius - 0.1, true));
-		buttonPlus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+0.1"), button -> update(radius + 0.1, true));
-		buttonPlus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+1"), button -> update(radius + 1, true));
-		buttonPlus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+10"), button -> update(radius + 10, true));
-		textFieldRadius = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 256, TextCase.DEFAULT, "[^\\d\\.]", "0");
-		xStart = Math.max(GraphicsHolder.getTextWidth(shapeText), GraphicsHolder.getTextWidth(radiusText)) + TEXT_PADDING * 2;
 	}
 
 	@Override
 	protected void init2() {
 		super.init2();
 
-		final int buttonsWidth = Math.min(width - xStart - TEXT_PADDING, SQUARE_SIZE * 12 + GraphicsHolder.getTextWidth(styleText) + TEXT_PADDING * 2);
-		final int styleWidth = Math.min(60, (buttonsWidth - GraphicsHolder.getTextWidth(styleText) - 2 * TEXT_PADDING) / 4);
+		final int rowWidth = Math.min(width - xStart - TEXT_PADDING, buttonsWidth);
+		final int styleWidth = Math.min(60, (rowWidth - GraphicsHolder.getTextWidth(styleText) - 2 * TEXT_PADDING) / 4);
 		IDrawing.setPositionAndWidth(buttonShape, xStart, 0, styleWidth * 2);
-		IDrawing.setPositionAndWidth(buttonStyle, xStart + buttonsWidth - 2 * styleWidth, 0, styleWidth);
-		IDrawing.setPositionAndWidth(buttonStyleFlip, xStart + buttonsWidth - styleWidth, 0, styleWidth);
+		IDrawing.setPositionAndWidth(buttonStyle, xStart + rowWidth - 2 * styleWidth, 0, styleWidth);
+		IDrawing.setPositionAndWidth(buttonStyleFlip, xStart + rowWidth - styleWidth, 0, styleWidth);
 		IDrawing.setPositionAndWidth(buttonRouteMarker, TEXT_PADDING, height - SQUARE_SIZE - TEXT_PADDING, SQUARE_SIZE * 8);
-		final int stepWidth = Math.min(40, (buttonsWidth - 54) / 6);
+		final int stepWidth = Math.min(40, (rowWidth - 54) / 6);
 		final ButtonWidgetExtension[] steps = {buttonMinus2, buttonMinus1, buttonMinus0, buttonPlus0, buttonPlus1, buttonPlus2};
 		for (int i = 0; i < steps.length; i++) {
-			final int offset = i < 3 ? i * stepWidth : buttonsWidth - (6 - i) * stepWidth;
+			final int offset = i < 3 ? i * stepWidth : rowWidth - (6 - i) * stepWidth;
 			IDrawing.setPositionAndWidth(steps[i], xStart + offset, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, stepWidth);
 		}
-		IDrawing.setPositionAndWidth(textFieldRadius, 0, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, buttonsWidth - 6 * stepWidth - TEXT_FIELD_PADDING);
+		IDrawing.setPositionAndWidth(textFieldRadius, 0, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, rowWidth - 6 * stepWidth - TEXT_FIELD_PADDING);
 
 		addChild(new ClickableWidget(buttonShape));
 		addChild(new ClickableWidget(buttonStyle));
