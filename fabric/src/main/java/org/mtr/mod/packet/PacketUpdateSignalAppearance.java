@@ -1,18 +1,20 @@
 package org.mtr.mod.packet;
 
 import org.mtr.mapping.holder.*;
+import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mapping.registry.PacketHandler;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
-import org.mtr.mod.Items;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.data.SignalAppearance;
 import org.mtr.mod.data.SignalAppearance.Layout;
+import org.mtr.mod.data.SignalBrush;
+import org.mtr.mod.data.SignalJunctions;
 import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.generated.lang.TranslationProvider;
-import org.mtr.mod.item.ItemBrush;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 
 public class PacketUpdateSignalAppearance extends PacketHandler {
 
@@ -24,6 +26,7 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 	private static final int VR_CAUTION_DEFAULTS = -6;
 	private static final int VR_CAUTION_COLORS = -7;
 	private static final int FACE_PROFILE = -8;
+	private static final int CHECKED_PROFILE = -9;
 	private static final int REMOVE = 0, DEFAULTS = 1, CUSTOM = 2;
 
 	private final BlockPos pos;
@@ -34,6 +37,9 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 	@Nullable
 	private final SignalAppearance appearance;
 	private final boolean remove;
+	private final long token;
+	private final boolean expectedOverride;
+	@Nullable private final SignalAppearance expected;
 
 	public PacketUpdateSignalAppearance(BlockPos pos, SignalAppearance appearance) {
 		this(pos, false, SignalProfiles.DEFAULT_ROUTE, appearance.layout, appearance, appearance.layout == Layout.VR_INDICATOR);
@@ -44,13 +50,27 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 	}
 
 	private PacketUpdateSignalAppearance(BlockPos pos, boolean back, int routeColor, Layout layout, @Nullable SignalAppearance appearance, boolean scoped) {
+		this(pos, back, routeColor, layout, appearance, scoped, 0, false, null);
+	}
+
+	private PacketUpdateSignalAppearance(BlockPos pos, boolean back, int routeColor, Layout layout, @Nullable SignalAppearance appearance, boolean scoped,
+										 long token, boolean expectedOverride, @Nullable SignalAppearance expected) {
 		this.pos = pos;
 		this.back = back;
 		this.routeColor = routeColor;
 		this.layout = layout;
 		this.appearance = appearance;
 		this.scoped = scoped;
+		this.token = token;
+		this.expectedOverride = expectedOverride;
+		this.expected = expected;
 		remove = appearance == null;
+	}
+
+	public static PacketUpdateSignalAppearance edit(BlockPos pos, boolean back, int routeColor, SignalProfiles original, @Nullable SignalAppearance edited, long token) {
+		final SignalAppearance before = original.get(routeColor);
+		if (edited != null && edited.layout != before.layout) throw new IllegalArgumentException("Incompatible layout");
+		return new PacketUpdateSignalAppearance(pos, back, routeColor, before.layout, edited, true, token, original.hasOverride(routeColor), before);
 	}
 
 	public static PacketUpdateSignalAppearance remove(BlockPos pos, boolean back, int routeColor, Layout layout) {
@@ -61,12 +81,19 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 		pos = BlockPos.fromLong(buffer.readLong());
 		final boolean customized = buffer.readBoolean();
 		final int marker = customized ? buffer.readInt() : 0;
-		scoped = customized && marker == FACE_PROFILE;
+		scoped = marker == FACE_PROFILE || marker == CHECKED_PROFILE;
+		token = marker == CHECKED_PROFILE ? buffer.readLong() : 0;
+		expectedOverride = marker == CHECKED_PROFILE && buffer.readBoolean();
 		if (scoped) {
 			back = buffer.readBoolean();
 			routeColor = buffer.readInt();
 			final int type = buffer.readInt();
 			layout = type >= 0 && type < Layout.values().length ? Layout.values()[type] : null;
+			if (marker == CHECKED_PROFILE && layout != null && buffer.readBoolean()) {
+				final int[] previous = new int[buffer.readBoolean() ? layout.encodedSize() : 0];
+				for (int i = 0; i < previous.length; i++) previous[i] = buffer.readInt();
+				expected = layout.decode(previous);
+			} else expected = null;
 			final int operation = buffer.readInt();
 			remove = operation == REMOVE;
 			if (layout != null && operation == CUSTOM) {
@@ -77,6 +104,7 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 				appearance = layout != null && operation == DEFAULTS ? layout.defaults : null;
 			}
 		} else {
+			expected = null;
 			back = false;
 			routeColor = SignalProfiles.DEFAULT_ROUTE;
 			remove = false;
@@ -112,10 +140,22 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 		buffer.writeLong(pos.asLong());
 		if (scoped) {
 			buffer.writeBoolean(true);
-			buffer.writeInt(FACE_PROFILE);
+			buffer.writeInt(token == 0 ? FACE_PROFILE : CHECKED_PROFILE);
+			if (token != 0) {
+				buffer.writeLong(token);
+				buffer.writeBoolean(expectedOverride);
+			}
 			buffer.writeBoolean(back);
 			buffer.writeInt(routeColor);
 			buffer.writeInt(layout.ordinal());
+			if (token != 0) {
+				buffer.writeBoolean(expected != null);
+				if (expected != null) {
+					final int[] data = expected.encode();
+					buffer.writeBoolean(data.length > 0);
+					for (int value : data) buffer.writeInt(value);
+				}
+			}
 			buffer.writeInt(remove ? REMOVE : appearance == layout.defaults ? DEFAULTS : CUSTOM);
 			if (appearance != null && appearance != layout.defaults) {
 				for (int value : appearance.encode()) buffer.writeInt(value);
@@ -137,12 +177,21 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 	public final void runServer(MinecraftServer server, ServerPlayerEntity player) {
 		final World world = player.getEntityWorld();
 		if (layout == null || (remove ? routeColor == SignalProfiles.DEFAULT_ROUTE : appearance == null) || !SignalProfiles.isRouteColor(routeColor)) return;
-		if (!world.isRegionLoaded(pos, pos) || !player.isHolding(Items.BRUSH.get()) || player.getBlockPos().getManhattanDistance(new Vector3i(pos.data)) > 12) return;
-		final BlockEntity entity = world.getBlockEntity(pos);
-		if (entity != null && entity.data instanceof ConfigurableSignalEntity) {
-			final ConfigurableSignalEntity signal = (ConfigurableSignalEntity) entity.data;
-			if ((!back || signal.isDoubleSided) && signal.getProfiles(back).get(SignalProfiles.DEFAULT_ROUTE).layout == layout) apply(player, signal, appearance);
+		if (player.isSpectator()) return;
+		final ConfigurableSignalEntity signal = PacketLinkSignalJunction.editingSignal(player, world, pos, back);
+		if (signal == null) return;
+		if (current(signal.getEditToken(), signal.getProfiles(back))) apply(player, signal, appearance);
+		else {
+			player.sendMessage(new Text(TextHelper.translatable("gui.mtr.signal_brush_stale").data), true);
+			signal.markDirty2(); // Undo optimistic edits on the client when another builder got there first.
 		}
+	}
+
+	boolean current(long identity, SignalProfiles profiles) {
+		// Older wire formats can still be decoded, but cannot bypass the editor's target checks.
+		return token != 0 && token == identity && profiles.get(routeColor).layout == layout &&
+				(this instanceof CopyToBrush || expected != null && profiles.hasOverride(routeColor) == expectedOverride &&
+						Arrays.equals(expected.encode(), profiles.get(routeColor).encode()));
 	}
 
 	protected void apply(ServerPlayerEntity player, ConfigurableSignalEntity signal, @Nullable SignalAppearance appearance) {
@@ -159,6 +208,10 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 			super(pos, back, routeColor, appearance);
 		}
 
+		public CopyToBrush(BlockPos pos, boolean back, int routeColor, SignalAppearance appearance, long token) {
+			super(pos, back, routeColor, appearance.layout, appearance, true, token, false, null);
+		}
+
 		public CopyToBrush(PacketBufferReceiver buffer) {
 			super(buffer);
 		}
@@ -166,9 +219,9 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 		@Override
 		protected void apply(ServerPlayerEntity player, ConfigurableSignalEntity signal, @Nullable SignalAppearance appearance) {
 			if (appearance == null) return;
-			final ItemStack mainHand = player.getMainHandStack();
-			final ItemStack brush = mainHand.getItem().data instanceof ItemBrush ? mainHand : player.getOffHandStack();
-			appearance.copyToBrush(brush.getOrCreateTag(), routeColor);
+			final ItemStack brush = SignalJunctions.heldBrush(new PlayerEntity(player.data));
+			if (brush == null) return;
+			SignalBrush.copyPath(brush.getOrCreateTag(), routeColor, appearance);
 			player.sendMessage(TranslationProvider.GUI_MTR_COPIED_BRUSH_APPEARANCE.getText(), true);
 		}
 	}

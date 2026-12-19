@@ -2,6 +2,7 @@ package org.mtr.mod.packet;
 
 import org.mtr.core.data.Position;
 import org.mtr.core.data.TransportMode;
+import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.registry.PacketHandler;
 import org.mtr.mapping.tool.PacketBufferReceiver;
@@ -10,44 +11,58 @@ import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.data.SignalJunctions;
 import org.mtr.mod.data.SignalNetwork;
+import org.mtr.mod.data.SignalPaths;
+import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalProfiles;
 
 import javax.annotation.Nullable;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 public final class PacketSignalJunction extends PacketHandler {
 
-	private static final int READ = 0, SET = 1, COPY = 2;
+	private static final int READ = 0, SET = 1, COPY = 2, RENAME_NODE = 3, RENAME_EXIT = 4;
+	private static long nextRequestId;
 	private final String dimension;
+	private final String expectedName, newName;
 	private final BlockPos junction;
-	private final long requestId;
+	public final long requestId;
 	private final int operation, expectedColor, newColor;
+	// The other end of the selected rail: incoming for COPY, outgoing for SET.
 	@Nullable
-	private final Position exit;
+	private final Position endpoint;
 
-	private PacketSignalJunction(String dimension, BlockPos junction, long requestId, int operation, @Nullable Position exit, int expectedColor, int newColor) {
+	private PacketSignalJunction(String dimension, BlockPos junction, int operation, @Nullable Position endpoint, int expectedColor, int newColor) {
+		this(dimension, junction, operation, endpoint, expectedColor, newColor, "", "");
+	}
+
+	private PacketSignalJunction(String dimension, BlockPos junction, int operation, @Nullable Position endpoint, int expectedColor, int newColor, String expectedName, String newName) {
+		this.expectedName = expectedName;
+		this.newName = newName;
 		this.dimension = dimension;
 		this.junction = junction;
-		this.requestId = requestId;
+		requestId = ++nextRequestId;
 		this.operation = operation;
-		this.exit = exit;
+		this.endpoint = endpoint;
 		this.expectedColor = expectedColor;
 		this.newColor = newColor;
 	}
 
-	public static PacketSignalJunction read(String dimension, BlockPos junction, long requestId) {
-		return new PacketSignalJunction(dimension, junction, requestId, READ, null, -1, -1);
+	public static PacketSignalJunction read(String dimension, BlockPos junction) {
+		return new PacketSignalJunction(dimension, junction, READ, null, -1, -1);
 	}
 
-	public static PacketSignalJunction copy(String dimension, BlockPos junction, long requestId) {
-		return new PacketSignalJunction(dimension, junction, requestId, COPY, null, -1, -1);
+	public static PacketSignalJunction copy(String dimension, BlockPos junction, Position approach) {
+		return new PacketSignalJunction(dimension, junction, COPY, approach, -1, -1);
 	}
 
-	public static PacketSignalJunction set(String dimension, BlockPos junction, long requestId, Position exit, int expectedColor, int newColor) {
-		return new PacketSignalJunction(dimension, junction, requestId, SET, exit, expectedColor, newColor);
+	public static PacketSignalJunction set(String dimension, BlockPos junction, Position exit, int expectedColor, int newColor) {
+		return new PacketSignalJunction(dimension, junction, SET, exit, expectedColor, newColor);
+	}
+
+	public static PacketSignalJunction rename(String dimension, BlockPos junction, @Nullable Position exit, String expected, String value) {
+		return new PacketSignalJunction(dimension, junction, exit == null ? RENAME_NODE : RENAME_EXIT, exit, -1, -1, expected, value);
 	}
 
 	public PacketSignalJunction(PacketBufferReceiver buffer) {
@@ -55,9 +70,11 @@ public final class PacketSignalJunction extends PacketHandler {
 		junction = BlockPos.fromLong(buffer.readLong());
 		requestId = buffer.readLong();
 		operation = buffer.readInt();
-		exit = operation == SET ? Init.blockPosToPosition(BlockPos.fromLong(buffer.readLong())) : null;
+		endpoint = operation == SET || operation == COPY || operation == RENAME_EXIT ? Init.blockPosToPosition(BlockPos.fromLong(buffer.readLong())) : null;
 		expectedColor = operation == SET ? buffer.readInt() : -1;
 		newColor = operation == SET ? buffer.readInt() : -1;
+		expectedName = operation >= RENAME_NODE ? buffer.readString() : "";
+		newName = operation >= RENAME_NODE ? buffer.readString() : "";
 	}
 
 	@Override
@@ -66,51 +83,71 @@ public final class PacketSignalJunction extends PacketHandler {
 		buffer.writeLong(junction.asLong());
 		buffer.writeLong(requestId);
 		buffer.writeInt(operation);
-		if (operation == SET && exit != null) {
-			buffer.writeLong(Init.positionToBlockPos(exit).asLong());
+		if (endpoint != null) buffer.writeLong(Init.positionToBlockPos(endpoint).asLong());
+		if (operation == SET) {
 			buffer.writeInt(expectedColor);
 			buffer.writeInt(newColor);
+		} else if (operation >= RENAME_NODE) {
+			buffer.writeString(expectedName);
+			buffer.writeString(newName);
 		}
 	}
 
 	@Override
 	public void runServer(MinecraftServer server, ServerPlayerEntity player) {
 		final World world = player.getEntityWorld();
-		if (operation < READ || operation > COPY || !dimension.equals(Init.getWorldId(world)) ||
+		if (operation < READ || operation > RENAME_EXIT || !dimension.equals(Init.getWorldId(world)) ||
 				!SignalProfiles.isRouteColor(expectedColor) || !SignalProfiles.isRouteColor(newColor)) return;
 		final ItemStack brush = editingBrush(player, world);
 		final SignalNetwork network = Init.getSignalNetwork(world);
 		if (brush == null || network == null) {
-			reply(player, Collections.emptyMap(), false);
+			reply(player, SignalPaths.MISSING, SignalPathNames.EMPTY, false, true);
 			return;
 		}
+		final Position node = Init.blockPosToPosition(junction);
 		network.run(() -> {
-			final List<Position> liveExits = network.getOutgoingTrainExits(Init.blockPosToPosition(junction));
+			if (operation == COPY && endpoint != null) {
+				final SignalPaths paths = network.getSignalPaths(null, 0, new IntAVLTreeSet(), node, endpoint, false, Collections.emptyMap());
+				server.execute(() -> {
+					final ItemStack current = editingBrush(player, world);
+					final boolean copy = current != null && current.data == brush.data && !paths.missing && !paths.colors.isEmpty();
+					if (copy) SignalJunctions.remember(current, world, junction, Init.positionToBlockPos(endpoint));
+					final SignalPathNames names = copy ? SignalPathNames.snapshot(SignalJunctions.get(player.getServerWorld()), junction, paths.colors.keySet(), null) : SignalPathNames.EMPTY;
+					reply(player, SignalPaths.MISSING, names, copy, !copy);
+				});
+				return;
+			}
+			final SignalPaths live = network.getSignalPaths(null, 0, new IntAVLTreeSet(), node, null, false, Collections.emptyMap());
 			server.execute(() -> {
 				final ItemStack current = editingBrush(player, world);
 				if (current == null || current.data != brush.data) {
-					reply(player, Collections.emptyMap(), false);
+					reply(player, SignalPaths.MISSING, SignalPathNames.EMPTY, false, true);
 					return;
 				}
 				final SignalJunctions state = SignalJunctions.get(player.getServerWorld());
 				final Map<Position, Integer> labels = state.getExits(junction);
 				final Map<Position, Integer> exits = new HashMap<>();
-				for (Position end : liveExits) exits.put(end, labels.getOrDefault(end, SignalProfiles.DEFAULT_ROUTE));
+				for (Position end : live.colors.keySet()) exits.put(end, labels.getOrDefault(end, SignalProfiles.DEFAULT_ROUTE));
 				// Only apply the edit to a live outgoing edge with the label the player actually saw.
-				if (operation == SET && exit != null && exits.containsKey(exit) && exits.get(exit) == expectedColor) {
-					state.setExit(junction, exit, newColor);
-					exits.put(exit, newColor);
+				boolean accepted = true;
+				if (operation == SET) {
+					accepted = endpoint != null && exits.containsKey(endpoint) && exits.get(endpoint) == expectedColor;
+					if (accepted) {
+						state.setExit(junction, endpoint, newColor);
+						exits.put(endpoint, newColor);
+					}
+				} else if (operation >= RENAME_NODE) {
+					accepted = state.rename(junction, endpoint, expectedName, newName, endpoint == null || exits.containsKey(endpoint));
 				}
-				final boolean copy = operation == COPY && exits.values().stream().anyMatch(color -> color != SignalProfiles.DEFAULT_ROUTE);
-				if (copy) SignalJunctions.remember(current, world, junction);
-				reply(player, exits, copy);
+				reply(player, new SignalPaths(live.colors, exits, live.shared, 0, live.missing),
+						SignalPathNames.snapshot(state, junction, null, null), false, !accepted);
 			});
 		});
 	}
 
 	@Nullable
 	private ItemStack editingBrush(ServerPlayerEntity player, World world) {
-		if (player.getEntityWorld().data != world.data || !world.isRegionLoaded(junction, junction) ||
+		if (player.isSpectator() || player.getEntityWorld().data != world.data || !world.isRegionLoaded(junction, junction) ||
 				player.getBlockPos().getManhattanDistance(new Vector3i(junction.data)) > 12) return null;
 		final PlayerEntity editor = new PlayerEntity(player.data);
 		final Block block = world.getBlockState(junction).getBlock();
@@ -118,7 +155,7 @@ public final class PacketSignalJunction extends PacketHandler {
 				SignalJunctions.heldBrush(editor) : null;
 	}
 
-	private void reply(ServerPlayerEntity player, Map<Position, Integer> exits, boolean copied) {
-		Init.REGISTRY.sendPacketToClient(player, new PacketSignalJunctionResponse(requestId, exits, copied));
+	private void reply(ServerPlayerEntity player, SignalPaths paths, SignalPathNames names, boolean copied, boolean rejected) {
+		Init.REGISTRY.sendPacketToClient(player, new PacketSignalJunctionResponse(requestId, paths, names, copied, rejected));
 	}
 }

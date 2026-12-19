@@ -76,8 +76,10 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 
 	@Override
 	public void onPlaced2(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
-		super.onPlaced2(world, pos, state, placer, stack);
-		if (world.isClient()) return;
+		if (world.isClient()) {
+			super.onPlaced2(world, pos, state, placer, stack);
+			return;
+		}
 		final BlockState[] previous = new BlockState[variant.extensionCount()];
 		for (int i = 0; i < previous.length; i++) {
 			final BlockPos other = pos.offset(variant.extensionDirection(), i + 1);
@@ -90,6 +92,9 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			}
 		}
 		extend(world, pos, previous);
+		// Only the successful item placement runs the root hook. Older assemblies also extend on load.
+		final BlockState root = world.getBlockState(pos);
+		if (root.isOf(new Block(this)) && isExtended(root)) super.onPlaced2(world, pos, root, placer, stack);
 	}
 
 	private static boolean isOutsideWorld(BlockState state) {
