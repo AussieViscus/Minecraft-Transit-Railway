@@ -13,6 +13,8 @@ import org.mtr.mod.InitClient;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.IGui;
+import org.mtr.mod.data.SignalPathNames;
+import org.mtr.mod.data.SignalPaths;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.packet.PacketSignalJunction;
 import org.mtr.mod.packet.PacketUpdateData;
@@ -25,7 +27,6 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 
 	private Rail.Shape shape;
 	private double radius;
-	private final int buttonsWidth;
 
 	private final Rail rail;
 	private final double maxRadius;
@@ -39,7 +40,10 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension buttonManualLabels;
 	private final MutableText approachText;
 	private MutableText copyHint;
-	private long pendingCopy;
+	private long pendingCopy, pendingNames;
+	private String junctionTitle = "";
+	@Nullable private final BlockPos junction;
+	@Nullable private final String dimension;
 	private final ButtonWidgetExtension buttonMinus2;
 	private final ButtonWidgetExtension buttonMinus1;
 	private final ButtonWidgetExtension buttonMinus0;
@@ -99,11 +103,12 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 			}
 		});
 		final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
+		junction = node;
+		dimension = world == null ? null : Init.getWorldId(new World(world.data));
 		if (node == null || rail == null || world == null) {
 			buttonCopyJunction = buttonManualLabels = null;
 			approachText = null;
 		} else {
-			final String dimension = Init.getWorldId(new World(world.data));
 			final Position start = Init.blockPosToPosition(node);
 			final Position end = start.equals(rail.getPosition1()) ? rail.getPosition2() : rail.getPosition1();
 			final boolean inbound = rail.getSpeedLimitMetersPerMillisecond(end) > 0;
@@ -113,7 +118,7 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 					button -> copyJunction(PacketSignalJunction.copy(dimension, node, end)));
 			buttonCopyJunction.active = inbound;
 			buttonManualLabels = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.mtr.signal_brush_manual"),
-					button -> MinecraftClient.getInstance().openScreen(new Screen(new SignalJunctionScreen(this, dimension, node, end))));
+					button -> MinecraftClient.getInstance().openScreen(new Screen(new SignalJunctionScreen(this, dimension, node, end, inbound))));
 		}
 		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
 		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
@@ -123,24 +128,25 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		buttonPlus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+10"), button -> update(radius + 10, true));
 		textFieldRadius = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 256, TextCase.DEFAULT, "[^\\d\\.]", "0");
 		xStart = Math.max(GraphicsHolder.getTextWidth(shapeText), GraphicsHolder.getTextWidth(radiusText)) + TEXT_PADDING * 2;
-		buttonsWidth = SQUARE_SIZE * 12 + GraphicsHolder.getTextWidth(styleText) + TEXT_PADDING * 2;
 	}
 
 	@Override
 	protected void init2() {
 		super.init2();
 
-		IDrawing.setPositionAndWidth(buttonShape, xStart, 0, SQUARE_SIZE * 6);
-		IDrawing.setPositionAndWidth(buttonStyle, xStart + buttonsWidth - SQUARE_SIZE * 6, 0, SQUARE_SIZE * 3);
-		IDrawing.setPositionAndWidth(buttonStyleFlip, xStart + buttonsWidth - SQUARE_SIZE * 3, 0, SQUARE_SIZE * 3);
+		final int buttonsWidth = Math.min(width - xStart - TEXT_PADDING, SQUARE_SIZE * 12 + GraphicsHolder.getTextWidth(styleText) + TEXT_PADDING * 2);
+		final int styleWidth = Math.min(60, (buttonsWidth - GraphicsHolder.getTextWidth(styleText) - 2 * TEXT_PADDING) / 4);
+		IDrawing.setPositionAndWidth(buttonShape, xStart, 0, styleWidth * 2);
+		IDrawing.setPositionAndWidth(buttonStyle, xStart + buttonsWidth - 2 * styleWidth, 0, styleWidth);
+		IDrawing.setPositionAndWidth(buttonStyleFlip, xStart + buttonsWidth - styleWidth, 0, styleWidth);
 		IDrawing.setPositionAndWidth(buttonRouteMarker, TEXT_PADDING, height - SQUARE_SIZE - TEXT_PADDING, SQUARE_SIZE * 8);
-		IDrawing.setPositionAndWidth(buttonMinus2, xStart, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(buttonMinus1, xStart + SQUARE_SIZE * 2, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(buttonMinus0, xStart + SQUARE_SIZE * 4, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(buttonPlus0, xStart + buttonsWidth - SQUARE_SIZE * 6, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(buttonPlus1, xStart + buttonsWidth - SQUARE_SIZE * 4, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(buttonPlus2, xStart + buttonsWidth - SQUARE_SIZE * 2, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(textFieldRadius, 0, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, buttonsWidth - SQUARE_SIZE * 12 - TEXT_FIELD_PADDING);
+		final int stepWidth = Math.min(40, (buttonsWidth - 54) / 6);
+		final ButtonWidgetExtension[] steps = {buttonMinus2, buttonMinus1, buttonMinus0, buttonPlus0, buttonPlus1, buttonPlus2};
+		for (int i = 0; i < steps.length; i++) {
+			final int offset = i < 3 ? i * stepWidth : buttonsWidth - (6 - i) * stepWidth;
+			IDrawing.setPositionAndWidth(steps[i], xStart + offset, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, stepWidth);
+		}
+		IDrawing.setPositionAndWidth(textFieldRadius, 0, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, buttonsWidth - 6 * stepWidth - TEXT_FIELD_PADDING);
 
 		addChild(new ClickableWidget(buttonShape));
 		addChild(new ClickableWidget(buttonStyle));
@@ -149,6 +155,9 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 			addChild(new ClickableWidget(buttonRouteMarker));
 		}
 		if (buttonCopyJunction != null && buttonManualLabels != null) {
+			final PacketSignalJunction read = PacketSignalJunction.read(dimension, junction);
+			pendingNames = read.requestId;
+			InitClient.REGISTRY_CLIENT.sendPacketToServer(read);
 			final int column = junctionWidth() / 2;
 			IDrawing.setPositionAndWidth(buttonCopyJunction, TEXT_PADDING, junctionY(), column - 1);
 			IDrawing.setPositionAndWidth(buttonManualLabels, TEXT_PADDING + column + 1, junctionY(), column - 1);
@@ -186,18 +195,19 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		guiDrawing.beginDrawingRectangle();
 		guiDrawing.drawRectangle(0, 0, width, shape == Rail.Shape.QUADRATIC ? SQUARE_SIZE : SQUARE_SIZE * 2 + TEXT_FIELD_PADDING, ARGB_BACKGROUND);
 		if (approachText != null) {
-			guiDrawing.drawRectangle(TEXT_PADDING, junctionY() - 2 * LINE_HEIGHT - TEXT_PADDING, TEXT_PADDING + junctionWidth(), junctionY(), ARGB_BACKGROUND);
+			guiDrawing.drawRectangle(TEXT_PADDING, junctionY() - 3 * LINE_HEIGHT - TEXT_PADDING, TEXT_PADDING + junctionWidth(), junctionY(), ARGB_BACKGROUND);
 		}
 		guiDrawing.finishDrawingRectangle();
 		super.render(graphicsHolder, mouseX, mouseY, delta);
 		graphicsHolder.drawText(shapeText, TEXT_PADDING, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		graphicsHolder.drawText(styleText, xStart + SQUARE_SIZE * 6 + TEXT_PADDING, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(styleText, xStart + buttonShape.getWidth2() + TEXT_PADDING, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		if (shape != Rail.Shape.QUADRATIC) {
 			graphicsHolder.drawText(radiusText, TEXT_PADDING, SQUARE_SIZE + TEXT_PADDING + TEXT_FIELD_PADDING / 2, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		}
 		if (approachText != null) {
 			final int centre = TEXT_PADDING + junctionWidth() / 2;
-			graphicsHolder.drawCenteredText(approachText, centre, junctionY() - 2 * LINE_HEIGHT - 3, ARGB_WHITE);
+			SignalPathText.line(graphicsHolder, junctionTitle, centre, junctionY() - 3 * LINE_HEIGHT - 3, junctionWidth(), 0xFFFFCF69);
+			SignalPathText.line(graphicsHolder, approachText.getString(), centre, junctionY() - 2 * LINE_HEIGHT - 3, junctionWidth(), ARGB_WHITE);
 			graphicsHolder.drawCenteredText(copyHint, centre, junctionY() - LINE_HEIGHT - 3, ARGB_LIGHT_GRAY);
 		}
 	}
@@ -217,7 +227,14 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		InitClient.REGISTRY_CLIENT.sendPacketToServer(packet);
 	}
 
-	public void junctionCopied(long requestId, boolean copied) {
+	public void junctionUpdated(long requestId, SignalPaths live, SignalPathNames names, boolean copied) {
+		if (requestId != pendingNames && requestId != pendingCopy) return;
+		if (names.node != null && names.node.equals(junction)) {
+			final String paths = names.exits.entrySet().stream().filter(entry -> copied || live.colors.containsKey(entry.getKey())).map(java.util.Map.Entry::getValue).sorted().collect(Collectors.joining(" / "));
+			junctionTitle = SignalPathText.compact(SignalPathText.named(names.junction, paths.isEmpty() ?
+					TextHelper.translatable("gui.mtr.signal_junction_title", junction.getX(), junction.getY(), junction.getZ()).getString() : paths), 55);
+		}
+		pendingNames = 0;
 		if (pendingCopy != requestId || buttonCopyJunction == null || buttonManualLabels == null) return;
 		pendingCopy = 0;
 		buttonCopyJunction.active = !copied;
@@ -234,7 +251,7 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private void update(double newRadius, boolean sendPacket) {
 		buttonShape.setMessage2((shape == Rail.Shape.QUADRATIC ? TranslationProvider.GUI_MTR_RAIL_SHAPE_QUADRATIC : TranslationProvider.GUI_MTR_RAIL_SHAPE_TWO_RADII).getText());
 		radius = Utilities.clamp(Utilities.round(newRadius, 2), 0, maxRadius);
-		textFieldRadius.setX2((shape == Rail.Shape.QUADRATIC ? width : xStart + SQUARE_SIZE * 6) + TEXT_FIELD_PADDING / 2);
+		textFieldRadius.setX2((shape == Rail.Shape.QUADRATIC ? width : xStart + buttonMinus0.getWidth2() * 3) + TEXT_FIELD_PADDING / 2);
 		buttonMinus2.setVisibleMapped(shape != Rail.Shape.QUADRATIC);
 		buttonMinus1.setVisibleMapped(shape != Rail.Shape.QUADRATIC);
 		buttonMinus0.setVisibleMapped(shape != Rail.Shape.QUADRATIC);

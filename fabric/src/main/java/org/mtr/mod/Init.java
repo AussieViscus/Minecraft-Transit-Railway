@@ -132,6 +132,14 @@ public final class Init implements Utilities {
 		REGISTRY.registerPacket(PacketUpdateCurveSpeedSign.class, PacketUpdateCurveSpeedSign::new);
 		REGISTRY.registerPacket(PacketSignalPaths.class, PacketSignalPaths::new);
 		REGISTRY.registerPacket(PacketSignalPathsResponse.class, PacketSignalPathsResponse::new);
+		REGISTRY.registerPacket(PacketSignalDiagnostics.class, PacketSignalDiagnostics::new);
+		REGISTRY.registerPacket(PacketSignalDiagnostics.Response.class, PacketSignalDiagnostics.Response::new);
+		REGISTRY.registerPacket(PacketSignalBrush.class, PacketSignalBrush::new);
+		REGISTRY.registerPacket(PacketSignalBrushResponse.class, PacketSignalBrushResponse::new);
+		REGISTRY.registerPacket(PacketSignalPresets.class, PacketSignalPresets::new);
+		REGISTRY.registerPacket(PacketSignalPresetsResponse.class, PacketSignalPresetsResponse::new);
+		REGISTRY.registerPacket(PacketSignalTemplates.class, PacketSignalTemplates::new);
+		REGISTRY.registerPacket(PacketSignalTemplates.Response.class, PacketSignalTemplates.Response::new);
 
 		// Register command
 		REGISTRY.registerCommand("mtr", commandBuilderMtr -> {

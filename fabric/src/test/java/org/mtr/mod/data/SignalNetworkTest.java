@@ -29,6 +29,70 @@ class SignalNetworkTest {
 	private static final Position NEXT = new Position(32, 0, 0);
 
 	@Test
+	void diagnosticReasonsDescribeTheOrdinaryRouteDecision(@TempDir Path save) {
+		final TestSimulator simulator = new TestSimulator(save);
+		final int blue = SignalProfiles.DYE_COLORS[11], pink = SignalProfiles.DYE_COLORS[6], orange = SignalProfiles.DYE_COLORS[1];
+		final Position before = POST.offset(-16, 0, 0);
+		final Position end = NEXT.offset(16, 0, 0);
+		final Position distant = NEXT.offset(8192, 0, 0);
+		final Position missing = NEXT.offset(0, 4, 4);
+		final Map<Position, Integer> automatic = Collections.emptyMap();
+		final Rail incoming = simulator.addRail(before, POST, 80, 0);
+		final Rail local = simulator.addRail(POST, NEXT, 80, 80, blue);
+		final Rail exit = simulator.addRail(NEXT, end, 80, 80);
+		simulator.addRail(distant, distant.offset(16, 0, 0), 80, 0, pink);
+		final SignalNetwork signals = new SignalNetwork(simulator);
+		assertEquals(SignalNetwork.Reason.NO_NODE, new SignalNetwork.Trace().reason());
+		assertEquals(SignalNetwork.Reason.NO_TRAIN, inspect(signals, null, null, false, automatic).reason());
+		assertEquals(SignalNetwork.Reason.MISSING_JUNCTION, inspect(signals, missing, null, false, automatic).reason());
+		final SignalNetwork.Trace noTrack = new SignalNetwork.Trace(), filtered = new SignalNetwork.Trace();
+		signals.sampleFaceWithRoute(missing, Angle.E.angleDegrees, new IntAVLTreeSet(), true, null, null, false, automatic, noTrack);
+		signals.sampleFaceWithRoute(POST, Angle.E.angleDegrees, new IntAVLTreeSet(new int[]{pink}), true, null, null, false, automatic, filtered);
+		assertEquals(SignalNetwork.Reason.MISSING_TRACK, noTrack.reason());
+		assertEquals(SignalNetwork.Reason.FILTERED, filtered.reason());
+
+		final GateTestVehicle train = makeTrain(simulator, 8, ObjectArrayList.of(
+				new PathData(incoming, 0, 0, 0, 0, 16, before, Angle.E, POST, Angle.W),
+				new PathData(local, 0, 0, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+				new PathData(exit, 0, 0, 0, 32, 48, NEXT, Angle.E, end, Angle.W)));
+		train.moveTo(15, simulator);
+		signals.indexApproaches(train);
+		final SignalNetwork.Trace localTrace = inspect(signals, null, null, false, automatic);
+		assertEquals(SignalNetwork.Reason.RESOLVED, localTrace.reason());
+		assertTrue(localTrace.train().contains(Long.toHexString(train.getId())));
+		assertFalse(localTrace.passing());
+		assertEquals(NEXT, localTrace.exit());
+		assertEquals(SignalPaths.bit(blue), localTrace.connectors());
+		assertEquals(SignalNetwork.Reason.BYPASS, inspect(signals, distant, null, false, automatic).reason());
+		assertEquals(SignalNetwork.Reason.MISSING_APPROACH, inspect(signals, NEXT, missing, false, automatic).reason());
+		assertEquals(SignalNetwork.Reason.DIRECTION, inspect(signals, NEXT, end, false, automatic).reason());
+		assertEquals(SignalNetwork.Reason.NO_CONNECTOR, inspect(signals, NEXT, POST, false, automatic).reason());
+		assertEquals(SignalNetwork.Reason.NO_LABEL, inspect(signals, NEXT, POST, true, automatic).reason());
+		assertEquals(SignalNetwork.Reason.RESOLVED, inspect(signals, NEXT, POST, true, Collections.singletonMap(end, pink)).reason());
+
+		final SignalModification paint = new SignalModification(NEXT, end, false);
+		paint.putColorToAdd(orange);
+		paint.putColorToAdd(pink);
+		exit.applyModification(paint);
+		final SignalNetwork.Trace ambiguous = inspect(signals, NEXT, POST, false, automatic);
+		assertEquals(SignalNetwork.Reason.AMBIGUOUS, ambiguous.reason());
+		assertEquals(end, ambiguous.exit());
+		assertEquals(SignalPaths.bit(orange) | SignalPaths.bit(pink), ambiguous.connectors());
+		assertEquals(SignalNetwork.Reason.RESOLVED, inspect(signals, NEXT, POST, false, Collections.singletonMap(end, pink)).reason());
+	}
+
+	private static SignalNetwork.Trace inspect(SignalNetwork signals, Position junction, Position approach, boolean manual, Map<Position, Integer> choices) {
+		final SignalNetwork.Trace trace = new SignalNetwork.Trace();
+		final SignalNetwork.FaceSample normal = signals.sampleFaceWithRoute(POST, Angle.E.angleDegrees, new IntAVLTreeSet(), true, junction, approach, manual, choices);
+		final SignalNetwork.FaceSample inspected = signals.sampleFaceWithRoute(POST, Angle.E.angleDegrees, new IntAVLTreeSet(), true, junction, approach, manual, choices, trace);
+		assertEquals(normal.distance, inspected.distance);
+		assertEquals(normal.redstoneDistance, inspected.redstoneDistance);
+		assertEquals(normal.routeColor, inspected.routeColor);
+		assertEquals(normal.routeColor == SignalNetwork.NO_ROUTE_COLOR, trace.reason() != SignalNetwork.Reason.RESOLVED);
+		return trace;
+	}
+
+	@Test
 	void pathEditorSeparatesPhysicalColoursFromUsableProfiles(@TempDir Path save) {
 		final int pink = SignalProfiles.DYE_COLORS[6], blue = SignalProfiles.DYE_COLORS[11], green = SignalProfiles.DYE_COLORS[13], red = SignalProfiles.DYE_COLORS[14];
 		final TestSimulator simulator = new TestSimulator(save);
@@ -284,6 +348,8 @@ class SignalNetworkTest {
 					new PathData(last, 0, 0, 0, 48, 64, outgoingEnd, Angle.E, end, Angle.W)));
 			train.moveTo(15, simulator);
 			final SignalNetwork signals = indexTrain(simulator, train, POST, Angle.E.angleDegrees);
+			assertEquals(turnback ? SignalNetwork.Reason.REVERSAL : SignalNetwork.Reason.STOP,
+					inspect(signals, NEXT, POST, false, Collections.emptyMap()).reason());
 			assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, Angle.E.angleDegrees, new IntAVLTreeSet(), false,
 					NEXT, Collections.singletonMap(outgoingEnd, 123)).routeColor);
 			train.moveTo(24, simulator);
@@ -375,7 +441,11 @@ class SignalNetworkTest {
 			final IntAVLTreeSet all = new IntAVLTreeSet();
 			final SignalPaths local = signals.getSignalPaths(POST, forward, all, null, null, false, Collections.emptyMap());
 			assertEquals(SignalPaths.bit(blue) | SignalPaths.bit(green), local.available);
-			assertEquals(route, signals.sampleFaceWithRoute(POST, forward, all, false, null, null, false, Collections.emptyMap()).routeColor);
+			final SignalNetwork.Trace split = new SignalNetwork.Trace();
+			assertEquals(route, signals.sampleFaceWithRoute(POST, forward, all, false, null, null, false, Collections.emptyMap(), split).routeColor);
+			assertEquals(fork, split.split());
+			assertEquals(destination, split.exit());
+			assertEquals(SignalPaths.bit(route) | SignalPaths.bit(pink), split.connectors());
 			assertEquals(expectedForBlueOnly, signals.sampleFaceWithRoute(POST, forward, blueOnly, false, null, null, false, Collections.emptyMap()).routeColor);
 			assertEquals(pink, signals.sampleFaceWithRoute(POST, forward, all, false, null, null, false, Collections.singletonMap(NEXT, pink)).routeColor);
 			assertEquals(route, signals.sampleFaceWithRoute(POST, forward, routes, false, null, null, false, Collections.singletonMap(NEXT, pink)).routeColor,
@@ -444,7 +514,16 @@ class SignalNetworkTest {
 				train.moveTo(progress, simulator);
 				final int expected = progress < 40 ? SignalBlocks.CLEAR : 0;
 				assertEquals(expected, signals.distanceToStop(s1, forward, all), "Driver-facing S1 at " + progress);
+				train.gateReads = 0;
 				final int face = signals.sampleFace(s1, forward, all, true);
+				final int normalReads = train.gateReads;
+				train.gateReads = 0;
+				final SignalNetwork.Trace trace = new SignalNetwork.Trace();
+				final SignalNetwork.FaceSample detailed = signals.sampleFaceWithRoute(s1, forward, all, true, null, null, false, Collections.emptyMap(), trace);
+				assertEquals(normalReads, train.gateReads, "Inspection must not repeat signal checks");
+				assertEquals(progress < 40, trace.passing());
+				assertEquals(expected, detailed.distance);
+				assertEquals(0, detailed.redstoneDistance);
 				assertEquals(expected, face & 3, "Visual aspect");
 				assertEquals(0, face >> 2 & 3, "Redstone reads actual occupancy throughout");
 				assertEquals(0, signals.distanceToStop(s2, opposing, all), "Opposing S2");
@@ -768,6 +847,8 @@ class SignalNetworkTest {
 
 	// Forward the Mixin invoker to Core's actual reservation and exit-clearance check in plain JUnit.
 	private static final class GateTestVehicle extends Vehicle implements VehicleAccessor, VehicleSchemaAccessor {
+		private int gateReads;
+
 		GateTestVehicle(VehicleExtraData data, Simulator simulator) {
 			super(data, null, TransportMode.TRAIN, simulator);
 		}
@@ -785,6 +866,8 @@ class SignalNetworkTest {
 
 		@Override
 		public boolean mtr$checkSignal(int index, ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions, boolean reserve, boolean secondPass) {
+			assertFalse(reserve, "Signal inspection must never reserve rails");
+			gateReads++;
 			try {
 				final Method gate = Vehicle.class.getDeclaredMethod("checkAndBlockSignal", int.class, ObjectArrayList.class, boolean.class, boolean.class);
 				gate.setAccessible(true);

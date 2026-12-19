@@ -10,7 +10,8 @@ import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.data.SignalProfiles;
 
-import java.util.Collections;
+import org.mtr.mod.data.SignalPathNames;
+import org.mtr.mod.data.SignalPaths;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -48,13 +49,27 @@ class PacketSignalJunctionTest {
 	}
 
 	@Test
+	void renameTargetsOnlyTheDirectedEndpointAndChecksThePreviousName() {
+		for (final Position exit : new Position[]{null, new Position(0, 0, 0)}) {
+			assertRequest(PacketSignalJunction.rename(DIMENSION, JUNCTION, exit, "Main", ""), exit == null ? 3 : 4, buffer -> {
+				if (exit != null) buffer.writeLong(0);
+				buffer.writeString("Main");
+				buffer.writeString("");
+			});
+		}
+	}
+
+	@Test
 	void copyAcknowledgementIsIndependentOfManualLabels() {
 		final long requestId = 0x100000001L;
 		for (boolean copied : new boolean[]{false, true}) {
-			final PacketSignalJunctionResponse response = new PacketSignalJunctionResponse(requestId, Collections.emptyMap(), copied);
+			final PacketSignalJunctionResponse response = new PacketSignalJunctionResponse(requestId, SignalPaths.MISSING, SignalPathNames.EMPTY, copied, !copied);
 			assertRoundTrip(response, PacketSignalJunctionResponse::new, buffer -> {
 				buffer.writeLong(requestId);
 				buffer.writeBoolean(copied);
+				buffer.writeBoolean(!copied);
+				SignalPathNames.EMPTY.write(buffer);
+				buffer.writeInt(0);
 				buffer.writeInt(0);
 			});
 		}

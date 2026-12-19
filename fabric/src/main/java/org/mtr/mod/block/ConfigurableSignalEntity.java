@@ -12,7 +12,10 @@ import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.data.SignalRouteSource;
 
 import javax.annotation.Nullable;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiConsumer;
 
 public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEntityBase {
 
@@ -21,6 +24,7 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	private final SignalLightDisplay[] displays;
 	private final SignalRouteSource[] routeSources;
 	private final long[] junctionEditGenerations;
+	@Nullable private Inspection frontInspection, backInspection;
 	// Two bits per face: local Stop, one ahead, two ahead, clear.
 	private int distances;
 	private int redstoneDistances;
@@ -46,6 +50,26 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 
 	public SignalProfiles getProfiles(boolean back) {
 		return profiles[back ? 1 : 0];
+	}
+
+	/** Coalesce editors into the next normal sample. There is no subscription or extra simulator job. */
+	public void inspectNextSample(boolean back, UUID editor, BiConsumer<Position, SignalNetwork.Trace> reply) {
+		if (back) {
+			if (backInspection == null) backInspection = new Inspection();
+			backInspection.replies.put(editor, reply);
+		} else {
+			if (frontInspection == null) frontInspection = new Inspection();
+			frontInspection.replies.put(editor, reply);
+		}
+	}
+
+	private static final class Inspection {
+		final SignalNetwork.Trace trace = new SignalNetwork.Trace();
+		final Map<UUID, BiConsumer<Position, SignalNetwork.Trace>> replies = new HashMap<>();
+
+		void send(@Nullable Position node) {
+			replies.values().forEach(reply -> reply.accept(node, trace));
+		}
 	}
 
 	@Nullable
@@ -135,13 +159,15 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		final SignalJunctions labels = frontLink.manual || backLink.manual ? SignalJunctions.get(ServerWorld.cast(world)) : null;
 		final Map<Position, Integer> frontExits = exits(labels, frontLink);
 		final Map<Position, Integer> backExits = exits(labels, backLink);
+		final Inspection inspectFront = frontInspection, inspectBack = backInspection;
+		frontInspection = backInspection = null;
 		samplePending = true;
 		network.run(() -> {
 			SignalNetwork.FaceSample frontSample = SignalNetwork.FaceSample.STOP;
 			SignalNetwork.FaceSample backSample = SignalNetwork.FaceSample.STOP;
 			try {
-				if (front != null) frontSample = network.sampleFaceWithRoute(front, angle, frontFilter, outputRedstone, position(frontLink.junction), position(frontLink.approach), frontLink.manual, frontExits);
-				if (back != null) backSample = network.sampleFaceWithRoute(back, angle + 180, backFilter, outputRedstone, position(backLink.junction), position(backLink.approach), backLink.manual, backExits);
+				if (front != null) frontSample = network.sampleFaceWithRoute(front, angle, frontFilter, outputRedstone, position(frontLink.junction), position(frontLink.approach), frontLink.manual, frontExits, inspectFront == null ? null : inspectFront.trace);
+				if (back != null) backSample = network.sampleFaceWithRoute(back, angle + 180, backFilter, outputRedstone, position(backLink.junction), position(backLink.approach), backLink.manual, backExits, inspectBack == null ? null : inspectBack.trace);
 			} finally {
 				final int visual = packDistances(frontSample.distance, backSample.distance);
 				final int redstone = packDistances(frontSample.redstoneDistance, backSample.redstoneDistance);
@@ -151,14 +177,20 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 					samplePending = false;
 					if (isRemoved2()) return;
 					// A brush edit while the simulator was sampling invalidates only the route indication.
-					final int frontColor = frontLink == getRouteSource(false) && frontExits == exits(labels, frontLink) && frontFilter.equals(getSignalColors(false)) ? sampledFrontColor : SignalNetwork.NO_ROUTE_COLOR;
-					final int backColor = isDoubleSided && backLink == getRouteSource(true) && backExits == exits(labels, backLink) && backFilter.equals(getSignalColors(true)) ? sampledBackColor : SignalNetwork.NO_ROUTE_COLOR;
+					final boolean validFront = frontLink == getRouteSource(false) && frontExits == exits(labels, frontLink) && frontFilter.equals(getSignalColors(false));
+					final boolean validBack = isDoubleSided && backLink == getRouteSource(true) && backExits == exits(labels, backLink) && backFilter.equals(getSignalColors(true));
+					final int frontColor = validFront ? sampledFrontColor : SignalNetwork.NO_ROUTE_COLOR;
+					final int backColor = validBack ? sampledBackColor : SignalNetwork.NO_ROUTE_COLOR;
 					if (distances != visual || redstoneDistances != redstone || frontRouteColor != frontColor || backRouteColor != backColor) {
 						distances = visual;
 						redstoneDistances = redstone;
 						frontRouteColor = frontColor;
 						backRouteColor = backColor;
 						markDirty2();
+					}
+					if (outputRedstone == getOutputRedstone()) {
+						if (inspectFront != null && validFront) inspectFront.send(front);
+						if (inspectBack != null && validBack) inspectBack.send(back);
 					}
 				});
 			}

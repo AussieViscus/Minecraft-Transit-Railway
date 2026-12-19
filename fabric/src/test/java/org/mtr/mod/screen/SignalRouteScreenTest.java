@@ -7,6 +7,7 @@ import org.mtr.mapping.mapper.ButtonWidgetExtension;
 import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mod.data.SignalAppearance;
 import org.mtr.mod.data.SignalPaths;
+import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.data.SignalRouteSource;
 
@@ -68,6 +69,25 @@ class SignalRouteScreenTest {
 	}
 
 	@Test
+	void junctionNamingPreviewAndManualLabelsFitAtSmallAndLargeGuiScales() {
+		for (int[] size : new int[][]{{320, 240}, {427, 240}, {640, 360}, {854, 480}}) {
+			final Position end = new Position(25, 66, 0);
+			final SignalJunctionScreen screen = new SignalJunctionScreen(null, "test", LINK.junction, end, true);
+			screen.width = size[0];
+			screen.height = size[1];
+			screen.initWidgets();
+			final Map<Position, Integer> masks = Collections.singletonMap(end, 0xFFFF);
+			screen.update(0, new SignalPaths(masks, Collections.singletonMap(end, -1), 0, 0, false), SignalPathNames.EMPTY, false);
+			assertEquals(23, visibleButtons(screen).size());
+			assertTrue(visibleButtons(screen).stream().anyMatch(b -> b.active && b.getMessage2().getString().equals(
+					TextHelper.translatable("gui.mtr.signal_paths_preview").getString())));
+			screen.update(0, SignalPaths.MISSING, SignalPathNames.EMPTY, true);
+			assertEquals(1, visibleButtons(screen).stream().filter(b -> b.active).count());
+		}
+		assertEquals("A🚂…", SignalPathText.compact("A🚂 long name", 3));
+	}
+
+	@Test
 	void advancedShowsOnlyAttachedDyesAndIgnoresLateResponses() {
 		final SignalRouteScreen screen = screen(SignalAppearance.Layout.TWO, new int[]{320, 240});
 		final Position exit = new Position(40, 64, 0);
@@ -98,7 +118,7 @@ class SignalRouteScreenTest {
 		return visibleButtons(screen).stream().filter(b -> dyes.contains(b.getMessage2().getString())).count();
 	}
 
-	private static List<ButtonWidgetExtension> visibleButtons(SignalRouteScreen screen) {
+	private static List<ButtonWidgetExtension> visibleButtons(MTRScreenBase screen) {
 		final List<ButtonWidgetExtension> buttons = new ArrayList<>();
 		for (Object child : screen.children()) {
 			final ButtonWidgetExtension button = (ButtonWidgetExtension) child;

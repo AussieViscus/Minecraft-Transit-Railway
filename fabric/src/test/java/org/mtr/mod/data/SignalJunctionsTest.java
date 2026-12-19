@@ -6,6 +6,7 @@ import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.CompoundTag;
 
 import java.util.Map;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,6 +19,58 @@ class SignalJunctionsTest {
 	private static final Position ORIGIN = new Position(0, 0, 0);
 	private static final int PINK = SignalProfiles.DYE_COLORS[6];
 	private static final int RED = SignalProfiles.DYE_COLORS[14];
+
+	@Test
+	void namesFollowDirectedEndpointsAcrossRepaintsAndRoundTripIndependentlyOfManualLabels() {
+		final SignalJunctions state = new SignalJunctions();
+		final CompoundTag old = new CompoundTag();
+		old.putLongArray("exits", new long[]{FORK.asLong(), TOP_NODE.asLong(), PINK});
+		state.readNbt(old);
+		assertEquals("", state.name(FORK, TOP));
+		assertTrue(state.rename(FORK, null, "", " Junction West ", true));
+		assertTrue(state.rename(FORK, TOP, "", "Main ↑", true));
+		assertTrue(state.rename(TOP_NODE, ORIGIN, "", "Inbound", true));
+		assertTrue(state.rename(FORK, BOTTOM, "", "Passing loop", true));
+		final SignalPathNames snapshot = SignalPathNames.snapshot(state, FORK, Collections.singleton(TOP), FORK);
+		assertEquals("Junction West", snapshot.junction);
+		assertEquals(snapshot.junction, snapshot.brush);
+		assertFalse(snapshot.exits.containsKey(BOTTOM));
+		assertTrue(state.rename(FORK, TOP, "Main ↑", "Express", true));
+		assertFalse(state.rename(FORK, TOP, "Main ↑", "Late reply", true));
+		assertEquals("Main ↑", snapshot.exits.get(TOP));
+		assertEquals(PINK, state.getExits(FORK).get(TOP).intValue());
+		state.setExit(FORK, TOP, RED);
+		final SignalJunctions reloaded = new SignalJunctions();
+		reloaded.readNbt(state.writeNbt2(new CompoundTag()));
+		assertEquals("Express", reloaded.name(FORK, TOP));
+		assertEquals("Inbound", reloaded.name(TOP_NODE, ORIGIN));
+		assertEquals("Passing loop", reloaded.name(FORK, BOTTOM));
+		assertEquals(RED, reloaded.getExits(FORK).get(TOP).intValue());
+		assertTrue(reloaded.rename(FORK, null, "Junction West", "", true));
+		assertEquals("", reloaded.name(FORK, null));
+		assertEquals("Junction West", state.name(FORK, null));
+	}
+
+	@Test
+	void retiredExitsCanOnlyBeClearedAndNamesHaveBoundedPlainText() {
+		final SignalJunctions state = new SignalJunctions();
+		final String longName = String.join("", Collections.nCopies(SignalJunctions.NAME_LENGTH, "線"));
+		assertFalse(state.rename(FORK, TOP, "", longName + "x", true));
+		assertFalse(state.rename(FORK, TOP, "", "a\nb", true));
+		assertFalse(state.rename(FORK, TOP, "", "§cRed", true));
+		assertFalse(state.rename(FORK, ORIGIN, "", "Self", true));
+		assertTrue(state.rename(FORK, TOP, "", longName, true));
+		final CompoundTag tag = state.writeNbt2(new CompoundTag());
+		state.readNbt(tag);
+		assertEquals(longName, state.name(FORK, TOP));
+		assertFalse(state.rename(FORK, TOP, longName, "New", false));
+		assertTrue(SignalPathNames.snapshot(state, FORK, Collections.emptySet(), null).exits.isEmpty());
+		assertEquals(longName, SignalPathNames.snapshot(state, FORK, null, null).exits.get(TOP));
+		assertTrue(state.rename(FORK, TOP, longName, " ", false));
+		state.readNbt(state.writeNbt2(tag));
+		assertTrue(state.getNames(FORK).isEmpty());
+		assertFalse(tag.contains("names0"));
+	}
 
 	@Test
 	void directedExitEditsSurviveReloadAndDoNotChangeAnInFlightSample() {

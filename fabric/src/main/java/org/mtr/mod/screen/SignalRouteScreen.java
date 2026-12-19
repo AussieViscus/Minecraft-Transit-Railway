@@ -6,7 +6,9 @@ import org.mtr.mapping.mapper.ButtonWidgetExtension;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mapping.mapper.TextHelper;
+import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
+import org.mtr.mod.render.SignalHighlight;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.data.*;
 import org.mtr.mod.packet.PacketLinkSignalJunction;
@@ -37,13 +39,16 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 	private static long nextRequest;
 	private final BlockPos pos;
 	private final boolean back;
-	private final SignalProfiles profiles;
+	private SignalProfiles profiles;
+	private SignalPathNames names = SignalPathNames.EMPTY;
+	private long token;
+	private String notice;
 	private final MutableText faceLabel;
 	private final List<Integer> colors = new ArrayList<>();
 	private final List<Position> exits = new ArrayList<>();
 	private final ButtonWidgetExtension[] choices = new ButtonWidgetExtension[DYE_COLORS.length];
 	private ButtonWidgetExtension[][] rows;
-	private ButtonWidgetExtension link, local, mode, reset, previous, next, advancedButton;
+	private ButtonWidgetExtension link, local, mode, reset, previous, next, advancedButton, diagnostics, brushTools, preview;
 	private int left, top, bottom, formWidth, nameWidth, column, page, filter, ticks;
 	private long pending;
 	private boolean advanced, editing, timedOut;
@@ -76,15 +81,15 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 		left = (width - formWidth) / 2;
 		column = (formWidth + 2) * 3 / 20;
 		nameWidth = formWidth + 2 - column * STATES.length;
-		// Pin the face default above every page. Five rows fit at the minimum GUI height of 240.
-		final int rowCount = Math.max(2, Math.min(9, (height - 124) / ROW));
-		top = Math.max(0, (height - 124 - rowCount * ROW) / 2);
-		bottom = top + 124 + rowCount * ROW;
+		// Pin the face default above every page. Four rows fit at the minimum GUI height of 240.
+		final int rowCount = Math.max(2, Math.min(9, (height - 146) / ROW));
+		top = Math.max(0, (height - 146 - rowCount * ROW) / 2);
+		bottom = top + 146 + rowCount * ROW;
 		final int half = (formWidth + 2) / 2;
 		link = button(left, top + 25, half - 2, text("link"), () -> {
-			if (brushJunction != null) changeSource(new PacketLinkSignalJunction(pos, back, brushJunction));
+			if (brushJunction != null) changeSource(new PacketLinkSignalJunction(pos, back, brushJunction, brushApproach, false, false, token, observed));
 		});
-		local = button(left + half, top + 25, formWidth - half, TextHelper.translatable("gui.mtr.signal_use_local_track"), () -> changeSource(new PacketLinkSignalJunction(pos, back, null)));
+		local = button(left + half, top + 25, formWidth - half, TextHelper.translatable("gui.mtr.signal_use_local_track"), () -> changeSource(new PacketLinkSignalJunction(pos, back, null, null, false, false, token, observed)));
 		rows = new ButtonWidgetExtension[rowCount][STATES.length + 1];
 		for (int i = 0; i < rows.length; i++) {
 			final int row = i;
@@ -96,15 +101,22 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 				rows[i][j + 1] = button(left + nameWidth + j * column, y, column - 2, TextHelper.literal(""), () -> openProfile(rowColor(row), state));
 			}
 		}
-		mode = button(left, top + 30, half - 2, text("manual"), () -> changeSource(PacketLinkSignalJunction.mode(pos, back, source.junction, !source.manual)));
+		mode = button(left, top + 30, half - 2, text("manual"), () -> changeSource(new PacketLinkSignalJunction(pos, back, source.junction, source.approach, true, !source.manual, token, observed)));
 		reset = button(left + half, top + 30, formWidth - half, text("reset"), () -> choose(DEFAULT_ROUTE));
 		for (int i = 0; i < choices.length; i++) {
 			final int color = DYE_COLORS[i];
 			choices[i] = button(left, top, (formWidth + 2) / 4 - 2, dyeName(i), () -> choose(color));
 		}
+		diagnostics = button(left, bottom - 74, half - 2, TextHelper.translatable("gui.mtr.signal_diagnostics"), () ->
+				MinecraftClient.getInstance().openScreen(new Screen(new SignalDiagnosticsScreen(this, pos, back, faceLabel))));
+		brushTools = button(left + half, bottom - 74, formWidth - half, TextHelper.translatable("gui.mtr.signal_brush_title"), () -> SignalBrushScreen.open(pos, back));
+		preview = button(width / 2 - 46, bottom - ROW, 92, text("preview"), () -> {
+			if (selected != null) highlight(Collections.singletonList(selected), paths.routes.getOrDefault(selected, DEFAULT_ROUTE));
+		});
 		previous = button(width / 2 - 42, bottom - ROW, SQUARE_SIZE, TextHelper.literal("<"), () -> step(-1));
 		next = button(width / 2 + 22, bottom - ROW, SQUARE_SIZE, TextHelper.literal(">"), () -> step(1));
 		advancedButton = button(left, bottom - ROW, half - 48, text("advanced"), () -> {
+			notice = null;
 			advanced = !advanced;
 			refresh();
 		});
@@ -145,9 +157,14 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 			return;
 		}
 		final ConfigurableSignalEntity signal = (ConfigurableSignalEntity) entity.data;
-		if (back && !signal.isDoubleSided) {
+		if (back && !signal.isDoubleSided || token != 0 && token != signal.getEditToken()) {
 			client.openScreen(null);
 			return;
+		}
+		token = signal.getEditToken();
+		if (!editing && profiles != signal.getProfiles(back)) {
+			profiles = signal.getProfiles(back);
+			if (!opening) refreshProfiles();
 		}
 		final World currentWorld = new World(world.data);
 		final BlockPos remembered = SignalJunctions.remembered(brush, currentWorld);
@@ -157,14 +174,15 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 		}
 		brushApproach = SignalJunctions.rememberedApproach(brush, currentWorld);
 		final SignalRouteSource current = signal.getRouteSource(back);
-		int mask = 0;
-		for (int color : signal.getSignalColors(back)) mask |= SignalPaths.bit(color);
+		final int mask = SignalPaths.mask(signal.getSignalColors(back));
 		if (opening || !current.equals(observed) || filter != mask) {
 			observed = current;
 			filter = mask;
 			// A change of connector choice on the same junction should keep the selected exit.
 			if (!Objects.equals(current.junction, source.junction) || !Objects.equals(current.approach, source.approach) || current.manual != source.manual) {
 				paths = null;
+				names = SignalPathNames.EMPTY;
+				notice = null;
 			}
 			source = current;
 			read();
@@ -196,16 +214,21 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 	}
 
 	private void choose(int color) {
-		if (paths == null || selected == null || !paths.colors.containsKey(selected)) return;
+		if (paths == null || names.node == null || selected == null || !paths.colors.containsKey(selected)) return;
 		editing = true;
 		ticks = 0;
 		pending = ++nextRequest;
-		InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketSignalPaths.choose(pos, back, pending, source, selected, paths.colors.get(selected), color));
+		InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketSignalPaths.choose(pos, back, pending, source, selected, paths.colors.get(selected), color, token, names.node));
 		refresh();
 	}
 
 	public void update(long requestId, SignalPaths paths, SignalRouteSource source) {
+		update(requestId, paths, source, SignalPathNames.EMPTY);
+	}
+
+	public void update(long requestId, SignalPaths paths, SignalRouteSource source, SignalPathNames names) {
 		if (pending != requestId) return;
+		this.names = names;
 		pending = 0;
 		ticks = 0;
 		timedOut = editing = false;
@@ -228,6 +251,7 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 	}
 
 	private void step(int direction) {
+		notice = null;
 		if (advanced) {
 			if (exits.isEmpty()) return;
 			selected = exits.get(Math.floorMod(exits.indexOf(selected) + direction, exits.size()));
@@ -262,7 +286,9 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 			}
 		}
 		if (paths != null) page = Math.min(page, pages() - 1);
-		link.visible = local.visible = !advanced;
+		link.visible = local.visible = diagnostics.visible = brushTools.visible = !advanced;
+		preview.visible = advanced;
+		preview.active = !editing && selected != null && names.node != null;
 		local.active = source.junction != null && !editing;
 		mode.visible = advanced && source.junction != null;
 		mode.active = !editing;
@@ -291,8 +317,12 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 			if (!visible) continue;
 			final int color = rowColor(i);
 			final int count = color == DEFAULT_ROUTE ? 0 : Collections.frequency(paths.routes.values(), color);
+			final String caption = count == 1 ? singleName(color) : "";
 			final String group = count > 1 ? " (" + count + ")" : "";
-			label(rows[i][0], TextHelper.literal(name(color).getString() + group + (profiles.hasOverride(color) ? " *" : "")));
+			final String dye = name(color).getString();
+			final String suffix = profiles.hasOverride(color) ? " *" : "";
+			final int room = (nameWidth - 28) / 6 - dye.length() - suffix.length();
+			label(rows[i][0], TextHelper.literal(dye + group + (caption.isEmpty() || room < 5 ? "" : " · " + SignalPathText.compact(caption, room - 3)) + suffix));
 		}
 	}
 
@@ -311,18 +341,75 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 		}
 	}
 
+	private String singleName(int color) {
+		for (Position exit : exits) {
+			if (paths.routes.getOrDefault(exit, DEFAULT_ROUTE) == color) return names.exits.getOrDefault(exit, "");
+		}
+		return "";
+	}
+
+	private List<Position> group(int color) {
+		return paths.group(color, source.junction == null);
+	}
+
+	String pathTitle(int color) {
+		final String dye = name(color).getString();
+		if (color == DEFAULT_ROUTE || paths == null) return dye;
+		final List<Position> group = group(color);
+		if (group.isEmpty()) return dye;
+		final Position end = group.get(0);
+		final String first = names.exits.getOrDefault(end, SignalPathText.coordinates(end));
+		return dye + " · " + SignalPathText.compact(first, 16) + (group.size() > 1 ? " +" + (group.size() - 1) : "");
+	}
+
+	private void highlight(List<Position> group, int color) {
+		if (names.node == null || group.isEmpty()) return;
+		final Position approach = source.approach == null ? null : Init.blockPosToPosition(source.approach);
+		if (!SignalHighlight.start(pos, back, token, observed, filter, Init.blockPosToPosition(names.node), approach, group, color, paths)) {
+			notice = text("outside").getString();
+		}
+	}
+
+	private int swatch(double x, double y) {
+		if (advanced || editing || x < left || x >= left + 16) return 0;
+		for (int i = 1; i < rows.length; i++) {
+			final ButtonWidgetExtension button = rows[i][0];
+			if (button.visible && y >= button.getY2() && y < button.getY2() + SQUARE_SIZE) return i;
+		}
+		return 0;
+	}
+
+	@Override
+	public boolean mouseClicked2(double x, double y, int button) {
+		final int row = swatch(x, y);
+		if (row > 0 && button == 0) {
+			final int color = rowColor(row);
+			highlight(group(color), color);
+			return true;
+		}
+		return super.mouseClicked2(x, y, button);
+	}
+
+	long getEditToken() {
+		return token;
+	}
+
+	void presetApplied(SignalAppearance saved) {
+		profiles = profiles.copy();
+		profiles.set(DEFAULT_ROUTE, saved);
+	}
+
 	private void openProfile(int color, int state) {
 		final SignalAppearance appearance = profiles.get(color);
-		final MutableText title = TextHelper.translatable("gui.mtr.signal_profile_title", faceLabel.getString(), name(color).getString());
+		final MutableText title = TextHelper.translatable("gui.mtr.signal_profile_title", faceLabel.getString(), pathTitle(color));
 		MinecraftClient.getInstance().openScreen(new Screen(new SignalAppearanceScreen(this, pos, back, color, title, appearance, state, saved -> save(color, saved))));
 	}
 
 	private void save(int color, @Nullable SignalAppearance appearance) {
 		if (appearance == null && !profiles.hasOverride(color)) return;
 		if (appearance == profiles.get(color) && (color == DEFAULT_ROUTE || profiles.hasOverride(color))) return;
-		InitClient.REGISTRY_CLIENT.sendPacketToServer(appearance == null
-				? PacketUpdateSignalAppearance.remove(pos, back, color, profiles.get(color).layout)
-				: new PacketUpdateSignalAppearance(pos, back, color, appearance));
+		InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketUpdateSignalAppearance.edit(pos, back, color, profiles, appearance, token));
+		profiles = profiles.copy();
 		profiles.set(color, appearance);
 	}
 
@@ -331,8 +418,9 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 		renderBackground(graphics);
 		super.render(graphics, mouseX, mouseY, delta);
 		line(graphics, text(advanced ? "advanced_title" : "title", faceLabel.getString()), top + 1, ARGB_WHITE);
-		line(graphics, source.junction == null ? TextHelper.translatable("gui.mtr.signal_source_local") :
-				text(source.manual ? "labels" : "connectors", source.junction.getX(), source.junction.getY(), source.junction.getZ()), top + 13, ARGB_LIGHT_GRAY);
+		final MutableText origin = source.junction == null ? TextHelper.translatable("gui.mtr.signal_source_local") :
+				text(source.manual ? "labels" : "connectors", source.junction.getX(), source.junction.getY(), source.junction.getZ());
+		line(graphics, TextHelper.literal(SignalPathText.named(names.junction, origin.getString())), top + 13, ARGB_LIGHT_GRAY);
 
 		if (advanced) renderExit(graphics);
 		else renderProfiles(graphics);
@@ -345,23 +433,19 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 			line(graphics, TextHelper.translatable("gui.mtr.signal_path_legend"), bottom - 50, ARGB_LIGHT_GRAY);
 		}
 		final MutableText hover = hoverHint(mouseX, mouseY);
-		final MutableText warning = hover == null ? warning() : null;
+		final MutableText warning = hover == null || notice != null ? warning() : null;
 		final MutableText hint = hover != null ? hover : text(advanced ? source.manual ? "manual_hint" : "choose" : "hint");
 		line(graphics, warning == null ? hint : warning, bottom - 37, warning == null ? ARGB_WHITE : GOLD);
 	}
 
 	/** Keep long translated hints and coordinates inside the form at high GUI scale. */
 	private void line(GraphicsHolder graphics, MutableText message, int y, int color) {
-		final int length = GraphicsHolder.getTextWidth(message);
-		graphics.push();
-		graphics.translate(width / 2, y, 0);
-		if (length > formWidth) graphics.scale((float) formWidth / length, 1, 1);
-		graphics.drawCenteredText(message, 0, 0, color);
-		graphics.pop();
+		SignalPathText.line(graphics, message.getString(), width / 2, y, formWidth, color);
 	}
 
 	@Nullable
 	private MutableText warning() {
+		if (notice != null) return TextHelper.literal(notice);
 		if (timedOut) return text("timeout");
 		if (paths == null || editing) return TextHelper.translatable("gui.mtr.signal_junction_loading");
 		if (paths.missing) return text(source.junction == null ? "missing_local" : "missing");
@@ -383,16 +467,20 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 	@Nullable
 	private MutableText hoverHint(int mouseX, int mouseY) {
 		if (advanced) return null;
+		final int swatch = swatch(mouseX, mouseY);
+		if (swatch > 0) return text("preview_group", pathTitle(rowColor(swatch)));
 		if (!source.choices.isEmpty() && (local.active && local.isMouseOver2(mouseX, mouseY) || link.active && link.isMouseOver2(mouseX, mouseY))) return text("switch");
 		for (int i = 0; i < rows.length; i++) {
 			if (!rows[i][0].visible) continue;
 			if (i > 0 && rows[i][0].isMouseOver2(mouseX, mouseY)) {
-				final int count = Collections.frequency(paths.routes.values(), rowColor(i));
-				if (count > 1) return text("group", count);
+				final List<Position> group = group(rowColor(i));
+				final List<String> members = new ArrayList<>();
+				for (Position end : group) members.add(SignalPathText.compact(names.exits.getOrDefault(end, SignalPathText.coordinates(end)), 28));
+				if (!members.isEmpty()) return TextHelper.literal(SignalPathText.compact(String.join(" / ", members), 55));
 			}
 			for (int j = 0; j < STATES.length; j++) {
 				if (rows[i][j + 1].isMouseOver2(mouseX, mouseY)) {
-					return TextHelper.translatable("gui.mtr.signal_profile_title", name(rowColor(i)).getString(), SignalAppearanceScreen.stateName(STATES[j]).getString());
+					return TextHelper.translatable("gui.mtr.signal_profile_title", pathTitle(rowColor(i)), SignalAppearanceScreen.stateName(STATES[j]).getString());
 				}
 			}
 		}
@@ -402,7 +490,8 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 	private void renderExit(GraphicsHolder graphics) {
 		if (source.junction == null) graphics.drawCenteredText(text("local"), left + formWidth / 4, top + 36, ARGB_WHITE);
 		if (selected == null || paths == null) return;
-		line(graphics, text("exit", exits.indexOf(selected) + 1, exits.size(), selected.getX(), selected.getY(), selected.getZ()), top + 60, ARGB_WHITE);
+		final String exit = text("exit", exits.indexOf(selected) + 1, exits.size(), selected.getX(), selected.getY(), selected.getZ()).getString();
+		SignalPathText.line(graphics, SignalPathText.named(names.exits.getOrDefault(selected, ""), exit), width / 2, top + 60, formWidth - 48, ARGB_WHITE);
 		final int route = paths.routes.getOrDefault(selected, DEFAULT_ROUTE);
 		final Integer choice = source.choices.get(selected);
 		if (!source.manual && choice != null && choice != route) {
@@ -431,11 +520,10 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 	private void renderProfiles(GraphicsHolder graphics) {
 		if (brushJunction == null) {
 			line(graphics, text("copy"), top + 48, ARGB_LIGHT_GRAY);
-		} else if (brushApproach == null) {
-			line(graphics, text("old_brush", brushJunction.getX(), brushJunction.getY(), brushJunction.getZ()), top + 48, GOLD);
 		} else {
-			line(graphics, text("brush", brushJunction.getX(), brushJunction.getY(), brushJunction.getZ(),
-					brushApproach.getX(), brushApproach.getY(), brushApproach.getZ()), top + 48, ARGB_LIGHT_GRAY);
+			final MutableText brush = brushApproach == null ? text("old_brush", brushJunction.getX(), brushJunction.getY(), brushJunction.getZ()) :
+					text("brush", brushJunction.getX(), brushJunction.getY(), brushJunction.getZ(), brushApproach.getX(), brushApproach.getY(), brushApproach.getZ());
+			line(graphics, TextHelper.literal(SignalPathText.named(names.brush, brush.getString())), top + 48, brushApproach == null ? GOLD : ARGB_LIGHT_GRAY);
 		}
 		graphics.drawCenteredText(text("path"), left + nameWidth / 2, top + 61, ARGB_WHITE);
 		for (int j = 0; j < STATES.length; j++) graphics.drawCenteredText(text(HEADINGS[j]), left + nameWidth + j * column + column / 2, top + 61, ARGB_WHITE);

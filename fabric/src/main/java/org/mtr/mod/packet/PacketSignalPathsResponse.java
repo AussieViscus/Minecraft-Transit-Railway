@@ -7,6 +7,7 @@ import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Init;
 import org.mtr.mod.data.SignalPaths;
+import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.data.SignalRouteSource;
 
@@ -17,10 +18,16 @@ import java.util.Map;
 public final class PacketSignalPathsResponse extends PacketHandler {
 
 	private final long requestId;
+	private final SignalPathNames names;
 	private final SignalPaths paths;
 	private final SignalRouteSource source;
 
 	PacketSignalPathsResponse(long requestId, SignalPaths paths, SignalRouteSource source) {
+		this(requestId, paths, source, SignalPathNames.EMPTY);
+	}
+
+	PacketSignalPathsResponse(long requestId, SignalPaths paths, SignalRouteSource source, SignalPathNames names) {
+		this.names = names;
 		this.requestId = requestId;
 		this.paths = paths;
 		this.source = source;
@@ -28,6 +35,7 @@ public final class PacketSignalPathsResponse extends PacketHandler {
 
 	public PacketSignalPathsResponse(PacketBufferReceiver buffer) {
 		requestId = buffer.readLong();
+		names = SignalPathNames.read(buffer);
 		final BlockPos junction = buffer.readBoolean() ? BlockPos.fromLong(buffer.readLong()) : null;
 		final BlockPos approach = buffer.readBoolean() ? BlockPos.fromLong(buffer.readLong()) : null;
 		final boolean manual = buffer.readBoolean();
@@ -51,6 +59,7 @@ public final class PacketSignalPathsResponse extends PacketHandler {
 	@Override
 	public void write(PacketBufferSender buffer) {
 		buffer.writeLong(requestId);
+		names.write(buffer);
 		buffer.writeBoolean(source.junction != null);
 		if (source.junction != null) buffer.writeLong(source.junction.asLong());
 		buffer.writeBoolean(source.approach != null);
@@ -71,6 +80,6 @@ public final class PacketSignalPathsResponse extends PacketHandler {
 
 	@Override
 	public void runClient() {
-		ClientPacketHelper.updateSignalPaths(requestId, paths, source);
+		ClientPacketHelper.updateSignalPaths(requestId, paths, source, names);
 	}
 }

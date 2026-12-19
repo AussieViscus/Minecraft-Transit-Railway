@@ -3,6 +3,7 @@ package org.mtr.mod.screen;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.*;
+import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.ConfigurableSignalEntity;
@@ -27,29 +28,29 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension editLamps;
 	private final ButtonWidgetExtension detection;
 	private boolean showFilter;
-	private final IntAVLTreeSet originalColors;
-	private boolean originalAcceptRedstone;
-	private boolean originalOutputRedstone;
+	private final String dimension;
+	private final BlockSignalBase.BlockEntityBase signal;
+	private int original;
 	private final MutableText faceLabel;
 
 	public SignalColorScreen(BlockPos blockPos, BlockSignalBase.BlockEntityBase blockEntity, boolean back) {
 		super();
 		this.blockPos = blockPos;
+		signal = blockEntity;
 		isBackSide = blockEntity.isDoubleSided && back;
 		faceLabel = TextHelper.translatable(isBackSide ? "gui.mtr.signal_back_face" : "gui.mtr.signal_front_face");
 		signalColors = new IntAVLTreeSet(blockEntity.getSignalColors(isBackSide));
 
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
 		final ClientWorld clientWorld = minecraftClient.getWorldMapped();
+		dimension = clientWorld == null ? "" : Init.getWorldId(new World(clientWorld.data));
 		if (clientWorld != null) {
 			final float angle = BlockSignalBase.getAngle(clientWorld.getBlockState(blockPos));
 			final RenderSignalBase.AspectState aspectState = RenderSignalBase.getAspectState(blockPos, angle + (isBackSide ? 180 : 0) + 90);
 			if (aspectState != null) detectedColors.addAll(aspectState.detectedColors);
 		}
 
-		originalColors = new IntAVLTreeSet(signalColors);
-		originalAcceptRedstone = blockEntity.getAcceptRedstone();
-		originalOutputRedstone = blockEntity.getOutputRedstone();
+		original = PacketUpdateSignalConfig.settings(blockEntity.getAcceptRedstone(), blockEntity.getOutputRedstone(), signalColors);
 		if (blockEntity instanceof ConfigurableSignalEntity) {
 			final SignalProfiles profiles = ((ConfigurableSignalEntity) blockEntity).getProfiles(isBackSide).copy();
 			editLamps = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_EDIT_SIGNAL_LAMPS.getMutableText(), button -> {
@@ -154,12 +155,10 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	}
 
 	private void applyFilter() {
-		if (originalAcceptRedstone == checkBoxAcceptRedstone.isChecked2() && originalOutputRedstone == checkBoxOutputRedstone.isChecked2() && originalColors.equals(signalColors)) return;
-		originalAcceptRedstone = checkBoxAcceptRedstone.isChecked2();
-		originalOutputRedstone = checkBoxOutputRedstone.isChecked2();
-		originalColors.clear();
-		originalColors.addAll(signalColors);
-		InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateSignalConfig(blockPos, originalAcceptRedstone, originalOutputRedstone, new IntAVLTreeSet(signalColors), isBackSide));
+		final int updated = PacketUpdateSignalConfig.settings(checkBoxAcceptRedstone.isChecked2(), checkBoxOutputRedstone.isChecked2(), signalColors);
+		if (updated == original) return;
+		InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateSignalConfig(blockPos, isBackSide, dimension, signal.getEditToken(), original, updated));
+		original = updated;
 	}
 
 	@Override

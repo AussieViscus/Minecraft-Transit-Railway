@@ -1,7 +1,6 @@
 package org.mtr.mod.packet;
 
 import org.mtr.core.data.Lift;
-import org.mtr.core.data.Position;
 import org.mtr.core.data.TransportMode;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.ScreenExtension;
@@ -9,11 +8,11 @@ import org.mtr.mod.Init;
 import org.mtr.mod.block.*;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.SignalPaths;
+import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalRouteSource;
 import org.mtr.mod.screen.*;
 
 import javax.annotation.Nullable;
-import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -52,10 +51,10 @@ public final class ClientPacketHelper {
 		});
 	}
 
-	public static void updateSignalPaths(long requestId, SignalPaths paths, SignalRouteSource source) {
+	public static void updateSignalPaths(long requestId, SignalPaths paths, SignalRouteSource source, SignalPathNames names) {
 		final Screen current = MinecraftClient.getInstance().getCurrentScreenMapped();
 		if (current != null && current.data instanceof SignalRouteScreen) {
-			((SignalRouteScreen) current.data).update(requestId, paths, source);
+			((SignalRouteScreen) current.data).update(requestId, paths, source, names);
 		}
 	}
 
@@ -104,12 +103,12 @@ public final class ClientPacketHelper {
 		openScreen(new RailModifierScreen(railId, node), screenExtension -> screenExtension instanceof RailModifierScreen);
 	}
 
-	public static void updateSignalJunction(long requestId, Map<Position, Integer> exits, boolean copied) {
+	public static void updateSignalJunction(long requestId, SignalPaths paths, SignalPathNames names, boolean copied, boolean rejected) {
 		final Screen current = MinecraftClient.getInstance().getCurrentScreenMapped();
 		if (current != null && current.data instanceof SignalJunctionScreen) {
-			((SignalJunctionScreen) current.data).update(requestId, exits);
+			((SignalJunctionScreen) current.data).update(requestId, paths, names, rejected);
 		} else if (current != null && current.data instanceof RailModifierScreen) {
-			((RailModifierScreen) current.data).junctionCopied(requestId, copied);
+			((RailModifierScreen) current.data).junctionUpdated(requestId, paths, names, copied);
 		}
 	}
 
