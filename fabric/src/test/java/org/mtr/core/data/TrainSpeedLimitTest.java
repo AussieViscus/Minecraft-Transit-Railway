@@ -23,6 +23,8 @@ class TrainSpeedLimitTest {
 	private static final double SEVENTY = 70 / 3600D;
 	private static final double EIGHTY = 80 / 3600D;
 	private static final double NINETY = 90 / 3600D;
+	private static final double FAST_LIMIT = 160 / 3600D;
+	private static final double SLOW_LIMIT = 110 / 3600D;
 	private static final double DECELERATION = 0.000004;
 
 	private static JsonObject section(double start, double end, int kilometersPerHour) {
@@ -40,17 +42,28 @@ class TrainSpeedLimitTest {
 		path.add(section(21, 40, 70));
 		path.add(section(40, 200, 80));
 		path.add(section(200, Double.MAX_VALUE, 1)); // Repeating-route end marker
+		return vehicleData(path, 200, EIGHTY, NINETY);
+	}
+
+	private static VehicleExtraData vehicleOnSpeedDrop() {
+		final JsonArray path = new JsonArray();
+		path.add(section(0, 1000, 160));
+		path.add(section(1000, 5000, 110));
+		return vehicleData(path, 5000, FAST_LIMIT, FAST_LIMIT);
+	}
+
+	private static VehicleExtraData vehicleData(JsonArray path, double distance, double target, double maximum) {
 		final JsonObject json = new JsonObject();
 		json.add("path", path);
 		json.addProperty("railLength", 30);
 		json.addProperty("totalVehicleLength", 30);
-		json.addProperty("totalDistance", 200);
-		json.addProperty("stoppingPoint", 200);
-		json.addProperty("speedTarget", EIGHTY);
+		json.addProperty("totalDistance", distance);
+		json.addProperty("stoppingPoint", distance);
+		json.addProperty("speedTarget", target);
 		json.addProperty("powerLevel", 5);
 		json.addProperty("isManualAllowed", true);
 		json.addProperty("manualToAutomaticTime", 10000);
-		json.addProperty("maxManualSpeed", NINETY);
+		json.addProperty("maxManualSpeed", maximum);
 		json.addProperty("acceleration", 0.000004);
 		json.addProperty("deceleration", DECELERATION);
 		return new VehicleExtraData(new JsonReader(json));
@@ -159,6 +172,62 @@ class TrainSpeedLimitTest {
 	}
 
 	@Test
+	void lateAtoTakeoverBrakesContinuouslyAcrossTheSpeedDrop(@TempDir Path save) {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final TestVehicle train = new TestVehicle(vehicleOnSpeedDrop(), TransportMode.TRAIN, simulator, 995, FAST_LIMIT);
+		final UUID driver = UUID.randomUUID();
+		train.setDriver(driver, false);
+		train.simulate(50, null, null);
+		assertTrue(train.vehicleExtraData.getIsCurrentlyManual());
+		double front = 995 + FAST_LIMIT * 50;
+		train.assertMovement(FAST_LIMIT, front);
+
+		// ATO takes over just before the 1000 m boundary and crosses it on the second braking tick.
+		train.setDriver(driver, true);
+		double expectedSpeed = FAST_LIMIT;
+		while (expectedSpeed > SLOW_LIMIT) {
+			train.simulate(50, null, null);
+			expectedSpeed = Math.max(SLOW_LIMIT, expectedSpeed - DECELERATION * 50);
+			front += expectedSpeed * 50;
+			assertFalse(train.vehicleExtraData.getIsCurrentlyManual());
+			assertEquals(-Vehicle.POWER_LEVEL_RATIO, train.vehicleExtraData.getPowerLevel());
+			assertEquals(SLOW_LIMIT, train.vehicleExtraData.getSpeedTarget());
+			train.assertMovement(expectedSpeed, front);
+		}
+		train.simulate(50, null, null);
+		train.assertMovement(SLOW_LIMIT, front + SLOW_LIMIT * 50);
+	}
+
+	@Test
+	void continuousAtoReachesTheLowerLimitBeforeEnteringTheRail(@TempDir Path save) {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final TestVehicle train = new TestVehicle(vehicleOnSpeedDrop(), TransportMode.TRAIN, simulator, 800, FAST_LIMIT);
+		double front = 800;
+		for (int i = 0; i < 150; i++) {
+			final double previousSpeed = train.getSpeed();
+			train.simulate(50, null, null);
+			assertTrue(previousSpeed - train.getSpeed() <= DECELERATION * 50 + 1E-10);
+			front += train.getSpeed() * 50;
+			if (front >= 1000) {
+				train.assertMovement(SLOW_LIMIT, front);
+			}
+		}
+		assertTrue(front >= 1000);
+	}
+
+	@Test
+	void manualDriverCanAccelerateToTrainMaximumOnSlowerRail(@TempDir Path save) {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final TestVehicle train = new TestVehicle(vehicleOnSpeedDrop(), TransportMode.TRAIN, simulator, 999, 159 / 3600D);
+		train.setDriver(UUID.randomUUID(), false);
+		train.simulate(50, null, null);
+		assertTrue(train.getSpeed() > 159 / 3600D);
+		train.simulate(50, null, null);
+		assertTrue(train.vehicleExtraData.getIsCurrentlyManual());
+		assertEquals(FAST_LIMIT, train.getSpeed());
+	}
+
+	@Test
 	void clientUsesTheSyncedDrivingModeAcrossASpeedBoundary() {
 		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 19, EIGHTY);
 		final JsonObject update = new JsonObject();
@@ -183,11 +252,12 @@ class TrainSpeedLimitTest {
 	}
 
 	@Test
-	void crossingAShortRestrictionUsesTheNewSpeedFromTheNode() {
+	void clientBrakesOnceAcrossAShortRestrictionEvenWithStaleTraction() {
 		final TestVehicle train = new TestVehicle(TransportMode.TRAIN, new ClientData(), 19, EIGHTY);
-		// In a 200 ms tick, the front reaches the 50 km/h rail after 45 ms and exits it before the tick ends.
+		// The front crosses both ends of the 50 km/h rail in a single tick.
 		train.simulate(200, null, null);
-		train.assertMovement(FIFTY, 20 + 155 * FIFTY);
+		final double brakingSpeed = EIGHTY - DECELERATION * 200;
+		train.assertMovement(brakingSpeed, 19 + 200 * brakingSpeed);
 	}
 
 	@Test

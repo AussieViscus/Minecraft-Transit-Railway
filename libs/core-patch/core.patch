@@ -145,17 +145,17 @@ index 0ddfe09..e46d68e 100644
  
 diff --git a/src/main/java/org/mtr/core/data/RailSpeedLimit.java b/src/main/java/org/mtr/core/data/RailSpeedLimit.java
 new file mode 100644
-index 0000000..672c189
+index 0000000..9b922e7
 --- /dev/null
 +++ b/src/main/java/org/mtr/core/data/RailSpeedLimit.java
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,60 @@
 +package org.mtr.core.data;
 +
 +import org.mtr.core.tool.Utilities;
 +
 +import java.util.List;
 +
-+/** Directional speed limits for the length of track occupied by a train. */
++/** Directional speed limits on the rails occupied by and ahead of a train. */
 +public final class RailSpeedLimit {
 +
 +	private RailSpeedLimit() {
@@ -179,7 +179,31 @@ index 0000000..672c189
 +		return limit;
 +	}
 +
-+	static double sectionLimit(PathData section) {
++	static double atoTarget(VehicleExtraData data, int headIndex, double front, double speed, long millisElapsed) {
++		final List<PathData> path = data.immutablePath;
++		double target = Math.min(data.getSidingSpeedLimit(), occupied(path, headIndex, front - data.getTotalVehicleLength()));
++
++		// Would waiting one more tick leave enough room to brake for each upcoming restriction?
++		// A late takeover can already be too fast. Only lower the target, never the actual speed.
++		final double nextSpeed = Math.max(speed, Math.min(target, speed + data.getAcceleration() * millisElapsed));
++		final double nextFront = front + nextSpeed * millisElapsed;
++		final double deceleration = data.getDeceleration();
++		final double stoppingDistance = 0.5 * nextSpeed * nextSpeed / deceleration;
++		for (int i = headIndex + 1; i < path.size(); i++) {
++			final PathData section = path.get(i);
++			final double distance = section.getStartDistance() - nextFront;
++			if (distance > stoppingDistance) {
++				break;
++			}
++			final double limit = sectionLimit(section);
++			if (limit < nextSpeed && distance <= 0.5 * (nextSpeed * nextSpeed - limit * limit) / deceleration) {
++				target = Math.min(target, limit);
++			}
++		}
++		return target;
++	}
++
++	private static double sectionLimit(PathData section) {
 +		// Infinite routes append a synthetic section ending at Double.MAX_VALUE.
 +		return section.getEndDistance() > section.getStartDistance() && section.getEndDistance() != Double.MAX_VALUE
 +				? section.getSpeedLimitMetersPerMillisecond() : Double.POSITIVE_INFINITY;
@@ -312,7 +336,7 @@ index 1d7b168..8d7cb1c 100644
  	}
  
 diff --git a/src/main/java/org/mtr/core/data/Vehicle.java b/src/main/java/org/mtr/core/data/Vehicle.java
-index dbe8d97..1405f91 100644
+index dbe8d97..7711bfb 100644
 --- a/src/main/java/org/mtr/core/data/Vehicle.java
 +++ b/src/main/java/org/mtr/core/data/Vehicle.java
 @@ -128,6 +128,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
@@ -350,33 +374,23 @@ index dbe8d97..1405f91 100644
  
  	private void simulateMoving(long millisElapsed, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> vehiclePositions, int currentIndex) {
 +		final boolean isTrain = transportMode == TransportMode.TRAIN;
-+		final double sidingLimit = isTrain ? vehicleExtraData.getSidingSpeedLimit() : Double.POSITIVE_INFINITY;
-+		final double occupiedLimit = isTrain ? RailSpeedLimit.occupied(vehicleExtraData.immutablePath, currentIndex, railProgress - vehicleExtraData.getTotalVehicleLength()) : Double.POSITIVE_INFINITY;
-+		final double atoLimit = Math.min(sidingLimit, occupiedLimit);
++		final boolean isAtoTrain = isTrain && !(isClientside ? vehicleExtraData.getIsCurrentlyManual() : isCurrentlyManual());
++		final double drivingLimit = isAtoTrain ? RailSpeedLimit.atoTarget(vehicleExtraData, currentIndex, railProgress, speed, millisElapsed)
++				: isTrain ? vehicleExtraData.getSidingSpeedLimit() : Double.POSITIVE_INFINITY;
  		// Tracks the distance
  		final double stoppingPoint;
  		// Tracks the speed
-@@ -420,10 +424,10 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -417,6 +421,9 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 						powerLevel = vehicleExtraData.getPowerLevel();
+ 						speedTarget = powerLevel > 0 ? vehicleExtraData.getMaxManualSpeed() : powerLevel < 0 ? 0 : speed;
+ 					}
++				} else if (isAtoTrain && Double.isFinite(drivingLimit)) {
++					speedTarget = drivingLimit;
++					powerLevel = Double.compare(speedTarget, speed) * POWER_LEVEL_RATIO;
  				} else {
  					final double upcomingSlowerSpeed = Siding.getUpcomingSlowerSpeed(vehicleExtraData.immutablePath, currentIndex, railProgress, speed, vehicleExtraData.getDeceleration());
  					if (upcomingSlowerSpeed >= 0 && upcomingSlowerSpeed < speed) {
--						speedTarget = upcomingSlowerSpeed * deviationSpeedAdjustment;
-+						speedTarget = isTrain ? Math.min(upcomingSlowerSpeed, atoLimit) : upcomingSlowerSpeed * deviationSpeedAdjustment;
- 						powerLevel = -POWER_LEVEL_RATIO;
- 					} else {
--						speedTarget = vehicleExtraData.immutablePath.get(currentIndex).getSpeedLimitMetersPerMillisecond() * deviationSpeedAdjustment;
-+						speedTarget = Double.isFinite(occupiedLimit) ? atoLimit : Math.min(sidingLimit, vehicleExtraData.immutablePath.get(currentIndex).getSpeedLimitMetersPerMillisecond() * deviationSpeedAdjustment);
- 						powerLevel = Double.compare(speedTarget, speed) * POWER_LEVEL_RATIO;
- 					}
- 				}
-@@ -436,21 +440,47 @@ public class Vehicle extends VehicleSchema implements Utilities {
- 		}
- 
- 		// Set speed
-+		final boolean isAtoTrain = isTrain && !(isClientside ? vehicleExtraData.getIsCurrentlyManual() : isCurrentlyManual());
-+		final double drivingLimit = isAtoTrain ? atoLimit : sidingLimit;
-+		final boolean brakingToLimit = speed > drivingLimit;
- 		if (speedTarget < 0) {
+@@ -440,12 +447,16 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			final double stoppingDistance = stoppingPoint - railProgress;
  			speed = stoppingDistance <= 0 ? Siding.ACCELERATION_DEFAULT : Math.max(speed - (0.5 * speed * speed / stoppingDistance) * millisElapsed, Siding.ACCELERATION_DEFAULT);
  		} else {
@@ -385,8 +399,9 @@ index dbe8d97..1405f91 100644
 -			} else if (powerLevel < 0) {
 -				speed = Math.max(speed + (powerLevel < -MAX_POWER_LEVEL ? -Siding.MAX_ACCELERATION * 2 : vehicleExtraData.getDeceleration() * powerLevel / POWER_LEVEL_RATIO) * millisElapsed, speedTarget);
 +			// On takeover, use the normal service brake even if the client's last power update requested traction.
-+			final int power = brakingToLimit ? Math.min(powerLevel, -POWER_LEVEL_RATIO) : powerLevel;
 +			final double target = Math.min(speedTarget, drivingLimit);
++			final boolean brakingToLimit = speed > drivingLimit || isAtoTrain && speed > target;
++			final int power = brakingToLimit ? Math.min(powerLevel, -POWER_LEVEL_RATIO) : powerLevel;
 +			if (power > 0) {
 +				speed = Math.min(speed + vehicleExtraData.getAcceleration() * power / POWER_LEVEL_RATIO * millisElapsed, target);
 +			} else if (power < 0) {
@@ -397,32 +412,6 @@ index dbe8d97..1405f91 100644
  			}
  		}
  
- 		// Set rail progress
--		railProgress += speed * millisElapsed;
-+		// A train already above its limit has just taken a braking step. Preserve it across rail boundaries.
-+		if (isAtoTrain && !brakingToLimit) {
-+			speed = Math.min(speed, atoLimit);
-+			double nextProgress = railProgress + speed * millisElapsed;
-+			// Integrate up to each node at the old speed, then use the lower speed for the rest of this tick.
-+			for (int i = currentIndex + 1; i < vehicleExtraData.immutablePath.size(); i++) {
-+				final PathData section = vehicleExtraData.immutablePath.get(i);
-+				final double boundary = section.getStartDistance();
-+				if (boundary > Math.min(nextProgress, stoppingPoint)) {
-+					break;
-+				}
-+				final double limit = RailSpeedLimit.sectionLimit(section);
-+				if (limit < speed) {
-+					nextProgress = boundary + (nextProgress - boundary) * limit / speed;
-+					speed = limit;
-+				}
-+			}
-+			railProgress = nextProgress;
-+		} else {
-+			railProgress += speed * millisElapsed;
-+		}
- 		if (railProgress >= stoppingPoint) {
- 			railProgress = stoppingPoint;
- 			speed = 0;
 diff --git a/src/main/java/org/mtr/core/data/VehicleExtraData.java b/src/main/java/org/mtr/core/data/VehicleExtraData.java
 index e4676bf..fcd2d3b 100644
 --- a/src/main/java/org/mtr/core/data/VehicleExtraData.java
