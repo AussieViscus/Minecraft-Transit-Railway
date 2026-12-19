@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 
 final class SignalAppearanceScreen extends MTRScreenBase implements IGui {
 
-	private static final State[] STATES = {State.STOP, State.NEXT_STOP, State.SECOND_STOP, State.PROCEED};
+	static final State[] STATES = {State.STOP, State.NEXT_STOP, State.SECOND_STOP, State.PROCEED};
 	private static final int[] PRESETS = {SignalAppearance.UNLIT, SignalAppearance.RED, SignalAppearance.YELLOW, SignalAppearance.GREEN};
 	private static final String[] ARROWS = {"\u2190", "\u2191", "\u2192"};
 	private final BlockPos pos;
@@ -32,13 +32,14 @@ final class SignalAppearanceScreen extends MTRScreenBase implements IGui {
 	private SignalAppearance appearance;
 	private int stateIndex;
 
-	SignalAppearanceScreen(SignalRouteScreen parent, BlockPos pos, boolean back, int routeColor, MutableText title, SignalAppearance appearance, Consumer<SignalAppearance> save) {
+	SignalAppearanceScreen(SignalRouteScreen parent, BlockPos pos, boolean back, int routeColor, MutableText title, SignalAppearance appearance, int stateIndex, Consumer<SignalAppearance> save) {
 		super(parent);
 		this.pos = pos;
 		this.back = back;
 		this.routeColor = routeColor;
 		this.title = title;
 		this.appearance = appearance;
+		this.stateIndex = stateIndex;
 		this.save = save;
 		lamps = new ButtonWidgetExtension[appearance.layout.lampCount];
 		if (appearance.layout == SignalAppearance.Layout.VR_INDICATOR) {
@@ -94,6 +95,10 @@ final class SignalAppearanceScreen extends MTRScreenBase implements IGui {
 
 	private State state() {
 		return STATES[stateIndex];
+	}
+
+	static MutableText stateName(State state) {
+		return TextHelper.translatable("gui.mtr.signal_" + state.name().toLowerCase(Locale.ROOT));
 	}
 
 	private void switchState(int step) {
@@ -190,11 +195,19 @@ final class SignalAppearanceScreen extends MTRScreenBase implements IGui {
 		final int left = left();
 		final int top = top();
 		graphics.drawCenteredText(title, width / 2, top + TEXT_PADDING, ARGB_WHITE);
-		graphics.drawCenteredText(TextHelper.translatable("gui.mtr.signal_" + state().name().toLowerCase(Locale.ROOT)), width / 2, top + 26, ARGB_WHITE);
+		graphics.drawCenteredText(stateName(state()), width / 2, top + 26, ARGB_WHITE);
 		final int column = formWidth() / lamps.length;
 		for (int i = 0; i < lamps.length; i++) {
 			graphics.drawCenteredText(lampLabel(i), left + i * column + column / 2, top + 48, ARGB_WHITE);
 		}
+		final GuiDrawing drawing = new GuiDrawing(graphics);
+		drawing.beginDrawingRectangle();
+		for (int i = 0; i < lamps.length; i++) {
+			final int color = appearance.getColor(state(), i);
+			final int x = left + i * column;
+			drawing.drawRectangle(x, top + 80, x + column - 2, top + 83, color == SignalAppearance.UNLIT ? ARGB_BACKGROUND : ARGB_BLACK | color);
+		}
+		drawing.finishDrawingRectangle();
 		if (leftBox != null) {
 			graphics.drawText(TextHelper.translatable("gui.mtr.signal_left_box"), left, top + 88, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			graphics.drawText(TextHelper.translatable("gui.mtr.signal_right_box"), left + formWidth() / 2, top + 88, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());

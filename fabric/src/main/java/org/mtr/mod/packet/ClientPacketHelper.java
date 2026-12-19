@@ -8,6 +8,8 @@ import org.mtr.mapping.mapper.ScreenExtension;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.*;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.data.SignalPaths;
+import org.mtr.mod.data.SignalRouteSource;
 import org.mtr.mod.screen.*;
 
 import javax.annotation.Nullable;
@@ -48,6 +50,13 @@ public final class ClientPacketHelper {
 				openScreen(new SignalColorScreen(blockPos, (BlockSignalBase.BlockEntityBase) entity.data, back), screen -> screen instanceof SignalColorScreen);
 			}
 		});
+	}
+
+	public static void updateSignalPaths(long requestId, SignalPaths paths, SignalRouteSource source) {
+		final Screen current = MinecraftClient.getInstance().getCurrentScreenMapped();
+		if (current != null && current.data instanceof SignalRouteScreen) {
+			((SignalRouteScreen) current.data).update(requestId, paths, source);
+		}
 	}
 
 	public static void openDashboardScreen(TransportMode transportMode, PacketOpenDashboardScreen.ScreenType screenType, long id) {
@@ -98,7 +107,9 @@ public final class ClientPacketHelper {
 	public static void updateSignalJunction(long requestId, Map<Position, Integer> exits, boolean copied) {
 		final Screen current = MinecraftClient.getInstance().getCurrentScreenMapped();
 		if (current != null && current.data instanceof SignalJunctionScreen) {
-			((SignalJunctionScreen) current.data).update(requestId, exits, copied);
+			((SignalJunctionScreen) current.data).update(requestId, exits);
+		} else if (current != null && current.data instanceof RailModifierScreen) {
+			((RailModifierScreen) current.data).junctionCopied(requestId, copied);
 		}
 	}
 

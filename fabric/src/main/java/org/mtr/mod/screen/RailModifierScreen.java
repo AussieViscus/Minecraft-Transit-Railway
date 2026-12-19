@@ -14,6 +14,7 @@ import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.generated.lang.TranslationProvider;
+import org.mtr.mod.packet.PacketSignalJunction;
 import org.mtr.mod.packet.PacketUpdateData;
 import org.mtr.mod.packet.PacketUpdateLastRailStyles;
 
@@ -33,7 +34,12 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension buttonStyleFlip;
 	private final ButtonWidgetExtension buttonRouteMarker;
 	@Nullable
-	private final ButtonWidgetExtension buttonSignalJunction;
+	private final ButtonWidgetExtension buttonCopyJunction;
+	@Nullable
+	private final ButtonWidgetExtension buttonManualLabels;
+	private final MutableText approachText;
+	private MutableText copyHint;
+	private long pendingCopy;
 	private final ButtonWidgetExtension buttonMinus2;
 	private final ButtonWidgetExtension buttonMinus1;
 	private final ButtonWidgetExtension buttonMinus0;
@@ -92,14 +98,23 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 				MinecraftClient.getInstance().openScreen(null);
 			}
 		});
-		buttonSignalJunction = node == null || rail == null ? null : new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.mtr.signal_junction_exits"), button -> {
+		final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
+		if (node == null || rail == null || world == null) {
+			buttonCopyJunction = buttonManualLabels = null;
+			approachText = null;
+		} else {
+			final String dimension = Init.getWorldId(new World(world.data));
 			final Position start = Init.blockPosToPosition(node);
 			final Position end = start.equals(rail.getPosition1()) ? rail.getPosition2() : rail.getPosition1();
-			final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
-			if (world != null) {
-				MinecraftClient.getInstance().openScreen(new Screen(new SignalJunctionScreen(this, Init.getWorldId(new World(world.data)), node, end)));
-			}
-		});
+			final boolean inbound = rail.getSpeedLimitMetersPerMillisecond(end) > 0;
+			approachText = TextHelper.translatable(inbound ? "gui.mtr.signal_brush_incoming" : "gui.mtr.signal_brush_outgoing", end.getX(), end.getY(), end.getZ());
+			copyHint = TextHelper.translatable(inbound ? "gui.mtr.signal_brush_direction" : "gui.mtr.signal_brush_one_way");
+			buttonCopyJunction = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.mtr.signal_junction_remember"),
+					button -> copyJunction(PacketSignalJunction.copy(dimension, node, end)));
+			buttonCopyJunction.active = inbound;
+			buttonManualLabels = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.mtr.signal_brush_manual"),
+					button -> MinecraftClient.getInstance().openScreen(new Screen(new SignalJunctionScreen(this, dimension, node, end))));
+		}
 		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
 		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
 		buttonMinus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-0.1"), button -> update(radius - 0.1, true));
@@ -133,9 +148,12 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		if (rail != null && rail.canBeRouteMarker()) {
 			addChild(new ClickableWidget(buttonRouteMarker));
 		}
-		if (buttonSignalJunction != null) {
-			IDrawing.setPositionAndWidth(buttonSignalJunction, TEXT_PADDING, height - 2 * SQUARE_SIZE - TEXT_PADDING - 2, SQUARE_SIZE * 8);
-			addChild(new ClickableWidget(buttonSignalJunction));
+		if (buttonCopyJunction != null && buttonManualLabels != null) {
+			final int column = junctionWidth() / 2;
+			IDrawing.setPositionAndWidth(buttonCopyJunction, TEXT_PADDING, junctionY(), column - 1);
+			IDrawing.setPositionAndWidth(buttonManualLabels, TEXT_PADDING + column + 1, junctionY(), column - 1);
+			addChild(new ClickableWidget(buttonCopyJunction));
+			addChild(new ClickableWidget(buttonManualLabels));
 		}
 		addChild(new ClickableWidget(buttonMinus2));
 		addChild(new ClickableWidget(buttonMinus1));
@@ -167,6 +185,9 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 		guiDrawing.beginDrawingRectangle();
 		guiDrawing.drawRectangle(0, 0, width, shape == Rail.Shape.QUADRATIC ? SQUARE_SIZE : SQUARE_SIZE * 2 + TEXT_FIELD_PADDING, ARGB_BACKGROUND);
+		if (approachText != null) {
+			guiDrawing.drawRectangle(TEXT_PADDING, junctionY() - 2 * LINE_HEIGHT - TEXT_PADDING, TEXT_PADDING + junctionWidth(), junctionY(), ARGB_BACKGROUND);
+		}
 		guiDrawing.finishDrawingRectangle();
 		super.render(graphicsHolder, mouseX, mouseY, delta);
 		graphicsHolder.drawText(shapeText, TEXT_PADDING, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
@@ -174,6 +195,35 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		if (shape != Rail.Shape.QUADRATIC) {
 			graphicsHolder.drawText(radiusText, TEXT_PADDING, SQUARE_SIZE + TEXT_PADDING + TEXT_FIELD_PADDING / 2, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		}
+		if (approachText != null) {
+			final int centre = TEXT_PADDING + junctionWidth() / 2;
+			graphicsHolder.drawCenteredText(approachText, centre, junctionY() - 2 * LINE_HEIGHT - 3, ARGB_WHITE);
+			graphicsHolder.drawCenteredText(copyHint, centre, junctionY() - LINE_HEIGHT - 3, ARGB_LIGHT_GRAY);
+		}
+	}
+
+	private int junctionWidth() {
+		return Math.min(width - 2 * TEXT_PADDING, 16 * SQUARE_SIZE);
+	}
+
+	private int junctionY() {
+		return height - 2 * SQUARE_SIZE - TEXT_PADDING - 2;
+	}
+
+	private void copyJunction(PacketSignalJunction packet) {
+		if (buttonCopyJunction == null || buttonManualLabels == null) return;
+		buttonCopyJunction.active = buttonManualLabels.active = false;
+		pendingCopy = packet.requestId;
+		InitClient.REGISTRY_CLIENT.sendPacketToServer(packet);
+	}
+
+	public void junctionCopied(long requestId, boolean copied) {
+		if (pendingCopy != requestId || buttonCopyJunction == null || buttonManualLabels == null) return;
+		pendingCopy = 0;
+		buttonCopyJunction.active = !copied;
+		buttonManualLabels.active = true;
+		if (copied) buttonCopyJunction.setMessage2(new Text(TextHelper.translatable("gui.mtr.signal_junction_copied").data));
+		copyHint = TextHelper.translatable(copied ? "gui.mtr.signal_brush_next" : "gui.mtr.signal_brush_copy_failed");
 	}
 
 	@Override

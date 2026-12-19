@@ -21,15 +21,14 @@ import java.util.Map;
 public final class SignalJunctionScreen extends MTRScreenBase implements IGui {
 
 	private static final int ROW = SQUARE_SIZE + 2;
-	private static long nextRequestId;
 	private final String dimension;
 	private final BlockPos junction;
 	private final List<Position> exits = new ArrayList<>();
 	private final ButtonWidgetExtension[] dyes = new ButtonWidgetExtension[SignalProfiles.DYE_COLORS.length];
-	private ButtonWidgetExtension previous, next, remove, copy;
+	private ButtonWidgetExtension previous, next, remove;
 	private Map<Position, Integer> labels = Collections.emptyMap();
 	private Position selected;
-	private boolean loaded, copied;
+	private boolean loaded;
 	private long pending;
 
 	SignalJunctionScreen(RailModifierScreen parent, String dimension, BlockPos junction, Position selected) {
@@ -53,12 +52,9 @@ public final class SignalJunctionScreen extends MTRScreenBase implements IGui {
 			dyes[i] = addButton(left + i % 4 * column, y + (2 + i / 4) * ROW, column - 2, SignalRouteScreen.dyeName(i), () -> set(color));
 		}
 		remove = addButton(left, y + 6 * ROW, 2 * column - 2, TextHelper.translatable("gui.mtr.signal_junction_no_label"), () -> set(SignalProfiles.DEFAULT_ROUTE));
-		copy = addButton(left + 2 * column, y + 6 * ROW, 2 * column - 2, copyText(), () -> {
-			send(PacketSignalJunction.copy(dimension, junction, ++nextRequestId));
-		});
-		addButton(left, y + 7 * ROW, right - left, TextHelper.translatable("gui.done"), this::onClose2);
+		addButton(left + 2 * column, y + 6 * ROW, 2 * column - 2, TextHelper.translatable("gui.done"), this::onClose2);
 		if (!loaded && pending == 0) {
-			send(PacketSignalJunction.read(dimension, junction, ++nextRequestId));
+			send(PacketSignalJunction.read(dimension, junction));
 		} else {
 			refreshButtons();
 		}
@@ -78,22 +74,21 @@ public final class SignalJunctionScreen extends MTRScreenBase implements IGui {
 
 	private void set(int color) {
 		if (labels.containsKey(selected)) {
-			send(PacketSignalJunction.set(dimension, junction, ++nextRequestId, selected, labels.get(selected), color));
+			send(PacketSignalJunction.set(dimension, junction, selected, labels.get(selected), color));
 		}
 	}
 
 	private void send(PacketSignalJunction packet) {
-		pending = nextRequestId;
+		pending = packet.requestId;
 		refreshButtons();
 		InitClient.REGISTRY_CLIENT.sendPacketToServer(packet);
 	}
 
-	public void update(long requestId, Map<Position, Integer> labels, boolean copied) {
+	public void update(long requestId, Map<Position, Integer> labels) {
 		if (pending != requestId) return;
 		pending = 0;
 		loaded = true;
 		this.labels = labels;
-		this.copied = copied;
 		exits.clear();
 		exits.addAll(labels.keySet());
 		Collections.sort(exits);
@@ -107,12 +102,6 @@ public final class SignalJunctionScreen extends MTRScreenBase implements IGui {
 		previous.active = next.active = canEdit && exits.size() > 1;
 		for (int i = 0; i < dyes.length; i++) dyes[i].active = canEdit && color != SignalProfiles.DYE_COLORS[i];
 		remove.active = canEdit && color != SignalProfiles.DEFAULT_ROUTE;
-		copy.active = pending == 0 && labels.values().stream().anyMatch(value -> value != SignalProfiles.DEFAULT_ROUTE);
-		copy.setMessage2(new Text(copyText().data));
-	}
-
-	private MutableText copyText() {
-		return TextHelper.translatable(copied ? "gui.mtr.signal_junction_copied" : "gui.mtr.signal_junction_remember");
 	}
 
 	@Override
@@ -130,7 +119,8 @@ public final class SignalJunctionScreen extends MTRScreenBase implements IGui {
 		renderBackground(graphics);
 		super.render(graphics, mouseX, mouseY, delta);
 		final int top = top() + TEXT_PADDING;
-		graphics.drawCenteredText(TextHelper.translatable("gui.mtr.signal_junction_title", junction.getX(), junction.getY(), junction.getZ()), width / 2, top, ARGB_WHITE);
+		graphics.drawCenteredText(TextHelper.translatable("gui.mtr.signal_brush_manual_title", junction.getX(), junction.getY(), junction.getZ()), width / 2, top, ARGB_WHITE);
+		graphics.drawCenteredText(TextHelper.translatable("gui.mtr.signal_brush_manual_hint"), width / 2, top + 8 * ROW, ARGB_LIGHT_GRAY);
 		if (exits.isEmpty()) {
 			graphics.drawCenteredText(TextHelper.translatable(loaded ? "gui.mtr.signal_junction_no_exits" : "gui.mtr.signal_junction_loading"), width / 2, top + ROW, ARGB_WHITE);
 		} else {

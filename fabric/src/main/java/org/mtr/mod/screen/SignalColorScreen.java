@@ -25,9 +25,11 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	private final IntAVLTreeSet detectedColors = new IntAVLTreeSet();
 	private final boolean isBackSide;
 	private final ButtonWidgetExtension editLamps;
+	private final ButtonWidgetExtension detection;
+	private boolean showFilter;
 	private final IntAVLTreeSet originalColors;
-	private final boolean originalAcceptRedstone;
-	private final boolean originalOutputRedstone;
+	private boolean originalAcceptRedstone;
+	private boolean originalOutputRedstone;
 	private final MutableText faceLabel;
 
 	public SignalColorScreen(BlockPos blockPos, BlockSignalBase.BlockEntityBase blockEntity, boolean back) {
@@ -50,10 +52,19 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 		originalOutputRedstone = blockEntity.getOutputRedstone();
 		if (blockEntity instanceof ConfigurableSignalEntity) {
 			final SignalProfiles profiles = ((ConfigurableSignalEntity) blockEntity).getProfiles(isBackSide).copy();
-			editLamps = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_EDIT_SIGNAL_LAMPS.getMutableText(), button ->
-					minecraftClient.openScreen(new Screen(new SignalRouteScreen(this, blockPos, isBackSide, profiles, faceLabel))));
+			editLamps = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_EDIT_SIGNAL_LAMPS.getMutableText(), button -> {
+				// The server resolves local paths with this face's filter, including edits made just now.
+				applyFilter();
+				minecraftClient.openScreen(new Screen(new SignalRouteScreen(this, blockPos, isBackSide, profiles, faceLabel)));
+			});
+			detection = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, "", button -> {
+				showFilter = !showFilter;
+				setButtons();
+			});
 		} else {
 			editLamps = null;
+			detection = null;
+			showFilter = true;
 		}
 
 		checkBoxAcceptRedstone = new CheckboxWidgetExtension(0, 0, 0, SQUARE_SIZE, true, checked -> toggleRedstoneCheckboxes1());
@@ -91,22 +102,30 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	protected void init2() {
 		super.init2();
 
-		IDrawing.setPositionAndWidth(checkBoxAcceptRedstone, SQUARE_SIZE, SQUARE_SIZE, width - SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(checkBoxOutputRedstone, SQUARE_SIZE, SQUARE_SIZE * 2, width - SQUARE_SIZE * 2);
-		IDrawing.setPositionAndWidth(checkBoxSelectAll, SQUARE_SIZE, SQUARE_SIZE * 4, width - SQUARE_SIZE * 2);
+		final int redstoneY = editLamps == null ? SQUARE_SIZE : SQUARE_SIZE * 2 + 4;
+		if (editLamps != null) {
+			final int buttonWidth = Math.min(width - SQUARE_SIZE * 2, SQUARE_SIZE * 12);
+			IDrawing.setPositionAndWidth(editLamps, SQUARE_SIZE, SQUARE_SIZE, buttonWidth);
+			IDrawing.setPositionAndWidth(detection, SQUARE_SIZE, SQUARE_SIZE * 4 + 8, buttonWidth);
+			addChild(new ClickableWidget(editLamps));
+			addChild(new ClickableWidget(detection));
+		}
+		IDrawing.setPositionAndWidth(checkBoxAcceptRedstone, SQUARE_SIZE, redstoneY, width - SQUARE_SIZE * 2);
+		IDrawing.setPositionAndWidth(checkBoxOutputRedstone, SQUARE_SIZE, redstoneY + SQUARE_SIZE, width - SQUARE_SIZE * 2);
+		IDrawing.setPositionAndWidth(checkBoxSelectAll, SQUARE_SIZE, gridTop() - SQUARE_SIZE, width - SQUARE_SIZE * 2);
 		iterateGrid((x, y, index) -> {
-			IDrawing.setPositionAndWidth(checkBoxes[index], SQUARE_SIZE + x * SQUARE_SIZE * 2, SQUARE_SIZE * 5 + y * SQUARE_SIZE, SQUARE_SIZE * 2);
+			IDrawing.setPositionAndWidth(checkBoxes[index], SQUARE_SIZE + x * SQUARE_SIZE * 2, gridTop() + y * SQUARE_SIZE, SQUARE_SIZE * 2);
 			addChild(new ClickableWidget(checkBoxes[index]));
 		});
 
 		addChild(new ClickableWidget(checkBoxAcceptRedstone));
 		addChild(new ClickableWidget(checkBoxOutputRedstone));
 		addChild(new ClickableWidget(checkBoxSelectAll));
-		if (editLamps != null) {
-			IDrawing.setPositionAndWidth(editLamps, SQUARE_SIZE, SQUARE_SIZE * 9, SQUARE_SIZE * 8);
-			addChild(new ClickableWidget(editLamps));
-		}
 		setButtons();
+	}
+
+	private int gridTop() {
+		return editLamps == null ? SQUARE_SIZE * 5 : SQUARE_SIZE * 7 + 8;
 	}
 
 	@Override
@@ -114,23 +133,33 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 		renderBackground(graphicsHolder);
 		super.render(graphicsHolder, mouseX, mouseY, delta);
 		graphicsHolder.drawText(faceLabel, SQUARE_SIZE, TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		graphicsHolder.drawText(TextHelper.translatable("gui.mtr.signal_local_colours"), SQUARE_SIZE, SQUARE_SIZE * 3 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		graphicsHolder.drawText(TextHelper.translatable(editLamps == null ? "gui.mtr.signal_local_colours" : "gui.mtr.signal_paths_filter"), SQUARE_SIZE, gridTop() - 2 * SQUARE_SIZE + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		if (!showFilter) return;
 
 		final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 		guiDrawing.beginDrawingRectangle();
 		iterateGrid((x, y, index) -> {
 			final int color = ItemSignalModifier.COLORS[index];
-			guiDrawing.drawRectangle(SQUARE_SIZE * 2 + x * SQUARE_SIZE * 2, SQUARE_SIZE * 5 + y * SQUARE_SIZE, SQUARE_SIZE * 2 + x * SQUARE_SIZE * 2 + SQUARE_SIZE / (detectedColors.contains(color) ? 1 : 8F), SQUARE_SIZE * 6 + y * SQUARE_SIZE, color | ARGB_BLACK);
+			final int left = SQUARE_SIZE * 2 + x * SQUARE_SIZE * 2;
+			final int top = gridTop() + y * SQUARE_SIZE;
+			guiDrawing.drawRectangle(left, top, left + SQUARE_SIZE / (detectedColors.contains(color) ? 1 : 8F), top + SQUARE_SIZE, color | ARGB_BLACK);
 		});
 		guiDrawing.finishDrawingRectangle();
 	}
 
 	@Override
 	public void onClose2() {
-		if (originalAcceptRedstone != checkBoxAcceptRedstone.isChecked2() || originalOutputRedstone != checkBoxOutputRedstone.isChecked2() || !originalColors.equals(signalColors)) {
-			InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateSignalConfig(blockPos, checkBoxAcceptRedstone.isChecked2(), checkBoxOutputRedstone.isChecked2(), signalColors, isBackSide));
-		}
+		applyFilter();
 		super.onClose2();
+	}
+
+	private void applyFilter() {
+		if (originalAcceptRedstone == checkBoxAcceptRedstone.isChecked2() && originalOutputRedstone == checkBoxOutputRedstone.isChecked2() && originalColors.equals(signalColors)) return;
+		originalAcceptRedstone = checkBoxAcceptRedstone.isChecked2();
+		originalOutputRedstone = checkBoxOutputRedstone.isChecked2();
+		originalColors.clear();
+		originalColors.addAll(signalColors);
+		InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateSignalConfig(blockPos, originalAcceptRedstone, originalOutputRedstone, new IntAVLTreeSet(signalColors), isBackSide));
 	}
 
 	@Override
@@ -139,7 +168,14 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	}
 
 	private void setButtons() {
+		if (detection != null) {
+			final MutableText label = signalColors.isEmpty() ? TextHelper.translatable("gui.mtr.signal_paths_filter_all") :
+					TextHelper.translatable("gui.mtr.signal_paths_filter_count", signalColors.size());
+			detection.setMessage2(new Text(TextHelper.literal((showFilter ? "− " : "+ ") + label.getString()).data));
+		}
+		checkBoxSelectAll.visible = showFilter;
 		for (int i = 0; i < ItemSignalModifier.COLORS.length; i++) {
+			checkBoxes[i].visible = showFilter;
 			setChecked(checkBoxes[i], signalColors.contains(ItemSignalModifier.COLORS[i]));
 		}
 		setChecked(checkBoxSelectAll, signalColors.isEmpty());

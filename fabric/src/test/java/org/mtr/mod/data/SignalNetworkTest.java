@@ -29,8 +29,134 @@ class SignalNetworkTest {
 	private static final Position NEXT = new Position(32, 0, 0);
 
 	@Test
+	void pathEditorSeparatesPhysicalColoursFromUsableProfiles(@TempDir Path save) {
+		final int pink = SignalProfiles.DYE_COLORS[6], blue = SignalProfiles.DYE_COLORS[11], green = SignalProfiles.DYE_COLORS[13], red = SignalProfiles.DYE_COLORS[14];
+		final TestSimulator simulator = new TestSimulator(save);
+		final SignalNetwork signals = new SignalNetwork(simulator);
+		final Position before = POST.offset(-16, 0, 0);
+		final Position other = NEXT.offset(0, 0, 4);
+		final Position oneWay = NEXT.offset(0, 0, 8);
+		final IntAVLTreeSet all = new IntAVLTreeSet();
+		final IntAVLTreeSet redOnly = new IntAVLTreeSet(new int[]{red});
+		final float forward = Angle.E.angleDegrees;
+		simulator.addRail(before, POST, 80, 80, red);
+		simulator.addRail(POST, NEXT, 80, 80, pink, blue, green);
+		simulator.addRail(POST, other, 80, 0, pink, green);
+		simulator.addRail(POST, oneWay, 0, 80, red);
+
+		final SignalPaths remote = signals.getSignalPaths(null, 0, redOnly, POST, before, false, Collections.emptyMap());
+		assertFalse(remote.missing);
+		assertTrue(remote.localUnavailable);
+		final SignalPaths noMatch = signals.getSignalPaths(POST, forward, redOnly, POST, before, false, Collections.emptyMap());
+		assertTrue(noMatch.localUnavailable);
+		assertEquals(remote.routes, noMatch.routes);
+		assertFalse(signals.getSignalPaths(before, forward, redOnly, POST, before, false, Collections.emptyMap()).localUnavailable);
+		assertEquals(2, remote.colors.size(), "Exclude the bidirectional approach and inbound-only exit");
+		assertEquals(SignalPaths.bit(pink) | SignalPaths.bit(green), remote.shared);
+		assertEquals(SignalPaths.bit(blue), remote.available);
+		assertEquals(blue, remote.routes.get(NEXT).intValue());
+		assertEquals(SignalProfiles.DEFAULT_ROUTE, remote.routes.get(other).intValue());
+		assertEquals(remote.colors, signals.getSignalPaths(POST, forward, all, null, null, false, Collections.emptyMap()).colors);
+		assertEquals(0, signals.getSignalPaths(POST, forward, redOnly, null, null, false, Collections.emptyMap()).colors.size());
+		assertTrue(signals.getSignalPaths(null, 0, all, POST, other, false, Collections.emptyMap()).missing, "Cannot approach on an outbound-only rail");
+		assertTrue(signals.getSignalPaths(null, 0, all, POST, NEXT.offset(96, 0, 0), false, Collections.emptyMap()).missing);
+		assertTrue(signals.getSignalPaths(null, 0, all, null, null, false, Collections.emptyMap()).missing);
+
+		final Map<Position, Integer> labels = Collections.singletonMap(NEXT, red);
+		final SignalPaths legacy = signals.getSignalPaths(null, 0, all, POST, before, true, labels);
+		assertEquals(red, legacy.routes.get(NEXT).intValue());
+		assertEquals(SignalPaths.bit(red), legacy.available);
+		assertEquals(blue, signals.getSignalPaths(null, 0, all, POST, before, false, labels).routes.get(NEXT).intValue(),
+				"A stale choice cannot override an unambiguous live colour");
+	}
+
+	@Test
+	void unpaintedAndGroupedExitsCanBeLinkedAndAmbiguityNeedsAPhysicalChoice(@TempDir Path save) {
+		final int blue = SignalProfiles.DYE_COLORS[11], green = SignalProfiles.DYE_COLORS[13], red = SignalProfiles.DYE_COLORS[14];
+		final TestSimulator simulator = new TestSimulator(save);
+		final SignalNetwork signals = new SignalNetwork(simulator);
+		final Position before = POST.offset(-16, 0, 0);
+		final Position other = NEXT.offset(0, 0, 4);
+		final IntAVLTreeSet all = new IntAVLTreeSet();
+		simulator.addRail(before, POST, 80, 0);
+		final Rail first = simulator.addRail(POST, NEXT, 80, 80);
+		final Rail second = simulator.addRail(POST, other, 80, 80);
+		final SignalPaths unpainted = signals.getSignalPaths(null, 0, all, POST, before, false, Collections.emptyMap());
+		assertFalse(unpainted.missing);
+		assertEquals(2, unpainted.colors.size());
+		assertEquals(0, unpainted.colors.get(NEXT).intValue());
+		assertEquals(0, unpainted.available);
+
+		final SignalModification firstPaint = new SignalModification(POST, NEXT, false);
+		firstPaint.putColorToAdd(blue);
+		first.applyModification(firstPaint);
+		final SignalModification secondPaint = new SignalModification(POST, other, false);
+		secondPaint.putColorToAdd(blue);
+		second.applyModification(secondPaint);
+		final SignalPaths group = signals.getSignalPaths(null, 0, all, POST, before, false, Collections.emptyMap());
+		assertEquals(SignalPaths.bit(blue), group.available);
+		assertEquals(blue, group.routes.get(NEXT).intValue());
+		assertEquals(blue, group.routes.get(other).intValue());
+		assertEquals(0, unpainted.available);
+
+		final SignalModification extra = new SignalModification(POST, NEXT, false);
+		extra.putColorToAdd(green);
+		extra.putColorToAdd(red);
+		first.applyModification(extra);
+		final SignalPaths ambiguous = signals.getSignalPaths(null, 0, all, POST, before, false, Collections.emptyMap());
+		assertEquals(SignalProfiles.DEFAULT_ROUTE, ambiguous.routes.get(NEXT).intValue());
+		assertEquals(0, ambiguous.available);
+		final SignalPaths chosen = signals.getSignalPaths(null, 0, all, POST, before, false, Collections.singletonMap(NEXT, red));
+		assertEquals(red, chosen.routes.get(NEXT).intValue());
+		assertEquals(SignalPaths.bit(red), chosen.available);
+		assertEquals(ambiguous.colors, chosen.colors);
+		assertEquals(SignalProfiles.DEFAULT_ROUTE, signals.getSignalPaths(null, 0, all, POST, before, false,
+				Collections.singletonMap(NEXT, SignalProfiles.DYE_COLORS[0])).routes.get(NEXT).intValue());
+	}
+
+	@Test
+	void identicalEntriesCanSplitEvenWhenAnExitKeepsAllEntryColours(@TempDir Path save) {
+		final int blue = SignalProfiles.DYE_COLORS[11], pink = SignalProfiles.DYE_COLORS[6];
+		final TestSimulator simulator = new TestSimulator(save);
+		final Position approach = POST.offset(-16, 0, 0);
+		final Position parallel = NEXT.offset(0, 0, 4);
+		final Position top = NEXT.offset(16, 0, 0);
+		final Position bottom = top.offset(0, 0, 4);
+		final Position blank = top.offset(0, 0, 8);
+		final Rail before = simulator.addRail(approach, POST, 80, 0);
+		final Rail entry = simulator.addRail(POST, NEXT, 80, 80, blue, pink);
+		simulator.addRail(POST, parallel, 80, 80, blue, pink);
+		final Rail main = simulator.addRail(NEXT, top, 80, 80, blue, pink);
+		final Rail branch = simulator.addRail(NEXT, bottom, 80, 80, pink);
+		simulator.addRail(NEXT, blank, 80, 80);
+		final float forward = Angle.E.angleDegrees;
+		final IntAVLTreeSet all = new IntAVLTreeSet();
+		final Map<Position, Integer> automatic = Collections.emptyMap();
+		final SignalNetwork editor = new SignalNetwork(simulator);
+		final SignalPaths local = editor.getSignalPaths(POST, forward, all, null, null, false, automatic);
+		final SignalPaths remote = editor.getSignalPaths(null, 0, all, NEXT, POST, false, automatic);
+		assertEquals(SignalPaths.bit(blue), local.available);
+		assertEquals(SignalPaths.bit(blue), remote.available);
+		assertEquals(SignalPaths.bit(pink), remote.shared);
+		assertEquals(SignalProfiles.DEFAULT_ROUTE, remote.routes.get(blank).intValue());
+		assertEquals(SignalProfiles.DEFAULT_ROUTE, remote.routes.get(bottom).intValue());
+		for (boolean straight : new boolean[]{true, false}) {
+			final Position destination = straight ? top : bottom;
+			final GateTestVehicle train = makeTrain(simulator, 8, ObjectArrayList.of(
+					new PathData(before, 0, 0, 0, 0, 16, approach, Angle.E, POST, Angle.W),
+					new PathData(entry, 0, 0, 0, 16, 32, POST, Angle.E, NEXT, Angle.W),
+					new PathData(straight ? main : branch, 0, 0, 0, 32, 48, NEXT, Angle.E, destination, Angle.W)));
+			train.moveTo(15, simulator);
+			final SignalNetwork network = indexTrain(simulator, train, POST, forward);
+			final int expected = straight ? blue : SignalNetwork.NO_ROUTE_COLOR;
+			assertEquals(expected, network.sampleFaceWithRoute(POST, forward, all, false, null, null, false, automatic).routeColor);
+			assertEquals(expected, network.sampleFaceWithRoute(POST, forward, all, false, NEXT, POST, false, automatic).routeColor);
+		}
+	}
+
+	@Test
 	void advanceFacesUseTheirOwnApproachingTrainAndLocalOccupancy(@TempDir Path save) {
-		final int blue = 0x334CB2, pink = 0xF27FA5, orange = 0xD87F33, red = 0x993333;
+		final int blue = SignalProfiles.DYE_COLORS[11], pink = SignalProfiles.DYE_COLORS[6], orange = SignalProfiles.DYE_COLORS[1], red = SignalProfiles.DYE_COLORS[14];
 		final TestSimulator simulator = new TestSimulator(save);
 		final Position approach = POST.offset(-16, 0, 0);
 		final Position third = NEXT.offset(16, 0, 0);
@@ -53,6 +179,11 @@ class SignalNetworkTest {
 		final Rail lower = simulator.addRail(fork, bottom, 80, 80, red, orange);
 		final SignalNetwork empty = new SignalNetwork(simulator);
 		assertEquals(SignalNetwork.NO_ROUTE_COLOR, empty.sampleFaceWithRoute(POST, forward, all, false, fork, exits).routeColor);
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, empty.sampleFaceWithRoute(POST, forward, all, false, fork, third, false, Collections.emptyMap()).routeColor);
+		final SignalPaths paths = empty.getSignalPaths(POST, forward, all, fork, third, false, Collections.emptyMap());
+		assertEquals(exits, paths.routes);
+		assertEquals(SignalPaths.bit(orange), paths.shared);
+		assertEquals(SignalPaths.bit(pink) | SignalPaths.bit(red), paths.available);
 		assertEquals(Collections.singletonList(NEXT), empty.getOutgoingTrainExits(POST));
 
 		for (int i = 0; i < trains.length; i++) {
@@ -72,6 +203,10 @@ class SignalNetworkTest {
 			for (int post = 0; post < posts.length; post++) {
 				final IntAVLTreeSet filter = new IntAVLTreeSet(new int[]{localDyes[post]});
 				final SignalNetwork.FaceSample sample = signals.sampleFaceWithRoute(posts[post], forward, filter, true, fork, exits);
+				final SignalNetwork.FaceSample automatic = signals.sampleFaceWithRoute(posts[post], forward, filter, true, fork, third, false, Collections.emptyMap());
+				assertEquals(sample.routeColor, automatic.routeColor);
+				assertEquals(sample.distance, automatic.distance);
+				assertEquals(sample.redstoneDistance, automatic.redstoneDistance);
 				assertEquals(exits.get(exit).intValue(), sample.routeColor);
 				assertEquals(SignalBlocks.CLEAR, sample.distance);
 				assertEquals(SignalBlocks.CLEAR, sample.redstoneDistance);
@@ -81,6 +216,9 @@ class SignalNetworkTest {
 					Collections.singletonMap(i == 0 ? bottom : top, red)).routeColor);
 			assertEquals(blue, signals.sampleFaceWithRoute(POST, forward, all, false, fork, Collections.singletonMap(exit, blue)).routeColor,
 					"An exit label works even when its colour is absent from the exit rail");
+			assertEquals(orange, signals.sampleFaceWithRoute(POST, forward, all, false, fork, third, false, Collections.singletonMap(exit, orange)).routeColor);
+			assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, all, false, fork, top, false, Collections.emptyMap()).routeColor,
+					"The other arrival side must not show this train's exit");
 		}
 		for (int i = 0; i < trains.length; i++) {
 			final GateTestVehicle train = trains[i];
@@ -104,6 +242,10 @@ class SignalNetworkTest {
 		assertEquals(0, blocked.distance, "A train on the other Orange branch holds the fork at Stop");
 		assertEquals(0, blocked.redstoneDistance);
 		assertEquals(pink, blocked.routeColor);
+		final SignalNetwork.FaceSample automatic = signals.sampleFaceWithRoute(fork, forward, all, true, fork, third, false, Collections.emptyMap());
+		assertEquals(0, automatic.distance);
+		assertEquals(0, automatic.redstoneDistance);
+		assertEquals(pink, automatic.routeColor);
 		for (Position post : posts) {
 			final SignalNetwork.FaceSample local = signals.sampleFaceWithRoute(post, forward, all, true);
 			final SignalNetwork.FaceSample linked = signals.sampleFaceWithRoute(post, forward, all, true, fork, exits);
@@ -119,6 +261,7 @@ class SignalNetworkTest {
 		assertFalse(signals.getOutgoingTrainExits(fork).contains(bottom));
 		assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, all, false, fork, exits).routeColor,
 				"The old plan cannot select an exit that is now inbound only");
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, all, false, fork, third, false, Collections.emptyMap()).routeColor);
 	}
 
 	@Test
@@ -189,9 +332,9 @@ class SignalNetworkTest {
 
 	@Test
 	void selectedRouteDyesResolveBothBranchesWhilePinkProtectsTheEntireJunction(@TempDir Path save) {
-		final int blue = 0x334CB2;
-		final int green = 0x667F33;
-		final int pink = 0xF27FA5;
+		final int blue = SignalProfiles.DYE_COLORS[11];
+		final int green = SignalProfiles.DYE_COLORS[13];
+		final int pink = SignalProfiles.DYE_COLORS[6];
 		final IntAVLTreeSet routes = new IntAVLTreeSet(new int[]{blue, green});
 		final IntAVLTreeSet blueOnly = new IntAVLTreeSet(new int[]{blue});
 		final float forward = Angle.E.angleDegrees;
@@ -210,6 +353,7 @@ class SignalNetworkTest {
 			final Rail shared = simulator.addRail(NEXT, fork, 80, 80, blue, green, pink);
 			final Rail upper = simulator.addRail(fork, top, 80, 80, blue, pink);
 			final Rail lower = simulator.addRail(fork, bottom, 80, 80, green, pink);
+			simulator.addRail(fork, bottom.offset(0, 0, 4), 80, 80);
 			final Rail after = simulator.addRail(destination, exit, 80, 80);
 			final Rail conflict = simulator.addRail(other, conflictEnd, 80, 80, pink);
 			final GateTestVehicle train = makeTrain(simulator, 10, ObjectArrayList.of(
@@ -228,6 +372,14 @@ class SignalNetworkTest {
 			assertEquals(SignalNetwork.NO_ROUTE_COLOR, signals.sampleFaceWithRoute(POST, forward, new IntAVLTreeSet(), false).routeColor, "Without a filter both the branch dye and Pink remain");
 			final int expectedForBlueOnly = route == blue ? blue : SignalNetwork.NO_ROUTE_COLOR;
 			assertEquals(expectedForBlueOnly, signals.sampleFaceWithRoute(POST, forward, blueOnly, false).routeColor, "The blue filter must follow the train past both shared rails");
+			final IntAVLTreeSet all = new IntAVLTreeSet();
+			final SignalPaths local = signals.getSignalPaths(POST, forward, all, null, null, false, Collections.emptyMap());
+			assertEquals(SignalPaths.bit(blue) | SignalPaths.bit(green), local.available);
+			assertEquals(route, signals.sampleFaceWithRoute(POST, forward, all, false, null, null, false, Collections.emptyMap()).routeColor);
+			assertEquals(expectedForBlueOnly, signals.sampleFaceWithRoute(POST, forward, blueOnly, false, null, null, false, Collections.emptyMap()).routeColor);
+			assertEquals(pink, signals.sampleFaceWithRoute(POST, forward, all, false, null, null, false, Collections.singletonMap(NEXT, pink)).routeColor);
+			assertEquals(route, signals.sampleFaceWithRoute(POST, forward, routes, false, null, null, false, Collections.singletonMap(NEXT, pink)).routeColor,
+					"An explicit local choice cannot bypass the face's filter");
 
 			// This off-route rail shares only Pink with the entry. Both physical occupancy and a reservation must hold Stop.
 			simulator.addTrain(other, conflictEnd, train.getId() + 1);

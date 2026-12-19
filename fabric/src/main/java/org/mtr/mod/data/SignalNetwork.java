@@ -2,6 +2,7 @@ package org.mtr.mod.data;
 
 import org.mtr.core.data.*;
 import org.mtr.core.simulation.Simulator;
+import org.mtr.core.tool.Angle;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
@@ -12,11 +13,14 @@ import org.mtr.mixin.signal.VehicleAccessor;
 import org.mtr.mixin.signal.VehicleSchemaAccessor;
 
 import javax.annotation.Nullable;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /** Read only on the owning simulator thread. Signal posts in a dimension share the approach index. */
@@ -45,6 +49,7 @@ public final class SignalNetwork {
 	private long lastIndexMillis = Long.MIN_VALUE;
 	private static final long NO_VEHICLE = Long.MIN_VALUE;
 	private static final int PASSAGE_DISTANCE = 8;
+	private static final int MAX_PREVIEW_RAILS = 256;
 
 	public SignalNetwork(Simulator simulator) {
 		this.simulator = simulator;
@@ -67,6 +72,123 @@ public final class SignalNetwork {
 		return rail != null && rail.getTransportMode() == TransportMode.TRAIN && rail.getSpeedLimitMetersPerMillisecond(from) > 0;
 	}
 
+	/** A remote junction is independent of the face's local detection filter. */
+	public SignalPaths getSignalPaths(@Nullable Position node, float angle, IntAVLTreeSet filter, @Nullable Position junction, @Nullable Position approach, boolean manual, Map<Position, Integer> choices) {
+		final boolean local = junction == null;
+		final Position source = local ? node : junction;
+		if (source == null) return SignalPaths.MISSING;
+		final Map<Position, Integer> colors = exitColors(source, local ? null : approach, angle, local ? filter : null);
+		if (colors == null) return SignalPaths.MISSING;
+		final int allowed = local ? filterMask(filter) : SignalPaths.ALL;
+		final int shared = manual ? 0 : SignalPaths.shared(colors, allowed);
+		final Map<Position, Integer> routes = new HashMap<>();
+		int available = 0;
+		for (Map.Entry<Position, Integer> edge : colors.entrySet()) {
+			final Position end = edge.getKey();
+			final int choice = choices.getOrDefault(end, NO_ROUTE_COLOR);
+			final int route;
+			if (manual && !local) {
+				route = choice;
+			} else {
+				final int mask = edge.getValue();
+				final int candidates = manual ? mask & allowed : candidates(mask, allowed, shared, choice);
+				route = SignalPaths.singleColor(candidates);
+				if (local && Integer.bitCount(candidates) > 1) {
+					available |= previewContinuations(source, end, candidates, manual);
+				}
+			}
+			routes.put(end, route);
+			available |= SignalPaths.bit(route);
+		}
+		// Advance indications still require an approaching train on a locally monitored rail.
+		// Never use the local detection filter to suppress colours on the remote junction.
+		final Map<Position, Integer> monitored = local ? colors : node == null ? null : exitColors(node, null, angle, filter);
+		return new SignalPaths(colors, routes, shared, available, false, monitored == null || monitored.isEmpty());
+	}
+
+	@Nullable
+	private static Angle arrivalHeading(Map<Position, Rail> rails, Position node, Position approach) {
+		final Rail incoming = rails.get(approach);
+		return isOutgoingTrainRail(incoming, approach) ? incoming.getStartAngle(node).getOpposite() : null;
+	}
+
+	/** Return null for a missing source or invalid approach. An unpainted exit has a zero mask. */
+	@Nullable
+	private Map<Position, Integer> exitColors(Position node, @Nullable Position approach, float angle, @Nullable IntAVLTreeSet filter) {
+		final Map<Position, Rail> rails = simulator.positionsToRail.get(node);
+		if (rails == null) return null;
+		final Angle heading = approach == null ? null : arrivalHeading(rails, node, approach);
+		if (approach != null && heading == null) return null;
+		final Map<Position, Integer> colors = new HashMap<>();
+		for (Map.Entry<Position, Rail> edge : rails.entrySet()) {
+			final Rail rail = edge.getValue();
+			if (!isOutgoingTrainRail(rail, node)) continue;
+			if (heading != null && rail.getStartAngle(node) != heading) continue;
+			if (filter != null && !matches(rail, node, angle, filter)) continue;
+			colors.put(edge.getKey(), SignalPaths.mask(rail.getSignalColors()));
+		}
+		return colors;
+	}
+
+	private static int filterMask(IntAVLTreeSet filter) {
+		return filter.isEmpty() ? SignalPaths.ALL : SignalPaths.mask(filter);
+	}
+
+	private static int candidates(int colors, int allowed, int shared, int choice) {
+		final int eligible = colors & allowed;
+		final int selected = eligible & SignalPaths.bit(choice);
+		if (selected != 0) return selected;
+		final int distinct = eligible & ~shared;
+		// Identical multi-colour entries can still separate farther down a shared throat.
+		return distinct == 0 && Integer.bitCount(eligible) > 1 ? eligible : distinct;
+	}
+
+	private static final class Continuation {
+		final Position from, to;
+		final int candidates;
+
+		Continuation(Position from, Position to, int candidates) {
+			this.from = from;
+			this.to = to;
+			this.candidates = candidates;
+		}
+
+		@Override
+		public boolean equals(Object object) {
+			if (!(object instanceof Continuation)) return false;
+			final Continuation other = (Continuation) object;
+			return from.equals(other.from) && to.equals(other.to) && candidates == other.candidates;
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(from, to, candidates);
+		}
+	}
+
+	/** Only the editor explores alternatives. A train follows just its own planned path. */
+	private int previewContinuations(Position from, Position to, int candidates, boolean manual) {
+		final Deque<Continuation> pending = new ArrayDeque<>();
+		final Set<Continuation> visited = new HashSet<>();
+		pending.add(new Continuation(from, to, candidates));
+		int available = 0;
+		for (int i = 0; !pending.isEmpty(); i++) {
+			// Bound work on large loops. Keep the remaining entry dyes editable if the search was cut short.
+			if (i >= MAX_PREVIEW_RAILS) return candidates;
+			final Continuation rail = pending.removeFirst();
+			if (!visited.add(rail)) continue;
+			final Map<Position, Integer> exits = exitColors(rail.to, rail.from, 0, null);
+			if (exits == null) continue;
+			final int shared = manual ? 0 : SignalPaths.shared(exits, rail.candidates);
+			for (Map.Entry<Position, Integer> next : exits.entrySet()) {
+				final int narrowed = candidates(next.getValue(), rail.candidates, shared, NO_ROUTE_COLOR);
+				if (Integer.bitCount(narrowed) == 1) available |= narrowed;
+				else if (narrowed != 0) pending.add(new Continuation(rail.to, next.getKey(), narrowed));
+			}
+		}
+		return available;
+	}
+
 	public int distanceToStop(Position node, float angle, IntAVLTreeSet filter) {
 		return sampleFace(node, angle, filter, false);
 	}
@@ -82,6 +204,10 @@ public final class SignalNetwork {
 	}
 
 	public FaceSample sampleFaceWithRoute(Position node, float angle, IntAVLTreeSet filter, boolean includeRedstone, @Nullable Position junction, Map<Position, Integer> exits) {
+		return sampleFaceWithRoute(node, angle, filter, includeRedstone, junction, null, true, exits);
+	}
+
+	public FaceSample sampleFaceWithRoute(Position node, float angle, IntAVLTreeSet filter, boolean includeRedstone, @Nullable Position junction, @Nullable Position approach, boolean manual, Map<Position, Integer> choices) {
 		final Map<Position, Rail> rails = simulator.positionsToRail.get(node);
 		if (rails == null) return FaceSample.CLEAR;
 		refreshApproaches();
@@ -119,15 +245,17 @@ public final class SignalNetwork {
 		int routeColor = NO_ROUTE_COLOR;
 		if (selected != null) {
 			final List<PathData> path = selected.vehicle.vehicleExtraData.immutablePath;
-			routeColor = junction == null ? routeColor(path, selected.index, filter) : junctionRouteColor(selected, junction, exits);
+			if (junction != null) routeColor = junctionRouteColor(selected, junction, approach, manual, choices);
+			else if (manual) routeColor = routeColor(path, selected.index, filter);
+			else routeColor = localRouteColor(path, selected.index, node, angle, filter, choices);
 		}
 		return new FaceSample(display, includeRedstone ? ordinary : display, routeColor);
 	}
 
 	/** The first traversal of the configured junction on this train's current leg determines the displayed route. */
-	private int junctionRouteColor(Approach selected, Position junction, Map<Position, Integer> exits) {
+	private int junctionRouteColor(Approach selected, Position junction, @Nullable Position approach, boolean manual, Map<Position, Integer> choices) {
 		final Map<Position, Rail> connectedRails = simulator.positionsToRail.get(junction);
-		if (connectedRails == null || exits.isEmpty()) return NO_ROUTE_COLOR;
+		if (connectedRails == null || manual && choices.isEmpty()) return NO_ROUTE_COLOR;
 		final List<PathData> path = selected.vehicle.vehicleExtraData.immutablePath;
 		final int entryIndex = selected.index;
 		final double progress = ((VehicleSchemaAccessor) selected.vehicle).mtr$getRailProgress();
@@ -141,7 +269,19 @@ public final class SignalNetwork {
 			if (i > entryIndex && !continuesLeg(path.get(i - 1), part)) break;
 			if (startOf(part).equals(junction)) {
 				final Position exit = endOf(part);
-				return isOutgoingTrainRail(connectedRails.get(exit), junction) ? exits.getOrDefault(exit, NO_ROUTE_COLOR) : NO_ROUTE_COLOR;
+				final Rail outgoing = connectedRails.get(exit);
+				if (!isOutgoingTrainRail(outgoing, junction)) return NO_ROUTE_COLOR;
+				if (approach != null) {
+					if (i == 0 || !continuesLeg(path.get(i - 1), part)) return NO_ROUTE_COLOR;
+					final Angle heading = arrivalHeading(connectedRails, junction, approach);
+					if (heading == null || heading != outgoing.getStartAngle(junction) ||
+							heading != arrivalHeading(connectedRails, junction, startOf(path.get(i - 1)))) return NO_ROUTE_COLOR;
+				}
+				final int choice = choices.getOrDefault(exit, NO_ROUTE_COLOR);
+				if (manual) return choice;
+				final Map<Position, Integer> exits = exitColors(junction, approach, 0, null);
+				return exits == null ? NO_ROUTE_COLOR : SignalPaths.singleColor(candidates(exits.getOrDefault(exit, 0),
+						SignalPaths.ALL, SignalPaths.shared(exits, SignalPaths.ALL), choice));
 			}
 		}
 		return NO_ROUTE_COLOR;
@@ -149,6 +289,36 @@ public final class SignalNetwork {
 
 	private static boolean continuesLeg(PathData previous, PathData next) {
 		return previous.getDwellTime() <= 0 && !previous.isOppositeRail(next) && endOf(previous).equals(startOf(next));
+	}
+
+	private int localRouteColor(List<PathData> path, int index, Position node, float angle, IntAVLTreeSet filter, Map<Position, Integer> choices) {
+		final Map<Position, Integer> exits = exitColors(node, null, angle, filter);
+		if (exits == null) return NO_ROUTE_COLOR;
+		final Position exit = endOf(path.get(index));
+		final int entry = exits.getOrDefault(exit, 0);
+		final int allowed = filterMask(filter);
+		final int choice = choices.getOrDefault(exit, NO_ROUTE_COLOR);
+		final int shared = SignalPaths.shared(exits, allowed);
+		int remaining = candidates(entry, allowed, shared, choice);
+		if (remaining == 0) return NO_ROUTE_COLOR;
+		if ((remaining & SignalPaths.bit(choice)) != 0 || Integer.bitCount(entry & ~shared) == 1) return SignalPaths.singleColor(remaining);
+
+		// Even with just one dye checked, a shared entry must follow the train to the split.
+		for (int i = index + 1; i < path.size(); i++) {
+			final PathData previous = path.get(i - 1);
+			final PathData next = path.get(i);
+			if (!continuesLeg(previous, next)) break;
+			final Map<Position, Integer> branches = exitColors(startOf(next), startOf(previous), 0, null);
+			if (branches == null || !branches.containsKey(endOf(next))) return NO_ROUTE_COLOR;
+			final int mask = branches.get(endOf(next));
+			if ((mask & entry) == 0) break;
+			// The chosen rail may keep every entry dye even when another exit sheds a route dye.
+			final int common = SignalPaths.shared(branches, remaining);
+			if ((mask & entry) == entry && common == 0) continue;
+			remaining = candidates(mask, remaining, common, NO_ROUTE_COLOR);
+			if (Integer.bitCount(remaining) <= 1) break;
+		}
+		return SignalPaths.singleColor(remaining);
 	}
 
 	/** Follow the train through the shared entry using this face's dyes as possible route labels. */

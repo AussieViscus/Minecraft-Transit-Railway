@@ -18,6 +18,7 @@ public final class SignalJunctions extends PersistenceStateExtension {
 	private static final String ID = "mtr_signal_junctions";
 	private static final String EXITS = "exits";
 	private static final String BRUSH_JUNCTION = "mtr_route_junction";
+	private static final String BRUSH_APPROACH = "mtr_route_junction_approach";
 	private static final String BRUSH_WORLD = "mtr_route_junction_world";
 	private final Map<Long, Map<Position, Integer>> junctions = new HashMap<>();
 
@@ -86,9 +87,10 @@ public final class SignalJunctions extends PersistenceStateExtension {
 		return off.getItem().data instanceof ItemBrush ? off : null;
 	}
 
-	public static void remember(ItemStack brush, World world, BlockPos junction) {
+	public static void remember(ItemStack brush, World world, BlockPos junction, BlockPos approach) {
 		final CompoundTag tag = brush.getOrCreateTag();
 		tag.putLong(BRUSH_JUNCTION, junction.asLong());
+		tag.putLong(BRUSH_APPROACH, approach.asLong());
 		tag.putString(BRUSH_WORLD, Init.getWorldId(world));
 	}
 
@@ -96,5 +98,12 @@ public final class SignalJunctions extends PersistenceStateExtension {
 	public static BlockPos remembered(ItemStack brush, World world) {
 		final CompoundTag tag = brush.getTag();
 		return tag != null && tag.contains(BRUSH_JUNCTION, 4) && Init.getWorldId(world).equals(tag.getString(BRUSH_WORLD)) ? BlockPos.fromLong(tag.getLong(BRUSH_JUNCTION)) : null;
+	}
+
+	/** The far end of the incoming rail. Older brushes only stored a junction. */
+	@Nullable
+	public static BlockPos rememberedApproach(ItemStack brush, World world) {
+		final CompoundTag tag = brush.getTag();
+		return tag != null && tag.contains(BRUSH_APPROACH, 4) && remembered(brush, world) != null ? BlockPos.fromLong(tag.getLong(BRUSH_APPROACH)) : null;
 	}
 }
