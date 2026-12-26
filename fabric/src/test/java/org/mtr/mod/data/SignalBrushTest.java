@@ -133,6 +133,24 @@ class SignalBrushTest {
 	}
 
 	@Test
+	void twoLampBrushPreservesDifferentDefaultsForPathsAndFaces() {
+		final CompoundTag tag = new CompoundTag();
+		for (Layout source : new Layout[]{Layout.TWO, Layout.VR_SMALL_LOWER}) {
+			final Layout destination = source == Layout.TWO ? Layout.VR_SMALL_LOWER : Layout.TWO;
+			final SignalProfiles target = new SignalProfiles(destination.defaults);
+			SignalBrush.copyPath(tag, RED, source.defaults);
+			SignalBrush.readPath(tag, destination).pasteAppearances(target);
+			assertArrayEquals(source.defaults.toArray(), target.get(RED).toArray());
+			SignalBrush.copyFace(tag, new SignalProfiles(source.defaults), null, WORLD, null);
+			final SignalBrush face = SignalBrush.readFace(tag);
+			assertFalse(face.compatible(Layout.VR_INDICATOR));
+			face.pasteAppearances(target);
+			assertSame(destination, target.get(DEFAULT_ROUTE).layout);
+			assertArrayEquals(source.defaults.toArray(), target.get(DEFAULT_ROUTE).toArray());
+		}
+	}
+
+	@Test
 	void threeLampCompatibilityCopiesActualColoursAndRejectsIndicatorLoss() {
 		final CompoundTag tag = new CompoundTag();
 		final SignalProfiles source = new SignalProfiles(Layout.VR_CAUTION.defaults);

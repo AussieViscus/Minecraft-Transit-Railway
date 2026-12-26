@@ -297,7 +297,11 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		INDICATOR_CENTERED_UP(INDICATOR_CENTERED),
 		INDICATOR_CENTERED_DOUBLE_UP(INDICATOR_CENTERED_DOUBLE),
 		INDICATOR_OFFSET_UP(INDICATOR_OFFSET),
-		INDICATOR_OFFSET_DOUBLE_UP(INDICATOR_OFFSET_DOUBLE);
+		INDICATOR_OFFSET_DOUBLE_UP(INDICATOR_OFFSET_DOUBLE),
+		SMALL_LOWER_OFFSET(Layout.VR_SMALL_LOWER, true, false),
+		SMALL_LOWER_OFFSET_DOUBLE(Layout.VR_SMALL_LOWER, true, true),
+		SMALL_LOWER_OFFSET_UP(SMALL_LOWER_OFFSET),
+		SMALL_LOWER_OFFSET_DOUBLE_UP(SMALL_LOWER_OFFSET_DOUBLE);
 
 		public final Identifier identifier;
 		public final boolean offset;
@@ -324,7 +328,8 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			this.doubleSided = doubleSided;
 			this.canonical = canonical == null ? this : canonical;
 			extendsUp = canonical != null;
-			name = (hasIndicators() ? "indicator_" : hasCaution() ? "caution_" : "") + (offset ? "offset" : "centered") + (doubleSided ? "_2" : "_1") + (extendsUp ? "_up" : "");
+			final String prefix = hasSmallLowerHead() ? "small_lower_" : hasIndicators() ? "indicator_" : hasCaution() ? "caution_" : "";
+			name = prefix + (offset ? "offset" : "centered") + (doubleSided ? "_2" : "_1") + (extendsUp ? "_up" : "");
 			identifier = new Identifier(Init.MOD_ID, "signal_light_vr_2_aspect_" + name);
 		}
 
@@ -358,6 +363,17 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			return layout == Layout.VR_INDICATOR;
 		}
 
+		public boolean hasSmallLowerHead() {
+			return layout == Layout.VR_SMALL_LOWER;
+		}
+
+		public float headOffset(boolean extended, boolean upper, int rotationStep) {
+			if (!offset) return 0;
+			// The small housing clears the pole on the same five-pixel arm at every angle.
+			if (extended && !upper && hasSmallLowerHead()) return -5;
+			return getHeadOffset(extended, upper, rotationStep);
+		}
+
 		public int extensionCount() {
 			return hasIndicators() ? 2 : 1;
 		}
@@ -387,16 +403,22 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		}
 
 		private VoxelShape compactFaceOutline(int rotationStep, double sin, double cos) {
-			final double upper = offset ? getHeadOffset(false, true, rotationStep) : 0;
-			final double lower = offset ? getHeadOffset(false, false, rotationStep) : 0;
-			final VoxelShape heads = VoxelShapes.union(projectedBox(sin, cos, upper, 3.375, 7, 9.1875, 15.9375), projectedBox(sin, cos, lower, 3.375, 7, 2.25, 9));
+			final double upper = headOffset(false, true, rotationStep);
+			final double lower = headOffset(false, false, rotationStep);
+			final VoxelShape lowerHead = hasSmallLowerHead() ? projectedBox(sin, cos, lower, 1, 5.25, 4.625, 6.625) : projectedBox(sin, cos, lower, 3.375, 7, 2.25, 9);
+			final VoxelShape heads = VoxelShapes.union(projectedBox(sin, cos, upper, 3.375, 7, 9.1875, 15.9375), lowerHead);
 			return hasCaution() ? VoxelShapes.union(heads, projectedBox(sin, cos, 0, 1, 5.25, 0.125, 2.125)) : heads;
 		}
 
 		private VoxelShape faceOutline(int section, int rotationStep, double sin, double cos) {
 			if (section == 2) return projectedBox(sin, cos, 0, 7.05, 3.7, 8.85, 15.65);
 			final boolean upper = section == 0;
-			final double lateral = offset ? getHeadOffset(true, upper, rotationStep) : 0;
+			final double lateral = headOffset(true, upper, rotationStep);
+			if (!upper && hasSmallLowerHead()) {
+				final VoxelShape lamp = projectedBox(sin, cos, lateral, 1.1, 4.4125, 8.4, 10.6);
+				final VoxelShape bracket = projectedBox(sin, cos, lateral / 2, -lateral / 2 + 0.55, 2.75, 6.45, 8.4);
+				return VoxelShapes.union(lamp, bracket);
+			}
 			final VoxelShape head = projectedBox(sin, cos, lateral, 5.375, 7.025, 4.125, 14.875);
 			return !upper && hasCaution() ? VoxelShapes.union(head, projectedBox(sin, cos, 0, 1.1, 4.4125, 0.275, 2.475)) : head;
 		}

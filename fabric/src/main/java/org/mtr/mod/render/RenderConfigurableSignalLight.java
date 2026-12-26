@@ -64,22 +64,23 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 		final Lamp[][] compact = new Lamp[rotations][];
 		final Lamp[][] tall = new Lamp[rotations][];
 		for (int rotation = 0; rotation < rotations; rotation++) {
-			compact[rotation] = victorianLamps(false, variant.offset, variant.hasCaution(), rotation);
-			tall[rotation] = victorianLamps(true, variant.offset, variant.hasCaution(), rotation);
+			compact[rotation] = victorianLamps(false, variant, rotation);
+			tall[rotation] = victorianLamps(true, variant, rotation);
 		}
 		return new RenderConfigurableSignalLight<>(dispatcher, 16, VR_LENS, compact, tall, variant);
 	}
 
-	private static Lamp[] victorianLamps(boolean tall, boolean offset, boolean caution, int rotation) {
+	private static Lamp[] victorianLamps(boolean tall, BlockVictorianSignal.Variant variant, int rotation) {
 		// Both mounting directions draw relative to the upper cell. Local negative X is the viewer's right.
-		final float upperX = offset ? -BlockVictorianSignal.getHeadOffset(tall, true, rotation) : 0;
-		final float lowerX = offset ? -BlockVictorianSignal.getHeadOffset(tall, false, rotation) : 0;
+		final float upperX = -variant.headOffset(tall, true, rotation);
+		final float lowerX = -variant.headOffset(tall, false, rotation);
 		final float depth = tall ? TALL_VR_LENS_DEPTH : COMPACT_VR_LENS_DEPTH;
 		final float diameter = tall ? 2.875F : 1.8125F;
+		final float smallDiameter = tall ? 1.03125F : 0.9375F;
 		final Lamp upper = new Lamp(upperX, tall ? 9.5F : 12.5625F, diameter, depth);
-		final Lamp lower = new Lamp(lowerX, tall ? 9.5F - 16 : 5.625F, diameter, depth);
-		return caution
-				? new Lamp[]{upper, lower, new Lamp(0, tall ? 1.375F - 16 : 1.125F, tall ? 1.03125F : 0.9375F, depth)}
+		final Lamp lower = new Lamp(lowerX, tall ? 9.5F - 16 : 5.625F, variant.hasSmallLowerHead() ? smallDiameter : diameter, depth);
+		return variant.hasCaution()
+				? new Lamp[]{upper, lower, new Lamp(0, tall ? 1.375F - 16 : 1.125F, smallDiameter, depth)}
 				: new Lamp[]{upper, lower};
 	}
 

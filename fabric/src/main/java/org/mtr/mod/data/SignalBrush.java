@@ -156,8 +156,7 @@ public final class SignalBrush {
 	}
 
 	public boolean compatible(Layout destination) {
-		// The two three-lamp heads share the original brush slot. Preserve their actual RGB values.
-		return layout == destination || layout.lampCount == 3 && destination.lampCount == 3;
+		return layout.brushLayout == destination.brushLayout;
 	}
 
 	/** Copy only choices that still identify an outgoing rail. Lamp overrides are independent of this test. */

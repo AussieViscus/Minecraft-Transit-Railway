@@ -53,16 +53,34 @@ public final class SignalAppearance {
 				YELLOW, UNLIT, YELLOW, UNLIT,
 				UNLIT, GREEN, UNLIT, UNLIT,
 				UNLIT, GREEN, UNLIT, UNLIT),
-		VR_CAUTION(3, THREE.brushKey, withUnlitCautionLamp(TWO.defaults)),
-		VR_INDICATOR(2, "mtr_vr_indicator_lamps", TWO.defaults.toArray());
+		VR_CAUTION(THREE, withUnlitCautionLamp(TWO.defaults)),
+		VR_INDICATOR(2, "mtr_vr_indicator_lamps", TWO.defaults.toArray()),
+		VR_SMALL_LOWER(TWO,
+				RED, RED,
+				YELLOW, RED,
+				GREEN, RED,
+				RED, RED,
+				YELLOW, RED,
+				GREEN, RED,
+				GREEN, RED);
 
 		public final int lampCount;
 		public final SignalAppearance defaults;
+		final Layout brushLayout;
 		private final String brushKey;
 
 		Layout(int lampCount, String brushKey, int... defaultColors) {
+			this(lampCount, brushKey, null, defaultColors);
+		}
+
+		Layout(Layout brushLayout, int... defaultColors) {
+			this(brushLayout.lampCount, brushLayout.brushKey, brushLayout, defaultColors);
+		}
+
+		Layout(int lampCount, String brushKey, @Nullable Layout brushLayout, int... defaultColors) {
 			this.lampCount = lampCount;
 			this.brushKey = brushKey;
+			this.brushLayout = brushLayout == null ? this : brushLayout;
 			defaults = new SignalAppearance(this, defaultColors, new String[0]);
 		}
 
@@ -122,8 +140,8 @@ public final class SignalAppearance {
 		public SignalAppearance fromBrush(@Nullable CompoundTag tag) {
 			if (tag == null || !tag.contains(brushKey, 11)) return null; // NBT int array
 			final int[] colors = tag.getIntArray(brushKey);
-			// An empty three-lamp preset on an existing brush means the original three-aspect colours.
-			if (colors.length == 0) return this == VR_CAUTION ? fromArray(THREE.defaults.colors) : defaults;
+			// Empty presets on existing brushes mean the original layout's colours.
+			if (colors.length == 0 && this != brushLayout) return fromArray(brushLayout.defaults.colors);
 			return decode(colors);
 		}
 
@@ -197,8 +215,8 @@ public final class SignalAppearance {
 	}
 
 	public void copyToBrush(CompoundTag tag, int routeColor) {
-		// Both three-lamp layouts share a brush slot, so store the VR colours explicitly.
-		tag.putIntArray(layout.brushKey, this == Layout.VR_CAUTION.defaults ? toArray() : encode());
+		// Shared slots need explicit colours when the VR defaults differ from the original layout.
+		tag.putIntArray(layout.brushKey, layout == layout.brushLayout ? encode() : toArray());
 		if (routeColor == SignalProfiles.DEFAULT_ROUTE) tag.remove(layout.brushKey + "_route");
 		else tag.putInt(layout.brushKey + "_route", routeColor);
 	}

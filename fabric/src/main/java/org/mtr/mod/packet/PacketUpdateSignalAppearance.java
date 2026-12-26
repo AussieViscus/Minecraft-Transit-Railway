@@ -42,7 +42,7 @@ public class PacketUpdateSignalAppearance extends PacketHandler {
 	@Nullable private final SignalAppearance expected;
 
 	public PacketUpdateSignalAppearance(BlockPos pos, SignalAppearance appearance) {
-		this(pos, false, SignalProfiles.DEFAULT_ROUTE, appearance.layout, appearance, appearance.layout == Layout.VR_INDICATOR);
+		this(pos, false, SignalProfiles.DEFAULT_ROUTE, appearance.layout, appearance, appearance.layout == Layout.VR_INDICATOR || appearance.layout == Layout.VR_SMALL_LOWER);
 	}
 
 	public PacketUpdateSignalAppearance(BlockPos pos, boolean back, int routeColor, SignalAppearance appearance) {
