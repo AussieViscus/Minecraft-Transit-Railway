@@ -2,6 +2,7 @@ package org.mtr.mod.client;
 
 import org.apache.commons.io.IOUtils;
 import org.mtr.core.data.TransportMode;
+import org.mtr.core.data.VehicleCar;
 import org.mtr.core.tool.Utilities;
 import org.mtr.legacy.resource.CustomResourcesConverter;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.*;
@@ -13,6 +14,7 @@ import org.mtr.mod.Keys;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.resource.*;
 
+import javax.annotation.Nullable;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -257,6 +259,12 @@ public class CustomResourceLoader {
 		if (vehicleResourceDetails != null) {
 			ifPresent.accept(vehicleResourceDetails);
 		}
+	}
+
+	@Nullable
+	public static VehicleCar createVehicleCar(TransportMode transportMode, String vehicleId) {
+		final ObjectBooleanImmutablePair<VehicleResource> vehicle = VEHICLES_CACHE.get(transportMode).get(vehicleId);
+		return vehicle == null ? null : vehicle.left().toVehicleCar();
 	}
 
 	public static Object2ObjectAVLTreeMap<String, Object2ObjectAVLTreeMap<String, ObjectArrayList<String>>> getVehicleTags(TransportMode transportMode) {

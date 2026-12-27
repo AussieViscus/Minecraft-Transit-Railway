@@ -38,6 +38,14 @@ class SidingMixinCompatibilityTest {
 	}
 
 	@Test
+	void magicCanConvertSpeedWhenClosingTheSiding() throws IOException {
+		for (final AbstractInsnNode instruction : method(readScreen(), "onClose2").instructions) {
+			if (isCall(instruction, "org/mtr/core/data/Siding", "setMaxManualSpeed", "(D)V")) return;
+		}
+		fail("MAGIC's speed conversion requires a direct setMaxManualSpeed call in onClose2");
+	}
+
+	@Test
 	void magicCanRelocateEveryAffectedLabel() throws IOException {
 		final Set<Integer> constants = new HashSet<>();
 		for (final AbstractInsnNode instruction : method(readScreen(), "render").instructions) {

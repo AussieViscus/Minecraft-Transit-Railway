@@ -1,6 +1,7 @@
 package org.mtr.mod.resource;
 
 import org.mtr.core.data.TransportMode;
+import org.mtr.core.data.VehicleCar;
 import org.mtr.core.serializer.ReaderBase;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -259,6 +260,10 @@ public final class VehicleResource extends VehicleResourceSchema {
 
 	public TransportMode getTransportMode() {
 		return transportMode;
+	}
+
+	public VehicleCar toVehicleCar() {
+		return new VehicleCar(id, length, width, bogie1Position, bogie2Position, couplingPadding1, couplingPadding2);
 	}
 
 	public double getLength() {

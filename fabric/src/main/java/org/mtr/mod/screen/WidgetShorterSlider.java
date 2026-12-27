@@ -107,6 +107,10 @@ public class WidgetShorterSlider extends SliderWidgetExtension implements IGui {
 		return (int) Math.round(value * maxValue);
 	}
 
+	int getMaxValue() {
+		return maxValue;
+	}
+
 	private void checkShiftClick() {
 		if (shiftClickAction != null && Screen.hasShiftDown()) {
 			shiftClickAction.accept(getIntValue());

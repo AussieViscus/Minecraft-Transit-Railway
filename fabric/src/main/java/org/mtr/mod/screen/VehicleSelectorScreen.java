@@ -37,7 +37,11 @@ public class VehicleSelectorScreen extends DashboardListSelectorScreen implement
 	private static final Object2ObjectAVLTreeMap<String, String> WIKIPEDIA_ARTICLES = new Object2ObjectAVLTreeMap<>();
 
 	public VehicleSelectorScreen(Siding siding, ScreenExtension previousScreenExtension) {
-		super(getVehicleList(siding.getTransportMode()), getSelectedIds(siding), false, true, previousScreenExtension);
+		this(siding, previousScreenExtension, null);
+	}
+
+	VehicleSelectorScreen(Siding siding, ScreenExtension previousScreenExtension, Runnable onClose) {
+		super(onClose, getVehicleList(siding.getTransportMode()), getSelectedIds(siding), false, true, previousScreenExtension);
 		buttonDuplicateVehicleCars = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_DUPLICATE_VEHICLE_CARS.getMutableText(), button -> {
 			final ObjectArrayList<VehicleCar> existingCars = new ObjectArrayList<>(siding.getVehicleCars());
 			while (true) {
@@ -99,8 +103,7 @@ public class VehicleSelectorScreen extends DashboardListSelectorScreen implement
 		final ObjectArrayList<VehicleCar> tempList = new ObjectArrayList<>();
 		selectedIds.forEach(selectedId -> allData.stream().filter(data -> data.id == selectedId).findFirst().ifPresent(data -> {
 			if (data instanceof VehicleForList) {
-				final VehicleResource vehicleResource = ((VehicleForList) data).vehicleResource;
-				tempList.add(new VehicleCar(vehicleResource.getId(), vehicleResource.getLength(), vehicleResource.getWidth(), vehicleResource.getBogie1Position(), vehicleResource.getBogie2Position(), vehicleResource.getCouplingPadding1(), vehicleResource.getCouplingPadding2()));
+				tempList.add(((VehicleForList) data).vehicleResource.toVehicleCar());
 			}
 		}));
 		siding.setVehicleCars(tempList);
