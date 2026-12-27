@@ -14,6 +14,7 @@ import static org.mtr.mod.data.SignalAppearance.Layout.FOUR;
 import static org.mtr.mod.data.SignalAppearance.Layout.THREE;
 import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
 import static org.mtr.mod.data.SignalAppearance.Layout.VR_CAUTION;
+import static org.mtr.mod.data.SignalAppearance.Layout.VR_SMALL_LOWER;
 
 class SignalAppearanceTest {
 
@@ -156,6 +157,25 @@ class SignalAppearanceTest {
 			assertEquals(tops[i], TWO.defaults.getColor(state, 0));
 			assertEquals(bottoms[i], TWO.defaults.getColor(state, 1));
 		}
+	}
+
+	@Test
+	void smallLowerLampDefaultsToRedAndRemainsEditable() {
+		final CompoundTag block = new CompoundTag();
+		final SignalAppearance defaults = VR_SMALL_LOWER.read(block);
+		assertEquals(2, defaults.layout.lampCount);
+		final int[] tops = {SignalAppearance.RED, SignalAppearance.YELLOW, SignalAppearance.GREEN, SignalAppearance.GREEN};
+		for (int distance = 0; distance < tops.length; distance++) {
+			final SignalLightDisplay display = new SignalLightDisplay(defaults, distance);
+			assertEquals(tops[distance], display.getColor(0));
+			assertEquals(SignalAppearance.RED, display.getColor(1));
+		}
+		final int[] colors = defaults.toArray();
+		colors[State.NEXT_STOP.ordinal() * 2 + 1] = SignalAppearance.UNLIT;
+		defaults.withColors(colors).write(block);
+		assertArrayEquals(colors, VR_SMALL_LOWER.read(block.copy()).toArray());
+		defaults.write(block);
+		assertSame(VR_SMALL_LOWER.defaults, VR_SMALL_LOWER.read(block));
 	}
 
 	@Test

@@ -78,17 +78,18 @@ class SignalAppearancePacketTest {
 
 	@Test
 	void taggedCustomAndDefaultPacketsRoundTrip() {
-		assertLayoutPackets(THREE, -2);
-		assertLayoutPackets(FOUR, -4);
-		assertLayoutPackets(VR_CAUTION, -6);
+		assertLayoutPackets(THREE, -2, -3);
+		assertLayoutPackets(FOUR, -4, -5);
+		assertLayoutPackets(VR_CAUTION, -6, -7);
+		assertLayoutPackets(Layout.VR_SMALL_LOWER, -8, -8);
 	}
 
-	private static void assertLayoutPackets(Layout layout, int defaultMarker) {
+	private static void assertLayoutPackets(Layout layout, int defaultMarker, int customMarker) {
 		final BlockPos pos = new BlockPos(14, 50, -64);
 		final int[] custom = layout.defaults.toArray();
 		custom[custom.length - 1] = 0x123456;
 		for (SignalAppearance palette : new SignalAppearance[]{layout.defaults, layout.fromArray(custom)}) {
-			final int expectedMarker = palette == layout.defaults ? defaultMarker : defaultMarker - 1;
+			final int expectedMarker = palette == layout.defaults ? defaultMarker : customMarker;
 			for (boolean copy : new boolean[]{false, true}) {
 				final PacketUpdateSignalAppearance packet = copy ? new PacketUpdateSignalAppearance.CopyToBrush(pos, palette) : new PacketUpdateSignalAppearance(pos, palette);
 				final ByteBuf encoded = frame(packet::write);

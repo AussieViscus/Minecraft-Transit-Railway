@@ -9,7 +9,7 @@ import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.BlockVictorianSignalExtension;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.client.MinecraftClientData;
-import org.mtr.mod.data.SignalAppearance;
+import org.mtr.mod.data.SignalBrush;
 import org.mtr.mod.data.SignalProfiles;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.packet.PacketUpdateLastRailStyles;
@@ -20,6 +20,11 @@ public class ItemBrush extends ItemExtension {
 
 	public ItemBrush(ItemSettings itemSettings) {
 		super(itemSettings.maxCount(1));
+	}
+
+	@Override
+	public void useWithoutResult(World world, PlayerEntity user, Hand hand) {
+		if (world.isClient() && user.isSneaking()) org.mtr.mod.screen.SignalPresetScreen.openQuick();
 	}
 
 	/**
@@ -33,17 +38,20 @@ public class ItemBrush extends ItemExtension {
 		if (playerEntity != null && playerEntity.isSneaking()) {
 			final BlockEntity target = world.getBlockEntity(BlockVictorianSignalExtension.getRootPos(world, context.getBlockPos()));
 			if (target != null && target.data instanceof ConfigurableSignalEntity) {
-				if (!world.isClient()) {
-					final ConfigurableSignalEntity signal = (ConfigurableSignalEntity) target.data;
-					final boolean back = signal.isDoubleSided && BlockSignalBase.isViewingBack(signal.getCachedState2(), signal.getPos2(), playerEntity);
-					final CompoundTag tag = context.getStack().getTag();
-					final SignalAppearance.Layout layout = signal.getProfiles(back).get(SignalProfiles.DEFAULT_ROUTE).layout;
-					final SignalAppearance preset = layout.fromBrush(tag);
-					final int route = tag == null ? SignalProfiles.DEFAULT_ROUTE : layout.getBrushRoute(tag);
-					if (preset == null || !SignalProfiles.isRouteColor(route)) {
+				final ConfigurableSignalEntity signal = (ConfigurableSignalEntity) target.data;
+				final BlockPos pos = signal.getPos2();
+				final boolean back = signal.isDoubleSided && BlockSignalBase.isViewingBack(signal.getCachedState2(), pos, playerEntity);
+				final CompoundTag tag = context.getStack().getTag();
+				if (SignalBrush.bulkActive(tag)) {
+					if (world.isClient()) org.mtr.mod.screen.SignalBrushScreen.confirm(pos, back, context.getStack().data == playerEntity.getOffHandStack().data);
+				} else if (!world.isClient() && !playerEntity.isSpectator() && !signal.isRemoved2() && world.canPlayerModifyAt(playerEntity, pos) &&
+						playerEntity.getBlockPos().getManhattanDistance(new Vector3i(pos.data)) <= 12) {
+					final SignalBrush preset = SignalBrush.readPath(tag, signal.getProfiles(back).get(SignalProfiles.DEFAULT_ROUTE).layout);
+					if (preset == null) {
 						playerEntity.sendMessage(TranslationProvider.GUI_MTR_NO_BRUSH_APPEARANCE.getText(), true);
 					} else {
-						signal.setAppearance(back, route, preset);
+						preset.pasteAppearances(signal.getProfiles(back));
+						signal.markDirty2();
 						playerEntity.sendMessage(TranslationProvider.GUI_MTR_APPLIED_BRUSH_APPEARANCE.getText(), true);
 					}
 				}

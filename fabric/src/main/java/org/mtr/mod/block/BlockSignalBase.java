@@ -23,6 +23,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 public abstract class BlockSignalBase extends BlockExtension implements DirectionHelper, BlockWithEntity {
 
@@ -120,6 +121,10 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 	public static abstract class BlockEntityBase extends BlockEntityExtension {
 
+		// Never restore the server's identity from a save, item tag or pasted block.
+		private final long editToken = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+		private long syncedEditToken;
+		private static final String KEY_EDIT_TOKEN = "signal_edit_token";
 		private long lastOccupiedTime1;
 		private long lastOccupiedTime2;
 		private int oldRedstoneLevel;
@@ -143,6 +148,11 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		public BlockEntityBase(BlockEntityType<?> type, boolean isDoubleSided, BlockPos pos, BlockState state) {
 			super(type, pos, state);
 			this.isDoubleSided = isDoubleSided;
+		}
+
+		public long getEditToken() {
+			final World world = getWorld2();
+			return world != null && world.isClient() ? syncedEditToken : editToken;
 		}
 
 		// Minecraft 1.16 checks the squared distance on the block entity itself.
@@ -187,6 +197,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 		@Override
 		public void readCompoundTag(CompoundTag compoundTag) {
+			syncedEditToken = compoundTag.getLong(KEY_EDIT_TOKEN);
 			acceptRedstone = compoundTag.getBoolean(KEY_ACCEPT_REDSTONE);
 			outputRedstone = compoundTag.getBoolean(KEY_OUTPUT_REDSTONE);
 			signalColors1.clear();
@@ -202,6 +213,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 		@Override
 		public void writeCompoundTag(CompoundTag compoundTag) {
+			compoundTag.putLong(KEY_EDIT_TOKEN, getEditToken());
 			compoundTag.putBoolean(KEY_ACCEPT_REDSTONE, acceptRedstone);
 			compoundTag.putBoolean(KEY_OUTPUT_REDSTONE, outputRedstone);
 			compoundTag.putIntArray(KEY_SIGNAL_COLORS_1, new ArrayList<>(signalColors1));

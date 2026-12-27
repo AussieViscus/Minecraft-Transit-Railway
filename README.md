@@ -27,6 +27,8 @@ Head over to the [Modrinth page](https://modrinth.com/mod/minecraft-transit-rail
 
 ## Guide
 
+See [Approach speeds at a junction](examples/Approach-Speeds.md) for a worked example of different speed limits on the same track for through and diverging trains.
+
 There is a [new wiki](https://wiki.minecrafttransitrailway.com/start) for the mod. Take a look.
 
 ## Recommended Addons

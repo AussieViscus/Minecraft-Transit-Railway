@@ -59,6 +59,15 @@ public final class SignalProfiles {
 		return overrides.containsKey(routeColor);
 	}
 
+	/** A whole face paste also replaces disconnected colours and removes absent overrides. */
+	void replaceWith(SignalProfiles other) {
+		if (other.base.layout != base.layout) throw new IllegalArgumentException("Incompatible signal layout");
+		if (other == this) return;
+		base = other.base;
+		overrides.clear();
+		overrides.putAll(other.overrides);
+	}
+
 	public static boolean isRouteColor(int value) {
 		if (value == DEFAULT_ROUTE) return true;
 		for (int dye : DYE_COLORS) {

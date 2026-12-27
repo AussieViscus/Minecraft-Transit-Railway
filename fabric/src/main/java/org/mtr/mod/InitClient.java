@@ -410,6 +410,7 @@ public final class InitClient {
 		});
 
 		REGISTRY_CLIENT.eventRegistryClient.registerClientDisconnect(() -> {
+			SignalHighlight.clear();
 			if (webserver != null) {
 				webserver.stop();
 				webserver = null;
@@ -423,6 +424,7 @@ public final class InitClient {
 			lastMillis = currentMillis;
 			gameMillis += millisElapsed;
 			CachedResource.tick();
+			SignalHighlight.tick();
 			BetaWarningScreen.handle();
 
 			final ClientWorld clientWorld = MinecraftClient.getInstance().getWorldMapped();

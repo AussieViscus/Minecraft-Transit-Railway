@@ -23,11 +23,11 @@ JAR_NAME = "Transport-Simulation-Core-0.0.1.jar"
 PACKAGE = Path("org/mtr/core")
 SOURCE_DIR = Path("src/main/java") / PACKAGE
 ORIGINAL_CLASSES = (
-    "data/Depot", "data/Rail", "data/RoutePlatformData", "data/Siding", "data/Vehicle",
+    "data/Depot", "data/PathData", "data/Rail", "data/RoutePlatformData", "data/Siding", "data/Vehicle",
     "data/VehicleExtraData", "operation/ListDataResponse", "operation/UpdateDataRequest",
     "path/SidingPathFinder",
 )
-NEW_CLASSES = ("data/RailSpeedLimit", "path/RouteMarkerPathFinder")
+NEW_CLASSES = ("data/ApproachSpeeds", "data/RailSpeedLimit", "path/RouteMarkerPathFinder")
 UPSTREAM = "https://raw.githubusercontent.com/Minecraft-Transit-Railway"
 CORE_REV = "ecde7247f4200a417ff19dd257276f40e666d11b"
 MOD_REV = "92da2bc58bea88b1afff5bcffbd42c991dc937e5"
