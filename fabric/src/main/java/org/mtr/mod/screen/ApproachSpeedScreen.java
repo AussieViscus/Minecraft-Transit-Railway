@@ -27,6 +27,7 @@ import java.util.List;
 public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 
 	private static final int GOLD = 0xFFFFCF69;
+	private static final int TAB_HEIGHT = SQUARE_SIZE + TEXT_PADDING;
 	private static final int EXIT_Y = 72;
 	private final String dimension;
 	private final BlockPos node;
@@ -34,7 +35,8 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 	private final List<Position> exits = new ArrayList<>();
 	private int left, top, span, ticks;
 	private long pending;
-	private ButtonWidgetExtension previous, next, save, reset, preview;
+	private boolean medium;
+	private ButtonWidgetExtension approachTab, mediumTab, previous, next, save, reset, preview;
 	@Nullable private TextFieldWidgetExtension speed;
 	@Nullable private ApproachSpeedOptions options;
 	@Nullable private Position selected;
@@ -67,13 +69,15 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 	void initWidgets() {
 		span = Math.min(400, width - 2 * TEXT_PADDING);
 		left = (width - span) / 2;
-		top = Math.max(0, (height - 202) / 2);
+		top = Math.max(0, (height - 202 - TAB_HEIGHT) / 2) + TAB_HEIGHT;
+		approachTab = button(0, -TAB_HEIGHT, span / 2 - 1, text("approach"), () -> tab(false));
+		mediumTab = button(span / 2 + 1, -TAB_HEIGHT, span / 2 - 1, text("medium"), () -> tab(true));
 		previous = button(0, EXIT_Y - TEXT_PADDING, SQUARE_SIZE, TextHelper.literal("<"), () -> step(-1));
 		next = button(span - SQUARE_SIZE, EXIT_Y - TEXT_PADDING, SQUARE_SIZE, TextHelper.literal(">"), () -> step(1));
 		save = button(span / 2 + 1, 108, span / 4 - 2, text("save"), () -> {
 			if (save.active) set(inputSpeed());
 		});
-		reset = button(span * 3 / 4 + 1, 108, span / 4 - 1, text("reset"), () -> {
+		reset = button(span * 3 / 4 + 1, 108, span / 4 - 1, text(medium ? "disable" : "reset"), () -> {
 			if (reset.active) set(0);
 		});
 		preview = button(0, 182, span / 2 - 1, TextHelper.translatable("gui.mtr.signal_paths_preview"), this::highlight);
@@ -91,6 +95,14 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 		return TextHelper.translatable("gui.mtr.approach_speed_" + key, args);
 	}
 
+	private void tab(boolean medium) {
+		if (pending != 0 || this.medium == medium) return;
+		this.medium = medium;
+		reset.setMessage2(new Text(text(medium ? "disable" : "reset").data));
+		warning = null;
+		showSelection();
+	}
+
 	private void highlight() {
 		if (options != null && options.names.node != null && selected != null && !SignalHighlight.start(options.names.node, false, 0, null, 0,
 				Init.blockPosToPosition(options.names.node), options.approach, Collections.singletonList(selected), SignalProfiles.DEFAULT_ROUTE, options.paths)) {
@@ -99,16 +111,17 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 	}
 
 	private void step(int delta) {
-		if (pending != 0 || exits.isEmpty()) return;
+		if (medium || pending != 0 || exits.isEmpty()) return;
 		warning = null;
 		selected = exits.get(Math.floorMod(exits.indexOf(selected) + delta, exits.size()));
 		showSelection();
 	}
 
 	private void set(int limit) {
-		if (options == null || selected == null || pending != 0) return;
+		if (options == null || pending != 0) return;
 		warning = null;
-		send(PacketApproachSpeed.set(dimension, node, from, options, selected, limit));
+		if (medium) send(PacketApproachSpeed.setMedium(dimension, node, from, options, limit));
+		else if (selected != null) send(PacketApproachSpeed.set(dimension, node, from, options, selected, limit));
 	}
 
 	private void send(PacketApproachSpeed packet) {
@@ -134,12 +147,20 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 	}
 
 	private void showSelection() {
-		if (speed != null) speed.setText2(savedSpeed() == 0 ? "" : Integer.toString(savedSpeed()));
+		final int initial = initialSpeed();
+		if (speed != null) speed.setText2(initial == 0 ? "" : Integer.toString(initial));
 		refresh();
 	}
 
+	// An unsaved suggestion is only a draft. The rail stays unrestricted until Save speed.
+	int initialSpeed() {
+		return medium && options != null && options.mediumSpeed == 0 ? Math.min(40, options.base) : savedSpeed();
+	}
+
 	private int savedSpeed() {
-		return options == null || selected == null ? 0 : options.limits.getOrDefault(selected, 0);
+		if (options == null) return 0;
+		if (medium) return options.mediumSpeed;
+		return selected == null ? 0 : options.limits.getOrDefault(selected, 0);
 	}
 
 	// Invalid input must never turn into a reset request or silently change e.g. "4.5" into "45".
@@ -159,19 +180,23 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 	}
 
 	private void refresh() {
-		final boolean canEdit = pending == 0 && options != null && selected != null && options.paths.colors.containsKey(selected);
-		previous.setVisibleMapped(exits.size() > 1);
-		next.setVisibleMapped(exits.size() > 1);
-		save.setVisibleMapped(selected != null);
-		reset.setVisibleMapped(selected != null);
-		preview.setVisibleMapped(selected != null);
-		previous.active = next.active = pending == 0 && exits.size() > 1;
-		preview.active = canEdit;
+		final boolean available = options != null && options.base > 0;
+		final boolean showEditor = available && (medium || selected != null);
+		final boolean canEdit = pending == 0 && showEditor && (medium || options.paths.colors.containsKey(selected));
+		approachTab.active = pending == 0 && available && medium;
+		mediumTab.active = pending == 0 && available && !medium;
+		previous.setVisibleMapped(!medium && exits.size() > 1);
+		next.setVisibleMapped(!medium && exits.size() > 1);
+		save.setVisibleMapped(showEditor);
+		reset.setVisibleMapped(showEditor);
+		preview.setVisibleMapped(!medium && selected != null);
+		previous.active = next.active = !medium && pending == 0 && exits.size() > 1;
+		preview.active = !medium && canEdit;
 		reset.active = pending == 0 && savedSpeed() > 0;
 		final int value = inputSpeed();
 		save.active = canEdit && value > 0 && value != savedSpeed();
 		if (speed != null) {
-			speed.setVisible2(selected != null);
+			speed.setVisible2(showEditor);
 			speed.setEditable2(canEdit);
 		}
 	}
@@ -209,9 +234,18 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 			return;
 		}
 		line(graphics, 0, text("title", options.base), ARGB_WHITE);
+		if (medium) {
+			line(graphics, 44, text("condition"), GOLD);
+			line(graphics, 60, text("path"), ARGB_LIGHT_GRAY);
+			line(graphics, 92, options.mediumSpeed == 0 ? text("off") : text("enabled", options.mediumSpeed), 0xFF96D9FF);
+			line(graphics, 149, text("hold"), ARGB_LIGHT_GRAY);
+			renderInput(graphics, true);
+			return;
+		}
 		if (options.names.node == null || options.approach == null) {
 			line(graphics, 48, text("copy"), GOLD);
 			line(graphics, EXIT_Y, text("return"), ARGB_WHITE);
+			line(graphics, 98, text("medium_hint"), ARGB_LIGHT_GRAY);
 			return;
 		}
 		final String junction = SignalPathText.named(options.names.junction, SignalPathText.coordinates(Init.blockPosToPosition(options.names.node)));
@@ -226,14 +260,19 @@ public final class ApproachSpeedScreen extends MTRScreenBase implements IGui {
 		final boolean live = options.paths.colors.containsKey(selected);
 		final int saved = savedSpeed();
 		line(graphics, 92, saved == 0 ? text("default", options.base) : text(live ? "saved" : "retired", saved), live ? 0xFF96D9FF : GOLD);
-		SignalPathText.line(graphics, text("range", options.base).getString(), left + span / 8, top + 114, span / 4 - 4, ARGB_WHITE);
 		line(graphics, 149, text(options.limits.isEmpty() ? "link" : "switch"), ARGB_LIGHT_GRAY);
+		renderInput(graphics, live);
+	}
+
+	private void renderInput(GraphicsHolder graphics, boolean live) {
+		SignalPathText.line(graphics, text("range", options.base).getString(), left + span / 8, top + 114, span / 4 - 4, ARGB_WHITE);
 		if (warning == null && live) {
+			final int saved = savedSpeed();
 			if (speed != null && saved > options.base && speed.getText2().equals(Integer.toString(saved))) {
 				line(graphics, 166, text("capped", options.base), GOLD);
 			} else {
 				final boolean invalid = speed != null && !speed.getText2().isEmpty() && inputSpeed() == 0;
-				line(graphics, 166, invalid ? text("invalid", options.base) : text("leg"), invalid ? GOLD : ARGB_LIGHT_GRAY);
+				line(graphics, 166, invalid ? text("invalid", options.base) : text(medium ? "release" : "leg"), invalid ? GOLD : ARGB_LIGHT_GRAY);
 			}
 		}
 	}

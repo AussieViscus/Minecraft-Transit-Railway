@@ -143,7 +143,7 @@ index 27d5068..133c0de 100644
  	}
  
 diff --git a/src/main/java/org/mtr/core/data/PathData.java b/src/main/java/org/mtr/core/data/PathData.java
-index 0abc719..f8975be 100644
+index 0abc719..1730ef1 100644
 --- a/src/main/java/org/mtr/core/data/PathData.java
 +++ b/src/main/java/org/mtr/core/data/PathData.java
 @@ -18,6 +18,7 @@ public class PathData extends PathDataSchema implements ConditionalList {
@@ -154,7 +154,7 @@ index 0abc719..f8975be 100644
  	public final boolean reversePositions;
  
  	public PathData(Rail rail, long savedRailBaseId, long dwellTime, int stopIndex, Position startPosition, Position endPosition) {
-@@ -101,7 +102,25 @@ public class PathData extends PathDataSchema implements ConditionalList {
+@@ -101,7 +102,31 @@ public class PathData extends PathDataSchema implements ConditionalList {
  	}
  
  	public long getSpeedLimitKilometersPerHour() {
@@ -162,10 +162,16 @@ index 0abc719..f8975be 100644
 +		return Math.max(1, approachSpeed > 0 ? Math.min(speedLimit, approachSpeed) : speedLimit);
 +	}
 +
++	int getMediumSpeed() {
++		return rail == null ? 0 : rail.getMediumSpeed(startPosition);
++	}
++
 +	boolean setApproachSpeed(int speed, @Nullable Rail currentRail) {
 +		// Track can be re-laid at a lower speed while a train is out on this generated path.
 +		final long oldLimit = getSpeedLimitKilometersPerHour();
-+		if (currentRail != null && currentRail.canHaveApproachSpeeds() && (approachSpeed > 0 || currentRail.getApproachSpeeds(startPosition) != null)) {
++		// Siding copies of the main route must see replacements and subsequent brush edits too.
++		if (currentRail != null && currentRail.canHaveApproachSpeeds() && (rail != currentRail || approachSpeed > 0 || currentRail.getApproachSpeeds(startPosition) != null)) {
++			rail = currentRail;
 +			speedLimit = currentRail.getSpeedLimitKilometersPerHour(reversePositions);
 +		}
 +		approachSpeed = speed;
@@ -182,10 +188,10 @@ index 0abc719..f8975be 100644
  
  	public double getRailLength() {
 diff --git a/src/main/java/org/mtr/core/data/Rail.java b/src/main/java/org/mtr/core/data/Rail.java
-index 0ddfe09..44742b5 100644
+index 0ddfe09..f02a571 100644
 --- a/src/main/java/org/mtr/core/data/Rail.java
 +++ b/src/main/java/org/mtr/core/data/Rail.java
-@@ -7,13 +7,18 @@ import it.unimi.dsi.fastutil.longs.LongConsumer;
+@@ -7,13 +7,19 @@ import it.unimi.dsi.fastutil.longs.LongConsumer;
  import it.unimi.dsi.fastutil.objects.*;
  import org.mtr.core.generated.data.RailSchema;
  import org.mtr.core.serializer.ReaderBase;
@@ -201,10 +207,11 @@ index 0ddfe09..44742b5 100644
  	private long manualBlockCooldown;
 +	private boolean routeMarker;
 +	@Nullable private ApproachSpeeds approachSpeeds1, approachSpeeds2;
++	private int mediumSpeed1, mediumSpeed2;
  
  	public final double speedLimit1MetersPerMillisecond;
  	public final double speedLimit2MetersPerMillisecond;
-@@ -52,21 +57,23 @@ public final class Rail extends RailSchema {
+@@ -52,21 +58,23 @@ public final class Rail extends RailSchema {
  	}
  
  	public static Rail copy(Rail rail, Shape newShape, double newVerticalRadius) {
@@ -236,7 +243,7 @@ index 0ddfe09..44742b5 100644
  	}
  
  	private Rail(
-@@ -93,6 +100,57 @@ public final class Rail extends RailSchema {
+@@ -93,6 +101,74 @@ public final class Rail extends RailSchema {
  		updateData(readerBase);
  	}
  
@@ -246,6 +253,8 @@ index 0ddfe09..44742b5 100644
 +		setRouteMarker(readerBase.getBoolean("routeMarker", routeMarker));
 +		readerBase.unpackChild("approachSpeeds1", child -> setApproachSpeeds(position1, ApproachSpeeds.read(child)));
 +		readerBase.unpackChild("approachSpeeds2", child -> setApproachSpeeds(position2, ApproachSpeeds.read(child)));
++		setMediumSpeed(position1, readerBase.getInt("mediumSpeed1", mediumSpeed1));
++		setMediumSpeed(position2, readerBase.getInt("mediumSpeed2", mediumSpeed2));
 +	}
 +
 +	@Override
@@ -256,6 +265,19 @@ index 0ddfe09..44742b5 100644
 +		}
 +		if (approachSpeeds1 != null) approachSpeeds1.write(writerBase.writeChild("approachSpeeds1"));
 +		if (approachSpeeds2 != null) approachSpeeds2.write(writerBase.writeChild("approachSpeeds2"));
++		if (mediumSpeed1 > 0) writerBase.writeInt("mediumSpeed1", mediumSpeed1);
++		if (mediumSpeed2 > 0) writerBase.writeInt("mediumSpeed2", mediumSpeed2);
++	}
++
++	/** Maximum km/h when entering towards a stop signal. Zero disables the rule. */
++	public int getMediumSpeed(Position from) {
++		return position1.equals(from) ? mediumSpeed1 : position2.equals(from) ? mediumSpeed2 : 0;
++	}
++
++	public void setMediumSpeed(Position from, int speed) {
++		final int limit = canHaveApproachSpeeds() ? Math.max(0, speed) : 0;
++		if (position1.equals(from)) mediumSpeed1 = (int) Math.min(limit, speedLimit1);
++		else if (position2.equals(from)) mediumSpeed2 = (int) Math.min(limit, speedLimit2);
 +	}
 +
 +	@Nullable
@@ -277,6 +299,8 @@ index 0ddfe09..44742b5 100644
 +		// A replacement rail may have been drawn from the opposite end.
 +		setApproachSpeeds(position1, existing == null ? null : existing.getApproachSpeeds(position1));
 +		setApproachSpeeds(position2, existing == null ? null : existing.getApproachSpeeds(position2));
++		setMediumSpeed(position1, existing == null ? 0 : existing.getMediumSpeed(position1));
++		setMediumSpeed(position2, existing == null ? 0 : existing.getMediumSpeed(position2));
 +	}
 +
 +	public boolean canBeRouteMarker() {
@@ -294,7 +318,7 @@ index 0ddfe09..44742b5 100644
  	/**
  	 * A rail is valid if all the following conditions are met:
  	 * <ul>
-@@ -109,12 +167,12 @@ public final class Rail extends RailSchema {
+@@ -109,12 +185,12 @@ public final class Rail extends RailSchema {
  	}
  
  	@Override
@@ -311,15 +335,16 @@ index 0ddfe09..44742b5 100644
  
 diff --git a/src/main/java/org/mtr/core/data/RailSpeedLimit.java b/src/main/java/org/mtr/core/data/RailSpeedLimit.java
 new file mode 100644
-index 0000000..9b922e7
+index 0000000..6cec518
 --- /dev/null
 +++ b/src/main/java/org/mtr/core/data/RailSpeedLimit.java
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,76 @@
 +package org.mtr.core.data;
 +
 +import org.mtr.core.tool.Utilities;
 +
 +import java.util.List;
++import java.util.function.IntPredicate;
 +
 +/** Directional speed limits on the rails occupied by and ahead of a train. */
 +public final class RailSpeedLimit {
@@ -345,9 +370,15 @@ index 0000000..9b922e7
 +		return limit;
 +	}
 +
-+	static double atoTarget(VehicleExtraData data, int headIndex, double front, double speed, long millisElapsed) {
++	/** Physical and junction limits cover the whole train. A medium speed applies to the front only. */
++	public static double posted(VehicleExtraData data, int headIndex, double front) {
++		final double line = occupied(data.immutablePath, headIndex, front - data.getTotalVehicleLength());
++		return data.getMediumSpeed() > 0 ? Math.min(line, Utilities.kilometersPerHourToMetersPerMillisecond(data.getMediumSpeed())) : line;
++	}
++
++	static double atoTarget(VehicleExtraData data, int headIndex, double front, double speed, long millisElapsed, IntPredicate signalAtStop) {
 +		final List<PathData> path = data.immutablePath;
-+		double target = Math.min(data.getSidingSpeedLimit(), occupied(path, headIndex, front - data.getTotalVehicleLength()));
++		double target = Math.min(data.getSidingSpeedLimit(), posted(data, headIndex, front));
 +
 +		// Would waiting one more tick leave enough room to brake for each upcoming restriction?
 +		// A late takeover can already be too fast. Only lower the target, never the actual speed.
@@ -364,6 +395,15 @@ index 0000000..9b922e7
 +			final double limit = sectionLimit(section);
 +			if (limit < nextSpeed && distance <= 0.5 * (nextSpeed * nextSpeed - limit * limit) / deceleration) {
 +				target = Math.min(target, limit);
++			}
++			// Preview only within braking range. The signal can still clear before entry.
++			final int kmh = section.getMediumSpeed();
++			if (kmh > 0) {
++				final double medium = Utilities.kilometersPerHourToMetersPerMillisecond(kmh);
++				if (medium < target && medium < nextSpeed && distance <= 0.5 * (nextSpeed * nextSpeed - medium * medium) / deceleration) {
++					final int next = SignalBlocks.nextSignal(path, i);
++					if (next >= 0 && signalAtStop.test(next)) target = medium;
++				}
 +			}
 +		}
 +		return target;
@@ -540,10 +580,87 @@ index 1d7b168..6091e9e 100644
  	}
  
 diff --git a/src/main/java/org/mtr/core/data/Vehicle.java b/src/main/java/org/mtr/core/data/Vehicle.java
-index dbe8d97..7711bfb 100644
+index dbe8d97..bae7615 100644
 --- a/src/main/java/org/mtr/core/data/Vehicle.java
 +++ b/src/main/java/org/mtr/core/data/Vehicle.java
-@@ -128,6 +128,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -13,6 +13,7 @@ import org.mtr.core.Main;
+ import org.mtr.core.generated.data.VehicleSchema;
+ import org.mtr.core.path.SidingPathFinder;
+ import org.mtr.core.serializer.ReaderBase;
++import org.mtr.core.serializer.WriterBase;
+ import org.mtr.core.simulation.Simulator;
+ import org.mtr.core.tool.Utilities;
+ import org.mtr.core.tool.Vector;
+@@ -34,6 +35,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 	private long manualCooldown;
+ 	private long doorCooldown;
+ 	private boolean atoOverride;
++	private int lastEnteredRail = -1;
+ 
+ 	public final VehicleExtraData vehicleExtraData;
+ 	private final Siding siding;
+@@ -60,6 +62,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 		this.vehicleExtraData = vehicleExtraData;
+ 		this.isClientside = !(data instanceof Simulator);
+ 		updateData(readerBase);
++		if (!isClientside && transportMode == TransportMode.TRAIN && getIsOnRoute()) {
++			// Resuming inside a section is not a new passage of its signal.
++			final int index = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress);
++			if (index >= 0 && (speed > 0 || railProgress > vehicleExtraData.immutablePath.get(index).getStartDistance())) lastEnteredRail = index;
++		}
+ 	}
+ 
+ 	/**
+@@ -70,6 +77,25 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 		this(new VehicleExtraData(readerBase), null, readerBase, new ClientData());
+ 	}
+ 
++	@Override
++	public void serializeData(WriterBase writer) {
++		super.serializeData(writer);
++		// World saves and vehicle updates both include the vehicle. Clients may have only a slice of the path.
++		if (vehicleExtraData.getMediumSpeed() > 0) {
++			writer.writeInt("mediumSpeed", vehicleExtraData.getMediumSpeed());
++			writer.writeDouble("mediumSpeedEnd", vehicleExtraData.getMediumSpeedEnd());
++		}
++	}
++
++	@Override
++	public void updateData(ReaderBase reader) {
++		super.updateData(reader);
++		final int kmh = reader.getInt("mediumSpeed", 0);
++		final double end = reader.getDouble("mediumSpeedEnd", 0);
++		if (kmh > 0 && Double.isFinite(end) && end >= railProgress) vehicleExtraData.setMediumSpeed(kmh, end);
++		else vehicleExtraData.setMediumSpeed(0, 0);
++	}
++
+ 	@Override
+ 	public boolean isValid() {
+ 		return true;
+@@ -112,14 +138,22 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 			} else {
+ 				// If the vehicle is on route normally
+ 				currentIndex = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress);
++				final double previousFront = railProgress;
++				final boolean wasReversed = reversed;
+ 				if (speed <= 0) {
+ 					// If the vehicle is stopped (at a platform or waiting for a signal)
+ 					speed = 0;
+ 					simulateStopped(millisElapsed, vehiclePositions, currentIndex);
+ 				} else {
+ 					// If the vehicle is moving normally
++					if (!isClientside && transportMode == TransportMode.TRAIN && lastEnteredRail < 0) {
++						enterRail(currentIndex, vehiclePositions);
++					}
+ 					simulateMoving(millisElapsed, vehiclePositions, currentIndex);
+ 				}
++				if (transportMode == TransportMode.TRAIN && speed > 0) {
++					updateMediumSpeed(currentIndex, railProgress < previousFront || wasReversed != reversed, vehiclePositions);
++				}
+ 			}
+ 		} else {
+ 			currentIndex = 0;
+@@ -128,6 +162,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
  
  		stoppingCooldown = Math.max(0, stoppingCooldown - millisElapsed);
  
@@ -555,7 +672,7 @@ index dbe8d97..7711bfb 100644
  		if (vehiclePositions != null && vehiclePositions.size() > 1) {
  			writeVehiclePositions(currentIndex, vehiclePositions.get(1));
  		}
-@@ -139,14 +144,9 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -139,14 +178,9 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			}
  		}
  
@@ -573,28 +690,66 @@ index dbe8d97..7711bfb 100644
  		}
  	}
  
-@@ -362,6 +362,10 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -264,6 +298,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
  	}
  
+ 	private void simulateInDepot() {
++		lastEnteredRail = -1;
++		vehicleExtraData.setMediumSpeed(0, 0);
+ 		railProgress = vehicleExtraData.getDefaultPosition();
+ 		reversed = false;
+ 		speed = 0;
+@@ -361,7 +397,37 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 		}
+ 	}
+ 
++	private boolean signalAtStop(int index, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions) {
++		return SignalBlocks.routedDistance(data, this, index, -1, positions, i -> checkAndBlockSignal(i, positions, false, false), 1) == 0;
++	}
++
++	private void updateMediumSpeed(int currentIndex, boolean newLeg, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions) {
++		if (vehicleExtraData.getMediumSpeed() > 0 && (newLeg || railProgress >= vehicleExtraData.getMediumSpeedEnd())) {
++			vehicleExtraData.setMediumSpeed(0, 0);
++		}
++		if (!isClientside && (newLeg || currentIndex != lastEnteredRail || railProgress >= vehicleExtraData.immutablePath.get(currentIndex).getEndDistance())) {
++			// Sample the actual rail under the nose on the crossing tick, even after a turnback.
++			enterRail(Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress), positions);
++		}
++	}
++
++	private void enterRail(int index, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions) {
++		lastEnteredRail = index;
++		final PathData rail = vehicleExtraData.immutablePath.get(index);
++		final int kmh = rail.getMediumSpeed();
++		if (kmh <= 0) return;
++		// Colours determine which signal to inspect. Only the brushed rail carries the speed.
++		final int next = SignalBlocks.nextSignal(vehicleExtraData.immutablePath, index);
++		if (next >= 0 && signalAtStop(next, positions)) {
++			vehicleExtraData.setMediumSpeed(kmh, rail.getEndDistance());
++		}
++	}
++
  	private void simulateMoving(long millisElapsed, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> vehiclePositions, int currentIndex) {
 +		final boolean isTrain = transportMode == TransportMode.TRAIN;
 +		final boolean isAtoTrain = isTrain && !(isClientside ? vehicleExtraData.getIsCurrentlyManual() : isCurrentlyManual());
-+		final double drivingLimit = isAtoTrain ? RailSpeedLimit.atoTarget(vehicleExtraData, currentIndex, railProgress, speed, millisElapsed)
++		final double drivingLimit = isAtoTrain ? RailSpeedLimit.atoTarget(vehicleExtraData, currentIndex, railProgress, speed, millisElapsed, index -> !isClientside && signalAtStop(index, vehiclePositions))
 +				: isTrain ? vehicleExtraData.getSidingSpeedLimit() : Double.POSITIVE_INFINITY;
  		// Tracks the distance
  		final double stoppingPoint;
  		// Tracks the speed
-@@ -417,6 +421,9 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -417,6 +483,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
  						powerLevel = vehicleExtraData.getPowerLevel();
  						speedTarget = powerLevel > 0 ? vehicleExtraData.getMaxManualSpeed() : powerLevel < 0 ? 0 : speed;
  					}
 +				} else if (isAtoTrain && Double.isFinite(drivingLimit)) {
 +					speedTarget = drivingLimit;
 +					powerLevel = Double.compare(speedTarget, speed) * POWER_LEVEL_RATIO;
++					// A small change of target can leave traction unchanged across the signal.
++					if (speedTarget != vehicleExtraData.getSpeedTarget()) vehicleExtraData.approachSpeedsChanged();
  				} else {
  					final double upcomingSlowerSpeed = Siding.getUpcomingSlowerSpeed(vehicleExtraData.immutablePath, currentIndex, railProgress, speed, vehicleExtraData.getDeceleration());
  					if (upcomingSlowerSpeed >= 0 && upcomingSlowerSpeed < speed) {
-@@ -440,12 +447,16 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -440,12 +511,16 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			final double stoppingDistance = stoppingPoint - railProgress;
  			speed = stoppingDistance <= 0 ? Siding.ACCELERATION_DEFAULT : Math.max(speed - (0.5 * speed * speed / stoppingDistance) * millisElapsed, Siding.ACCELERATION_DEFAULT);
  		} else {
@@ -617,18 +772,20 @@ index dbe8d97..7711bfb 100644
  		}
  
 diff --git a/src/main/java/org/mtr/core/data/VehicleExtraData.java b/src/main/java/org/mtr/core/data/VehicleExtraData.java
-index e4676bf..404ec72 100644
+index e4676bf..4cfa8c2 100644
 --- a/src/main/java/org/mtr/core/data/VehicleExtraData.java
 +++ b/src/main/java/org/mtr/core/data/VehicleExtraData.java
-@@ -25,6 +25,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -25,6 +25,9 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  	private double oldSpeedTarget;
  	private boolean oldIsCurrentlyManual;
  	private boolean hasRidingEntityUpdate;
 +	private boolean hasApproachSpeedUpdate;
++	private int mediumSpeed;
++	private double mediumSpeedEnd;
  
  	public final ObjectImmutableList<PathData> immutablePath;
  	public final ObjectImmutableList<VehicleCar> immutableVehicleCars;
-@@ -52,11 +53,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -52,11 +55,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  
  		for (int i = pathUpdateIndex; i <= path.size(); i++) {
  			if (i == path.size() && !path.isEmpty()) {
@@ -642,7 +799,7 @@ index e4676bf..404ec72 100644
  				} else {
  					break;
  				}
-@@ -243,7 +244,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -243,7 +246,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  	}
  
  	public double getMaxManualSpeed() {
@@ -655,12 +812,29 @@ index e4676bf..404ec72 100644
  	}
  
  	public boolean getIsManualAllowed() {
-@@ -302,8 +307,13 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -302,8 +309,30 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		doorTarget = false;
  	}
  
 +	void approachSpeedsChanged() {
 +		hasApproachSpeedUpdate = true;
++	}
++
++	/** Per train, since trains sharing this path can pass the same signal under different aspects. */
++	public int getMediumSpeed() {
++		return mediumSpeed;
++	}
++
++	double getMediumSpeedEnd() {
++		return mediumSpeedEnd;
++	}
++
++	void setMediumSpeed(int kmh, double end) {
++		if (mediumSpeed != kmh || mediumSpeedEnd != end) {
++			mediumSpeed = kmh;
++			mediumSpeedEnd = end;
++			approachSpeedsChanged();
++		}
 +	}
 +
  	protected boolean checkForUpdate() {
@@ -670,7 +844,7 @@ index e4676bf..404ec72 100644
  		oldStoppingPoint = stoppingPoint;
  		oldDoorTarget = doorTarget;
  		oldPowerLevel = powerLevel;
-@@ -455,7 +465,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -455,7 +484,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		final double newDeceleration = Siding.roundAcceleration(deceleration);
  		final double totalDistance = path.isEmpty() ? 0 : repeatInfinitely && repeatIndex2 < path.size() ? Utilities.getElement(path, (int) repeatIndex2).getStartDistance() : Utilities.getElement(path, -1).getEndDistance();
  		final double defaultPosition = (newRailLength + newTotalVehicleLength) / 2;
@@ -744,7 +918,7 @@ index 88383cd..471ce24 100644
  	}
  }
 diff --git a/src/main/java/org/mtr/core/operation/UpdateDataRequest.java b/src/main/java/org/mtr/core/operation/UpdateDataRequest.java
-index d57b834..9e1379b 100644
+index d57b834..97de410 100644
 --- a/src/main/java/org/mtr/core/operation/UpdateDataRequest.java
 +++ b/src/main/java/org/mtr/core/operation/UpdateDataRequest.java
 @@ -7,6 +7,7 @@ import org.mtr.core.generated.operation.UpdateDataRequestSchema;
@@ -805,7 +979,7 @@ index d57b834..9e1379b 100644
 +		}
 +		rails.forEach(rail -> {
 +			final Rail existingRail = data.railIdMap.get(rail.getHexId());
-+			// Generic edits must not overwrite the server's directional junction settings.
++			// Generic edits must not overwrite the server's directional speed settings.
 +			rail.copyApproachSpeeds(existingRail);
 +			if (rail.getHexId().equals(markerRailId)) {
 +				// The connector supplies a new rail only as a fallback for empty track.

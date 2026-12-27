@@ -274,7 +274,7 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		// Write speed limit
 		if (transportMode == TransportMode.TRAIN) {
 			final int frontIndex = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress);
-			final double limit = RailSpeedLimit.occupied(vehicleExtraData.immutablePath, frontIndex, railProgress - vehicleExtraData.getTotalVehicleLength());
+			final double limit = RailSpeedLimit.posted(vehicleExtraData, frontIndex, railProgress);
 			speedLimitKilometersPerHour = Double.isFinite(limit) ? (int) Math.round(limit * 3600) : 0;
 		} else {
 			final PathData pathDataHead = Utilities.getElement(vehicleExtraData.immutablePath, headIndex);

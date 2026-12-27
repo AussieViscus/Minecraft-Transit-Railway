@@ -30,6 +30,36 @@ class ApproachSpeedScreenTest {
 	}
 
 	@Test
+	void mediumTabOffersAnUnsavedSuggestionWithoutACopiedJunction() {
+		final ApproachSpeedScreen screen = new ApproachSpeedScreen(null, "test", new BlockPos(10, 64, 0), new Position(0, 64, 0));
+		screen.width = 320;
+		screen.height = 240;
+		screen.initWidgets();
+		final ButtonWidgetExtension medium = button(screen, "approach_speed_medium");
+		final ButtonWidgetExtension save = button(screen, "approach_speed_save");
+		assertFalse(medium.active);
+		screen.update(0, new ApproachSpeedOptions(100, null, SignalPathNames.EMPTY, SignalPaths.MISSING, Collections.emptyMap()), false);
+		assertTrue(medium.active);
+		assertFalse(save.visible);
+		medium.onPress2();
+		final ButtonWidgetExtension disable = button(screen, "approach_speed_disable");
+		assertTrue(save.visible);
+		assertTrue(disable.visible);
+		assertFalse(disable.active);
+		assertEquals(40, screen.initialSpeed());
+		screen.update(0, new ApproachSpeedOptions(25, null, SignalPathNames.EMPTY, SignalPaths.MISSING, Collections.emptyMap()), false);
+		assertEquals(25, screen.initialSpeed());
+		assertFalse(disable.active);
+		screen.update(0, new ApproachSpeedOptions(100, 55, null, SignalPathNames.EMPTY, SignalPaths.MISSING, Collections.emptyMap()), false);
+		screen.update(99, ApproachSpeedOptions.MISSING, true);
+		assertEquals(55, screen.initialSpeed());
+		assertTrue(disable.active);
+		screen.update(0, ApproachSpeedOptions.MISSING, true);
+		assertFalse(disable.active);
+		assertFalse(save.visible);
+	}
+
+	@Test
 	void staleRepliesCannotReplaceTheSelectedExitAndRetiredExitsCanOnlyBeReset() {
 		final Position live = new Position(30, 64, 0), retired = new Position(30, 64, 10);
 		final SignalPaths paths = new SignalPaths(Collections.singletonMap(live, 0), Collections.emptyMap(), 0, 0, false);
@@ -61,6 +91,15 @@ class ApproachSpeedScreenTest {
 			assertFalse(preview.active);
 			assertTrue(reset.active);
 			assertFalse(button(screen, "approach_speed_save").active);
+			button(screen, "approach_speed_medium").onPress2();
+			assertFalse(preview.visible);
+			assertFalse(next.visible);
+			assertFalse(reset.active);
+			assertEquals(40, screen.initialSpeed());
+			button(screen, "approach_speed_approach").onPress2();
+			assertTrue(next.visible);
+			assertEquals(60, screen.initialSpeed());
+			assertTrue(button(screen, "approach_speed_reset").active);
 			screen.update(0, ApproachSpeedOptions.MISSING, true);
 			assertFalse(reset.active);
 			assertFalse(next.active);

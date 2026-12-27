@@ -29,6 +29,8 @@ Head over to the [Modrinth page](https://modrinth.com/mod/minecraft-transit-rail
 
 See [Approach speeds at a junction](examples/Approach-Speeds.md) for a worked example of different speed limits on the same track for through and diverging trains.
 
+See [Medium speed when the next signal is at stop](examples/Medium-Speed.md) to set a conditional speed on one rail within a longer signal block.
+
 There is a [new wiki](https://wiki.minecrafttransitrailway.com/start) for the mod. Take a look.
 
 ## Recommended Addons

@@ -92,14 +92,58 @@ class PacketApproachSpeedTest {
 	}
 
 	@Test
+	void mediumSpeedCanBeEnabledEditedAndDisabledWithoutAJunction() {
+		final PacketApproachSpeed first = medium(0, 40);
+		assertTrue(first.apply(rail, 100, null, SignalPaths.MISSING));
+		assertEquals(40, rail.getMediumSpeed(A));
+		assertEquals(0, rail.getMediumSpeed(B));
+		assertNull(rail.getApproachSpeeds(A));
+		assertTrue(medium(40, 55).apply(rail, 100, null, SignalPaths.MISSING));
+		assertFalse(first.apply(rail, 100, null, SignalPaths.MISSING));
+		assertFalse(medium(40, 0).apply(rail, 100, null, SignalPaths.MISSING));
+		assertEquals(55, rail.getMediumSpeed(A));
+		assertTrue(medium(55, 0).apply(rail, 100, null, SignalPaths.MISSING));
+		assertEquals(0, rail.getMediumSpeed(A));
+		assertEquals(100, rail.getSpeedLimitKilometersPerHour(false));
+	}
+
+	@Test
+	void mediumSpeedAndExitSpeedsAreIndependentAndRespectTheRailLimit() {
+		assertFalse(medium(0, 40).apply(rail, 80, null, paths));
+		for (final int invalid : new int[]{-1, 0, 101, Integer.MAX_VALUE}) {
+			assertFalse(medium(0, invalid).apply(rail, 100, null, paths));
+		}
+		assertTrue(medium(0, 100).apply(rail, 100, null, paths));
+		assertTrue(edit(COPIED, F, 60).apply(rail, 100, COPIED, paths));
+		assertEquals(100, rail.getMediumSpeed(A));
+		final ApproachSpeeds saved = rail.getApproachSpeeds(A);
+		assertTrue(medium(100, 40).apply(rail, 100, saved, paths));
+		assertSame(saved, rail.getApproachSpeeds(A));
+		assertTrue(edit(saved, F, 0).apply(rail, 100, saved, paths));
+		assertNull(rail.getApproachSpeeds(A));
+		assertEquals(40, rail.getMediumSpeed(A));
+	}
+
+	private PacketApproachSpeed medium(int expected, int speed) {
+		final ApproachSpeedOptions options = new ApproachSpeedOptions(100, expected, null, SignalPathNames.EMPTY, SignalPaths.MISSING, Collections.emptyMap());
+		final PacketApproachSpeed.Response response = new PacketApproachSpeed.Response(42, options, false);
+		final ApproachSpeedOptions received = roundTrip(response::write, PacketApproachSpeed.Response::new).options;
+		assertEquals(expected, received.mediumSpeed);
+		assertNull(received.approach);
+		final PacketApproachSpeed request = PacketApproachSpeed.setMedium("test", NODE, A, received, speed);
+		return roundTrip(request::write, PacketApproachSpeed::new);
+	}
+
+	@Test
 	void retiredExitCanBeReadAndResetEvenAfterTheJunctionWasRemoved() {
 		final ApproachSpeeds saved = new ApproachSpeeds(B, C, Collections.singletonMap(F, 60));
 		rail.setApproachSpeeds(A, saved);
-		final ApproachSpeedOptions options = new ApproachSpeedOptions(100, B, names, SignalPaths.MISSING, saved.limits);
+		final ApproachSpeedOptions options = new ApproachSpeedOptions(100, 40, B, names, SignalPaths.MISSING, saved.limits);
 		final PacketApproachSpeed.Response response = new PacketApproachSpeed.Response(42, options, false);
 		final ApproachSpeedOptions received = roundTrip(response::write, PacketApproachSpeed.Response::new).options;
 		assertEquals("Loop", received.names.exits.get(F));
 		assertEquals(saved.limits, received.limits);
+		assertEquals(40, received.mediumSpeed);
 		assertTrue(received.paths.missing);
 		assertFalse(PacketApproachSpeed.set("test", NODE, A, received, F, 55).apply(rail, 100, saved, received.paths));
 		assertTrue(PacketApproachSpeed.set("test", NODE, A, received, F, 0).apply(rail, 100, saved, received.paths));

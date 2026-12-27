@@ -86,7 +86,6 @@ public final class SignalNetwork {
 	private final Map<Position, Map<Position, Approach>> approaches = new HashMap<>();
 	private final Map<Position, Map<Position, Approach>> recentPassages = new HashMap<>();
 	private long lastIndexMillis = Long.MIN_VALUE;
-	private static final long NO_VEHICLE = Long.MIN_VALUE;
 	private static final int PASSAGE_DISTANCE = 8;
 	private static final int MAX_PREVIEW_RAILS = 256;
 
@@ -433,7 +432,7 @@ public final class SignalNetwork {
 	}
 
 	private int passiveDistance(Position node, float angle, IntAVLTreeSet filter, Map<Position, Rail> rails, @Nullable Trace trace) {
-		final SignalBlocks.Occupancy spans = (from, to, rail) -> occupied(from, to, rail, NO_VEHICLE);
+		final SignalBlocks.Occupancy spans = (from, to, rail) -> SignalBlocks.occupied(positions(rail.getTransportMode()), from, to, rail, Long.MIN_VALUE);
 		final SignalBlocks.ColorOccupancy blocks = new SignalBlocks.ColorOccupancy(simulator.positionsToRail, spans);
 		int distance = SignalBlocks.CLEAR;
 		boolean hasEntry = false;
@@ -470,40 +469,9 @@ public final class SignalNetwork {
 	}
 
 	private int routedDistance(Vehicle vehicle, int entryIndex, int passingHeadIndex) {
-		final List<PathData> path = vehicle.vehicleExtraData.immutablePath;
-		final Set<String> ownRailIds = ownRailIds(path, entryIndex, passingHeadIndex);
-		final long vehicleId = vehicle.getId();
-		final SignalBlocks.ColorOccupancy blocks = new SignalBlocks.ColorOccupancy(simulator.positionsToRail,
-				(from, to, rail) -> occupied(from, to, rail, ownRailIds.contains(rail.getHexId()) ? vehicleId : NO_VEHICLE));
 		final ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions = positions(vehicle.getTransportMode());
-		return SignalBlocks.onRoute(path, entryIndex, index -> {
-			final PathData part = path.get(index);
-			final Rail rail = part.getRail();
-			final Position from = part.getOrderedPosition1();
-			final Position to = part.getOrderedPosition2();
-			return part.isSignalBlocked(vehicleId, Rail.BlockReservation.DO_NOT_RESERVE) ||
-					occupied(from, to, rail, index <= passingHeadIndex ? vehicleId : NO_VEHICLE) || blocks.occupied(from, rail);
-		}, index -> ((VehicleAccessor) vehicle).mtr$checkSignal(index, positions, false, false));
-	}
-
-	/** Ignore this train on its approach and on rails just entered. Its tail on a conflicting leg still counts. */
-	private static Set<String> ownRailIds(List<PathData> path, int entryIndex, int passingHeadIndex) {
-		final PathData entry = path.get(entryIndex);
-		final IntAVLTreeSet colors = entry.getSignalColors();
-		if (colors.isEmpty() && passingHeadIndex < entryIndex) return Collections.emptySet();
-		final Set<String> railIds = new HashSet<>();
-		for (int i = entryIndex; i <= passingHeadIndex; i++) railIds.add(path.get(i).getRail().getHexId());
-		if (colors.isEmpty()) return railIds;
-		final Position post = startOf(entry);
-		for (int i = entryIndex - 1; i >= 0; i--) {
-			final PathData before = path.get(i);
-			final PathData after = path.get(i + 1);
-			final Position join = startOf(after);
-			if (!endOf(before).equals(join) || startOf(before).equals(post) || Collections.disjoint(colors, before.getSignalColors()) ||
-					before.getRail().getStartAngle(join) != after.getFacingStart().getOpposite()) break;
-			railIds.add(before.getRail().getHexId());
-		}
-		return railIds;
+		return SignalBlocks.routedDistance(simulator, vehicle, entryIndex, passingHeadIndex, positions,
+				index -> ((VehicleAccessor) vehicle).mtr$checkSignal(index, positions, false, false), SignalBlocks.CLEAR);
 	}
 
 	private static Position startOf(PathData part) {
@@ -512,15 +480,6 @@ public final class SignalNetwork {
 
 	private static Position endOf(PathData part) {
 		return part.reversePositions ? part.getOrderedPosition1() : part.getOrderedPosition2();
-	}
-
-	private boolean occupied(Position from, Position to, Rail rail, long excludedVehicle) {
-		final boolean reverse = from.compareTo(to) > 0;
-		for (Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>> frame : positions(rail.getTransportMode())) {
-			final VehiclePosition spans = Data.tryGet(frame, reverse ? to : from, reverse ? from : to);
-			if (spans != null && spans.getClosestOverlap(0, rail.railMath.getLength(), false, excludedVehicle) >= 0) return true;
-		}
-		return false;
 	}
 
 	private ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions(TransportMode mode) {
