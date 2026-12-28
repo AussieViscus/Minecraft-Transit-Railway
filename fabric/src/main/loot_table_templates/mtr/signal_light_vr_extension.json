@@ -367,6 +367,162 @@
 							}
 						}
 					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_offset_mirrored_1",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "offset_mirrored_1"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_offset_mirrored_1",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "offset_mirrored_1_up"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_offset_mirrored_2",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "offset_mirrored_2"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_offset_mirrored_2",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "offset_mirrored_2_up"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_caution_offset_mirrored_1",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "caution_offset_mirrored_1"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_caution_offset_mirrored_1",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "caution_offset_mirrored_1_up"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_caution_offset_mirrored_2",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "caution_offset_mirrored_2"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_caution_offset_mirrored_2",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "caution_offset_mirrored_2_up"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_indicator_offset_mirrored_1",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "indicator_offset_mirrored_1"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_indicator_offset_mirrored_1",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "indicator_offset_mirrored_1_up"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_indicator_offset_mirrored_2",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "indicator_offset_mirrored_2"
+							}
+						}
+					]
+				},
+				{
+					"type": "minecraft:item",
+					"name": "mtr:signal_light_vr_2_aspect_indicator_offset_mirrored_2",
+					"conditions": [
+						{
+							"condition": "minecraft:block_state_property",
+							"block": "mtr:signal_light_vr_extension",
+							"properties": {
+								"variant": "indicator_offset_mirrored_2_up"
+							}
+						}
+					]
 				}
 			],
 			"conditions": [

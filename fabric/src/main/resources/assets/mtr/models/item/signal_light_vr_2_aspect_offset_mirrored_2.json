@@ -1,0 +1,6 @@
+{
+	"parent": "mtr:item/signal_vr_mirrored",
+	"textures": {
+		"layer0": "mtr:item/signal_light_vr_2_aspect_offset_2"
+	}
+}

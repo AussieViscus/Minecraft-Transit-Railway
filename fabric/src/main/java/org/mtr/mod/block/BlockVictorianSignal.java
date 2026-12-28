@@ -17,14 +17,9 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	static final BooleanProperty SHORT_POLE = BooleanProperty.of("short_pole");
 	private static final BooleanProperty RESTORE_POLE = BooleanProperty.of("restore_pole");
 	private static final VoxelShape POLE_FOOTPRINT = BlockStationColorPole.getStationPoleShape();
-	// Upper head's offset in model pixels at 0, 22.5, 45 and 67.5 degrees within each quarter turn.
-	// The opposite head has the same clearance at the mirrored angle.
-	private static final float[] TALL_HEAD_OFFSETS = {2.625F, 3.5545F, 2.625F, 1.912F};
-	private static final float[] COMPACT_HEAD_OFFSETS = {4.625F, 3.7805F, 3.6887F, 3.5237F};
 
 	public static float getHeadOffset(boolean extended, boolean upper, int rotationStep) {
-		final float[] offsets = extended ? TALL_HEAD_OFFSETS : COMPACT_HEAD_OFFSETS;
-		return upper ? offsets[Math.floorMod(rotationStep, 4)] : -offsets[Math.floorMod(-rotationStep, 4)];
+		return Variant.OFFSET.headOffset(extended, upper, rotationStep);
 	}
 
 	final Variant variant;
@@ -273,19 +268,29 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		}
 	}
 
+	private enum Alignment {
+		HOME("centered"), AUTOMATIC("offset"), MIRRORED("offset_mirrored");
+
+		final String id;
+
+		Alignment(String id) {
+			this.id = id;
+		}
+	}
+
 	public enum Variant implements StringIdentifiable {
-		CENTERED(Layout.TWO, false, false),
-		CENTERED_DOUBLE(Layout.TWO, false, true),
-		OFFSET(Layout.TWO, true, false),
-		OFFSET_DOUBLE(Layout.TWO, true, true),
-		CAUTION_CENTERED(Layout.VR_CAUTION, false, false),
-		CAUTION_CENTERED_DOUBLE(Layout.VR_CAUTION, false, true),
-		CAUTION_OFFSET(Layout.VR_CAUTION, true, false),
-		CAUTION_OFFSET_DOUBLE(Layout.VR_CAUTION, true, true),
-		INDICATOR_CENTERED(Layout.VR_INDICATOR, false, false),
-		INDICATOR_CENTERED_DOUBLE(Layout.VR_INDICATOR, false, true),
-		INDICATOR_OFFSET(Layout.VR_INDICATOR, true, false),
-		INDICATOR_OFFSET_DOUBLE(Layout.VR_INDICATOR, true, true),
+		CENTERED(Layout.TWO, Alignment.HOME, false),
+		CENTERED_DOUBLE(Layout.TWO, Alignment.HOME, true),
+		OFFSET(Layout.TWO, Alignment.AUTOMATIC, false),
+		OFFSET_DOUBLE(Layout.TWO, Alignment.AUTOMATIC, true),
+		CAUTION_CENTERED(Layout.VR_CAUTION, Alignment.HOME, false),
+		CAUTION_CENTERED_DOUBLE(Layout.VR_CAUTION, Alignment.HOME, true),
+		CAUTION_OFFSET(Layout.VR_CAUTION, Alignment.AUTOMATIC, false),
+		CAUTION_OFFSET_DOUBLE(Layout.VR_CAUTION, Alignment.AUTOMATIC, true),
+		INDICATOR_CENTERED(Layout.VR_INDICATOR, Alignment.HOME, false),
+		INDICATOR_CENTERED_DOUBLE(Layout.VR_INDICATOR, Alignment.HOME, true),
+		INDICATOR_OFFSET(Layout.VR_INDICATOR, Alignment.AUTOMATIC, false),
+		INDICATOR_OFFSET_DOUBLE(Layout.VR_INDICATOR, Alignment.AUTOMATIC, true),
 		CENTERED_UP(CENTERED),
 		CENTERED_DOUBLE_UP(CENTERED_DOUBLE),
 		OFFSET_UP(OFFSET),
@@ -298,38 +303,61 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		INDICATOR_CENTERED_DOUBLE_UP(INDICATOR_CENTERED_DOUBLE),
 		INDICATOR_OFFSET_UP(INDICATOR_OFFSET),
 		INDICATOR_OFFSET_DOUBLE_UP(INDICATOR_OFFSET_DOUBLE),
-		SMALL_LOWER_OFFSET(Layout.VR_SMALL_LOWER, true, false),
-		SMALL_LOWER_OFFSET_DOUBLE(Layout.VR_SMALL_LOWER, true, true),
+		SMALL_LOWER_OFFSET(Layout.VR_SMALL_LOWER, Alignment.AUTOMATIC, false),
+		SMALL_LOWER_OFFSET_DOUBLE(Layout.VR_SMALL_LOWER, Alignment.AUTOMATIC, true),
 		SMALL_LOWER_OFFSET_UP(SMALL_LOWER_OFFSET),
-		SMALL_LOWER_OFFSET_DOUBLE_UP(SMALL_LOWER_OFFSET_DOUBLE);
+		SMALL_LOWER_OFFSET_DOUBLE_UP(SMALL_LOWER_OFFSET_DOUBLE),
+		OFFSET_MIRRORED(OFFSET, Alignment.MIRRORED),
+		OFFSET_MIRRORED_DOUBLE(OFFSET_DOUBLE, Alignment.MIRRORED),
+		CAUTION_OFFSET_MIRRORED(CAUTION_OFFSET, Alignment.MIRRORED),
+		CAUTION_OFFSET_MIRRORED_DOUBLE(CAUTION_OFFSET_DOUBLE, Alignment.MIRRORED),
+		INDICATOR_OFFSET_MIRRORED(INDICATOR_OFFSET, Alignment.MIRRORED),
+		INDICATOR_OFFSET_MIRRORED_DOUBLE(INDICATOR_OFFSET_DOUBLE, Alignment.MIRRORED),
+		OFFSET_MIRRORED_UP(OFFSET_MIRRORED),
+		OFFSET_MIRRORED_DOUBLE_UP(OFFSET_MIRRORED_DOUBLE),
+		CAUTION_OFFSET_MIRRORED_UP(CAUTION_OFFSET_MIRRORED),
+		CAUTION_OFFSET_MIRRORED_DOUBLE_UP(CAUTION_OFFSET_MIRRORED_DOUBLE),
+		INDICATOR_OFFSET_MIRRORED_UP(INDICATOR_OFFSET_MIRRORED),
+		INDICATOR_OFFSET_MIRRORED_DOUBLE_UP(INDICATOR_OFFSET_MIRRORED_DOUBLE);
+
+		// Clearance for the right-hand head in model pixels at 0, 22.5, 45 and 67.5 degrees.
+		private static final float[] TALL_HEAD_OFFSETS = {2.625F, 3.5545F, 2.625F, 1.912F};
+		private static final float[] COMPACT_HEAD_OFFSETS = {4.625F, 3.7805F, 3.6887F, 3.5237F};
 
 		public final Identifier identifier;
 		public final boolean offset;
 		public final boolean extendsUp;
 		private final boolean doubleSided;
-		private final Layout layout;
+		final Layout layout;
+		private final Alignment alignment;
 		private final String name;
 		private final Variant canonical;
 		private Variant upwardMount;
 		private final VoxelShape[][][] sectionOutlines = new VoxelShape[3][2][16];
 
-		Variant(Layout layout, boolean offset, boolean doubleSided) {
-			this(layout, offset, doubleSided, null);
+		Variant(Layout layout, Alignment alignment, boolean doubleSided) {
+			this(layout, alignment, doubleSided, null);
+		}
+
+		// A mirrored item shares the original template library and face count.
+		Variant(Variant original, Alignment alignment) {
+			this(original.layout, alignment, original.doubleSided);
 		}
 
 		Variant(Variant canonical) {
-			this(canonical.layout, canonical.offset, canonical.doubleSided, canonical);
+			this(canonical.layout, canonical.alignment, canonical.doubleSided, canonical);
 			canonical.upwardMount = this;
 		}
 
-		Variant(Layout layout, boolean offset, boolean doubleSided, @Nullable Variant canonical) {
+		Variant(Layout layout, Alignment alignment, boolean doubleSided, @Nullable Variant canonical) {
 			this.layout = layout;
-			this.offset = offset;
+			this.alignment = alignment;
+			offset = alignment != Alignment.HOME;
 			this.doubleSided = doubleSided;
 			this.canonical = canonical == null ? this : canonical;
 			extendsUp = canonical != null;
 			final String prefix = hasSmallLowerHead() ? "small_lower_" : hasIndicators() ? "indicator_" : hasCaution() ? "caution_" : "";
-			name = prefix + (offset ? "offset" : "centered") + (doubleSided ? "_2" : "_1") + (extendsUp ? "_up" : "");
+			name = prefix + alignment.id + (doubleSided ? "_2" : "_1") + (extendsUp ? "_up" : "");
 			identifier = new Identifier(Init.MOD_ID, "signal_light_vr_2_aspect_" + name);
 		}
 
@@ -371,7 +399,10 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			if (!offset) return 0;
 			// The small housing clears the pole on the same five-pixel arm at every angle.
 			if (extended && !upper && hasSmallLowerHead()) return -5;
-			return getHeadOffset(extended, upper, rotationStep);
+			// The left arm needs the clearance of the right arm at the opposite angle.
+			final boolean right = alignment == Alignment.MIRRORED ? !upper : upper;
+			final float[] offsets = extended ? TALL_HEAD_OFFSETS : COMPACT_HEAD_OFFSETS;
+			return right ? offsets[Math.floorMod(rotationStep, 4)] : -offsets[Math.floorMod(-rotationStep, 4)];
 		}
 
 		public int extensionCount() {
