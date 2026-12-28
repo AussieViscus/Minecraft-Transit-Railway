@@ -14,6 +14,7 @@ import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.ScrollingText;
+import org.mtr.mod.data.CabDisplayState;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.generated.resource.ModelPropertiesPartSchema;
@@ -525,7 +526,23 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	}
 
 	private void renderDisplay(StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle) {
-		final String[] textSplit = formatText(vehicle).split("\\|");
+		final String text;
+		final int color;
+		final int colorCjk;
+		if (displayType == DisplayType.DESTINATION && displayOptions.contains(DisplayOption.ALTERNATE_ROUTE_TEXT.toString())) {
+			final CabDisplayState.Frame frame = vehicle.persistentVehicleData.cabDisplayState.sample(vehicle.vehicleExtraData, vehicle.getIsOnRoute(), displayDefaultText, MainRenderer.getTimerMillis());
+			if (frame.alpha == 0) {
+				return;
+			}
+			text = applyDisplayOptions(frame.text);
+			color = frame.ledColor(displayColorInt);
+			colorCjk = frame.ledColor(displayColorCjkInt);
+		} else {
+			text = formatText(vehicle);
+			color = displayColorInt;
+			colorCjk = displayColorCjkInt;
+		}
+		final String[] textSplit = text.split("\\|");
 		final boolean[] isCjk = new boolean[textSplit.length];
 		final double[] textHeightScale = new double[textSplit.length];
 		double tempTotalHeight = 0;
@@ -559,7 +576,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 						graphicsHolder.push();
 						graphicsHolder.translate(Math.max(0, horizontalAlignment.getOffset(0, (float) (textWidth - availableTextWidth))), 0, 0);
 						graphicsHolder.scale((float) (Math.min(1, availableTextWidth / textWidth) * newTextScale), (float) newTextScale, 1);
-						graphicsHolder.drawText(mutableText, 0, 0, isCjk[i] ? displayColorCjkInt : displayColorInt, false, GraphicsHolder.getDefaultLight());
+						graphicsHolder.drawText(mutableText, 0, 0, isCjk[i] ? colorCjk : color, false, GraphicsHolder.getDefaultLight());
 						graphicsHolder.pop();
 						graphicsHolder.translate(0, newTextScale * (TEXT_HEIGHT + LINE_PADDING), 0);
 					}
@@ -609,7 +626,9 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		final String text;
 		switch (displayType) {
 			case DESTINATION:
-				text = vehicle.getIsOnRoute() ? destination : displayDefaultText;
+				text = displayOptions.contains(DisplayOption.ROUTE_TERMINUS.toString())
+						? CabDisplayState.steadyDestination(vehicle.vehicleExtraData, vehicle.getIsOnRoute(), displayDefaultText)
+						: vehicle.getIsOnRoute() ? destination : displayDefaultText;
 				break;
 			case CURRENT_ROUTE_DESTINATION:
 				text = DisplayType.getCurrentRouteDestination(vehicle.vehicleExtraData, vehicle.getIsOnRoute(), displayDefaultText);
@@ -649,6 +668,10 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				break;
 		}
 
+		return applyDisplayOptions(text);
+	}
+
+	private String applyDisplayOptions(String text) {
 		String newText = text;
 		for (final String displayOption : displayOptions) {
 			newText = EnumHelper.valueOf(DisplayOption.NONE, displayOption).format(newText);

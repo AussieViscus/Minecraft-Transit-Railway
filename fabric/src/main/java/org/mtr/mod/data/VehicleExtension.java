@@ -30,6 +30,7 @@ import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.packet.PacketCheckRouteIdHasDisabledAnnouncements;
 import org.mtr.mod.packet.PacketTurnOnBlockEntity;
 import org.mtr.mod.render.DrivingGuiRenderer;
+import org.mtr.mod.render.MainRenderer;
 import org.mtr.mod.resource.VehicleResource;
 
 import javax.annotation.Nullable;
@@ -67,6 +68,9 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		oldSpeed = speed;
 		simulate(millisElapsed, null, null);
 		persistentVehicleData.tick(railProgress, millisElapsed, vehicleExtraData);
+		if (getTransportMode() == TransportMode.TRAIN) {
+			persistentVehicleData.cabDisplayState.update(vehicleExtraData, getIsOnRoute(), MainRenderer.getTimerMillis());
+		}
 		persistentVehicleData.vLineDisplayState.update(vehicleExtraData, getIsOnRoute(), speed, railProgress);
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
 		final ClientWorld clientWorld = minecraftClient.getWorldMapped();

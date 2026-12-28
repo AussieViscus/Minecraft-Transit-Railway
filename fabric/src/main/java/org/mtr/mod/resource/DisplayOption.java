@@ -26,7 +26,8 @@ public enum DisplayOption {
 	CYCLE_LANGUAGES(text -> {
 		final String[] textSplit = text.split("\\|");
 		return textSplit.length == 0 ? "" : textSplit[(int) ((System.currentTimeMillis() / 1000) % textSplit.length)];
-	});
+	}),
+	ROUTE_TERMINUS(null), ALTERNATE_ROUTE_TEXT(null);
 
 	@Nullable
 	private final Function<String, String> format;

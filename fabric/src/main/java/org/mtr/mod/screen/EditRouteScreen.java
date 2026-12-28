@@ -23,8 +23,10 @@ import org.mtr.mod.packet.PacketUpdateData;
 public class EditRouteScreen extends EditNameColorScreenBase<Route> implements IGui {
 
 	private final MutableText lightRailRouteNumberText = TranslationProvider.GUI_MTR_LIGHT_RAIL_ROUTE_NUMBER.getMutableText();
+	private final MutableText secondaryPidText = TranslationProvider.GUI_MTR_SECONDARY_PID_TEXT.getMutableText();
 
 	private final TextFieldWidgetExtension textFieldLightRailRouteNumber;
+	private final TextFieldWidgetExtension textFieldSecondaryPid;
 	private final ButtonWidgetExtension buttonRouteType;
 	private final CheckboxWidgetExtension buttonIsRouteHidden;
 	private final CheckboxWidgetExtension buttonDisableNextStationAnnouncements;
@@ -32,6 +34,7 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 	private final CheckboxWidgetExtension buttonIsAntiClockwiseRoute;
 
 	private final boolean isCircular;
+	private boolean routeFieldsInitialized;
 
 	private static final int CHECKBOX_WIDTH = 160;
 
@@ -39,6 +42,7 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 		super(route, TranslationProvider.GUI_MTR_ROUTE_NAME, TranslationProvider.GUI_MTR_ROUTE_COLOR, previousScreenExtension);
 
 		textFieldLightRailRouteNumber = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 256, TextCase.DEFAULT, null, null);
+		textFieldSecondaryPid = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 256, TextCase.DEFAULT, null, null);
 		buttonRouteType = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_ADD_VALUE.getMutableText(), button -> setRouteType(route, route.getRouteType().next()));
 		buttonIsRouteHidden = new CheckboxWidgetExtension(0, 0, 0, SQUARE_SIZE, true, this::setIsRouteHidden);
 		buttonIsRouteHidden.setMessage2(TranslationProvider.GUI_MTR_IS_ROUTE_HIDDEN.getText());
@@ -67,8 +71,18 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 
 		IDrawing.setPositionAndWidth(buttonIsRouteHidden, SQUARE_SIZE, SQUARE_SIZE * 4, CHECKBOX_WIDTH);
 		IDrawing.setPositionAndWidth(buttonDisableNextStationAnnouncements, SQUARE_SIZE, SQUARE_SIZE * 5, CHECKBOX_WIDTH);
-		IDrawing.setPositionAndWidth(textFieldLightRailRouteNumber, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 7 + TEXT_FIELD_PADDING / 2, CHECKBOX_WIDTH - TEXT_FIELD_PADDING);
-		textFieldLightRailRouteNumber.setText2(data.getRouteNumber());
+		final int textY = SQUARE_SIZE * 7 + TEXT_FIELD_PADDING / 2;
+		final int numberWidth = Math.min(CHECKBOX_WIDTH, (width - 2 * SQUARE_SIZE) / 3);
+		IDrawing.setPositionAndWidth(textFieldLightRailRouteNumber, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, textY, numberWidth - TEXT_FIELD_PADDING);
+		final int secondaryX = SQUARE_SIZE + numberWidth + SQUARE_SIZE / 2;
+		IDrawing.setPositionAndWidth(textFieldSecondaryPid, secondaryX + TEXT_FIELD_PADDING / 2, textY, width - SQUARE_SIZE - secondaryX - TEXT_FIELD_PADDING);
+		// A zero-width field scrolls to the end and appears empty. Populate it once
+		// after layout and keep any unsaved input when the screen changes size.
+		if (!routeFieldsInitialized) {
+			textFieldLightRailRouteNumber.setText2(data.getRouteNumber());
+			textFieldSecondaryPid.setText2(data.getSecondaryText());
+			routeFieldsInitialized = true;
+		}
 
 		IDrawing.setPositionAndWidth(buttonIsClockwiseRoute, SQUARE_SIZE, SQUARE_SIZE * 8 + TEXT_FIELD_PADDING, CHECKBOX_WIDTH);
 		IDrawing.setPositionAndWidth(buttonIsAntiClockwiseRoute, SQUARE_SIZE, SQUARE_SIZE * 9 + TEXT_FIELD_PADDING, CHECKBOX_WIDTH);
@@ -77,6 +91,7 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 			addChild(new ClickableWidget(buttonRouteType));
 		}
 		addChild(new ClickableWidget(textFieldLightRailRouteNumber));
+		addChild(new ClickableWidget(textFieldSecondaryPid));
 		addChild(new ClickableWidget(buttonIsRouteHidden));
 		addChild(new ClickableWidget(buttonDisableNextStationAnnouncements));
 		if (isCircular) {
@@ -91,6 +106,13 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 	}
 
 	@Override
+	public void tick2() {
+		super.tick2();
+		textFieldLightRailRouteNumber.tick2();
+		textFieldSecondaryPid.tick2();
+	}
+
+	@Override
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
 		try {
 			renderBackground(graphicsHolder);
@@ -98,6 +120,7 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 
 			if (textFieldLightRailRouteNumber.visible) {
 				graphicsHolder.drawText(lightRailRouteNumberText, SQUARE_SIZE, SQUARE_SIZE * 6 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+				graphicsHolder.drawText(secondaryPidText, textFieldSecondaryPid.getX2() - TEXT_FIELD_PADDING / 2, SQUARE_SIZE * 6 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			}
 
 			super.render(graphicsHolder, mouseX, mouseY, delta);
@@ -111,6 +134,7 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 		super.saveData();
 
 		data.setRouteNumber(textFieldLightRailRouteNumber.getText2());
+		data.setSecondaryText(textFieldSecondaryPid.getText2());
 		data.setHidden(buttonIsRouteHidden.isChecked2());
 		final boolean routeIdHasDisabledAnnouncements = buttonDisableNextStationAnnouncements.isChecked2();
 		MinecraftClientData.getInstance().setRouteIdHasDisabledAnnouncements(data.getId(), routeIdHasDisabledAnnouncements);

@@ -24,7 +24,7 @@ JAR_NAME = "Transport-Simulation-Core-0.0.1.jar"
 PACKAGE = Path("org/mtr/core")
 SOURCE_DIR = Path("src/main/java") / PACKAGE
 ORIGINAL_CLASSES = (
-    "data/Depot", "data/PathData", "data/Rail", "data/RoutePlatformData", "data/Siding", "data/Vehicle",
+    "data/Depot", "data/PathData", "data/Rail", "data/Route", "data/RoutePlatformData", "data/Siding", "data/Vehicle",
     "data/VehicleExtraData", "operation/ListDataResponse", "operation/UpdateDataRequest",
     "path/SidingPathFinder",
 )

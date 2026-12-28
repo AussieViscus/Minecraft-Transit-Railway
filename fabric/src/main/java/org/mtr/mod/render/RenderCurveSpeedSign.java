@@ -8,7 +8,6 @@ import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockCurveSpeedSign;
-import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.data.CurveSpeedSignConfig;
 import org.mtr.mod.data.CurveSpeedSignConfig.*;
@@ -29,7 +28,7 @@ public final class RenderCurveSpeedSign extends BlockEntityRenderer<BlockCurveSp
 
 	@Override
 	public int getRenderDistance2() {
-		return BlockSignalBase.SIGNAL_RENDER_DISTANCE;
+		return BlockCurveSpeedSign.RENDER_DISTANCE;
 	}
 
 	@Override

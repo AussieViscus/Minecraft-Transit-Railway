@@ -21,6 +21,7 @@ import java.util.List;
 
 public final class BlockCurveSpeedSign extends BlockExtension implements BlockWithEntity {
 
+	public static final int RENDER_DISTANCE = 192;
 	private static final IntegerProperty ROTATION = IntegerProperty.of("rotation", 0, 15);
 	private final VoxelShape[][][] outlines = new VoxelShape[16][Arrow.values().length][1 + Style.values().length];
 
@@ -132,7 +133,7 @@ public final class BlockCurveSpeedSign extends BlockExtension implements BlockWi
 
 		@Override
 		public double getRenderDistance2() {
-			return BlockSignalBase.SIGNAL_RENDER_DISTANCE * BlockSignalBase.SIGNAL_RENDER_DISTANCE;
+			return RENDER_DISTANCE * RENDER_DISTANCE;
 		}
 	}
 }

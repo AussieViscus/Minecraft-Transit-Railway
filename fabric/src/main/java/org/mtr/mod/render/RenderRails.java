@@ -69,7 +69,7 @@ public class RenderRails implements IGui {
 		final Camera renderCamera = minecraftClient.getGameRendererMapped().getCamera();
 		final Vector3d cameraPosition = renderCamera.getPos();
 		final Vec3d camera = new Vec3d(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped());
-		final RailRenderGeometry.View view = new RailRenderGeometry.View(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped(), renderCamera.getYaw(), renderCamera.getPitch(), MinecraftClientHelper.getRenderDistance() * 16);
+		final RailRenderGeometry.View view = new RailRenderGeometry.View(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped(), renderCamera.getYaw(), renderCamera.getPitch(), InitClient.getRenderDistanceInBlocks());
 		final boolean holdingRailRelated = isHoldingRailRelated(clientPlayerEntity);
 		SignalHighlight.render(clientWorld, view);
 

@@ -30,7 +30,6 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 	public static final EnumProperty<EnumBooleanInverted> IS_22_5 = EnumProperty.of("is_22_5", EnumBooleanInverted.class);
 	public static final EnumProperty<EnumBooleanInverted> IS_45 = EnumProperty.of("is_45", EnumBooleanInverted.class);
 	public static final IntegerProperty POWER = IntegerProperty.of("power", 0, 15);
-	public static final int SIGNAL_RENDER_DISTANCE = 192; // Blocks from the camera
 
 	private static final int COOLDOWN_1 = 15000;
 	private static final int COOLDOWN_2 = COOLDOWN_1 + 15000;
@@ -158,7 +157,8 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		// Minecraft 1.16 checks the squared distance on the block entity itself.
 		@Override
 		public double getRenderDistance2() {
-			return SIGNAL_RENDER_DISTANCE * SIGNAL_RENDER_DISTANCE;
+			final double distance = InitClient.getRenderDistanceInBlocks();
+			return distance * distance;
 		}
 
 		/** Client render-thread lookup. Each face can have a cached null (no node). */

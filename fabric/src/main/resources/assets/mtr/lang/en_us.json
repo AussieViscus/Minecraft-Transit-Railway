@@ -688,6 +688,7 @@
 	"gui.mtr.route_type_train_high_speed": "Type: High Speed",
 	"gui.mtr.route_type_train_light_rail": "Type: Light Rail",
 	"gui.mtr.route_type_train_normal": "Type: Normal",
+	"gui.mtr.secondary_pid_text": "Secondary PID text (optional)",
 	"gui.mtr.routes": "Routes",
 	"gui.mtr.routes_at_platform": "Route(s) at Platform",
 	"gui.mtr.s": "s",

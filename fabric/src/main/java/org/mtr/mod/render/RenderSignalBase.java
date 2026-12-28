@@ -12,6 +12,7 @@ import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.BlockEntityRenderer;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
+import org.mtr.mod.InitClient;
 import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.IBlock;
 import org.mtr.mod.client.IDrawing;
@@ -34,7 +35,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 
 	@Override
 	public int getRenderDistance2() {
-		return BlockSignalBase.SIGNAL_RENDER_DISTANCE;
+		return InitClient.getRenderDistanceInBlocks();
 	}
 
 	@Override

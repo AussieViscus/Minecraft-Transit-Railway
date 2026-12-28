@@ -97,7 +97,7 @@ index 0000000..57eb182
 +	}
 +}
 diff --git a/src/main/java/org/mtr/core/data/Depot.java b/src/main/java/org/mtr/core/data/Depot.java
-index 27d5068..133c0de 100644
+index 27d5068..b920784 100644
 --- a/src/main/java/org/mtr/core/data/Depot.java
 +++ b/src/main/java/org/mtr/core/data/Depot.java
 @@ -172,11 +172,13 @@ public final class Depot extends DepotSchema implements Utilities {
@@ -117,7 +117,41 @@ index 27d5068..133c0de 100644
  					previousPlatformId = platform.getId();
  				}
  			}
-@@ -360,7 +362,8 @@ public final class Depot extends DepotSchema implements Utilities {
+@@ -204,6 +206,33 @@ public final class Depot extends DepotSchema implements Utilities {
+ 		}
+ 	}
+ 
++	/**
++	 * Each platform stores the route used to get there. A platform rail already carries the
++	 * NEW stop index while the train is still rolling in. Only hand over at an actual arrival.
++	 * A null incoming leg denotes a gap between services, not permission to borrow the next one.
++	 */
++	@Nullable
++	Route getCabRoute(PathData section, boolean arrived) {
++		final int index = section.getStopIndex();
++		if (index < 0 || index >= platformsInRoute.size()) {
++			return null;
++		}
++		final PlatformRouteDetails here = platformsInRoute.get(index);
++		final Route outgoing;
++		if (index + 1 < platformsInRoute.size()) {
++			outgoing = platformsInRoute.get(index + 1).route;
++		} else if (repeatInfinitely && index > 0 && here.platform == platformsInRoute.get(0).platform) {
++			// A repeating timetable merges its last stop with the next trip's origin.
++			outgoing = platformsInRoute.get(1).route;
++		} else {
++			outgoing = null;
++		}
++		if (here.platform.getId() == section.getSavedRailBaseId() && here.route != null && (!arrived || outgoing == null)) {
++			return here.route;
++		}
++		return outgoing;
++	}
++
+ 	public VehicleExtraData.VehiclePlatformRouteInfo getVehiclePlatformRouteInfo(int stopIndex) {
+ 		final int platformCount = platformsInRoute.size();
+ 		final PlatformRouteDetails previousData;
+@@ -360,7 +389,8 @@ public final class Depot extends DepotSchema implements Utilities {
  			sidingPathFinders.clear();
  			generatingSidingIds.clear();
  			for (int i = 0; i < platformsInRoute.size() - 1; i++) {
@@ -127,7 +161,7 @@ index 27d5068..133c0de 100644
  			}
  			if (sidingPathFinders.isEmpty()) {
  				updateGenerationStatus(GeneratedStatus.TWO_PLATFORMS_REQUIRED, 0, 0, "At least two platforms are required for path generation");
-@@ -411,11 +414,13 @@ public final class Depot extends DepotSchema implements Utilities {
+@@ -411,11 +441,13 @@ public final class Depot extends DepotSchema implements Utilities {
  		@Nullable
  		private final Route route;
  		private final int platformIndex;
@@ -415,6 +449,61 @@ index 0000000..6cec518
 +				? section.getSpeedLimitMetersPerMillisecond() : Double.POSITIVE_INFINITY;
 +	}
 +}
+diff --git a/src/main/java/org/mtr/core/data/Route.java b/src/main/java/org/mtr/core/data/Route.java
+index 36a7956..aa86d36 100644
+--- a/src/main/java/org/mtr/core/data/Route.java
++++ b/src/main/java/org/mtr/core/data/Route.java
+@@ -4,6 +4,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
+ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+ import org.mtr.core.generated.data.RouteSchema;
+ import org.mtr.core.serializer.ReaderBase;
++import org.mtr.core.serializer.WriterBase;
+ import org.mtr.core.tool.Utilities;
+ import org.mtr.legacy.data.DataFixer;
+ 
+@@ -11,6 +12,7 @@ import java.util.Locale;
+ 
+ public final class Route extends RouteSchema {
+ 
++	private String secondaryText = "";
+ 	public final ObjectArrayList<Depot> depots = new ObjectArrayList<>();
+ 	public final LongArrayList durations = new LongArrayList();
+ 
+@@ -23,6 +25,34 @@ public final class Route extends RouteSchema {
+ 		updateData(readerBase);
+ 	}
+ 
++	@Override
++	public void updateData(ReaderBase readerBase) {
++		super.updateData(readerBase);
++		setSecondaryText(readerBase.getString("secondaryText", secondaryText));
++	}
++
++	@Override
++	public void serializeData(WriterBase writerBase) {
++		super.serializeData(writerBase);
++		// An explicit blank lets a dashboard edit clear an existing message.
++		writerBase.writeString("secondaryText", secondaryText);
++	}
++
++	public String getSecondaryText() {
++		return secondaryText;
++	}
++
++	public void setSecondaryText(String text) {
++		final String singleLine = text.replace('\n', ' ').replace('\r', ' ').trim();
++		secondaryText = singleLine.codePointCount(0, singleLine.length()) > 256 ? singleLine.substring(0, singleLine.offsetByCodePoints(0, 256)) : singleLine;
++	}
++
++	/** The last scheduled station, independent of interim destinations and circular-route interchanges. */
++	public String getTerminusName() {
++		final Platform last = routePlatformData.isEmpty() ? null : routePlatformData.get(routePlatformData.size() - 1).platform;
++		return last == null || last.area == null ? "" : last.area.getName();
++	}
++
+ 	@Override
+ 	public boolean isValid() {
+ 		return !name.isEmpty();
 diff --git a/src/main/java/org/mtr/core/data/RoutePlatformData.java b/src/main/java/org/mtr/core/data/RoutePlatformData.java
 index 6f0c1cb..985020e 100644
 --- a/src/main/java/org/mtr/core/data/RoutePlatformData.java
@@ -580,7 +669,7 @@ index 1d7b168..6091e9e 100644
  	}
  
 diff --git a/src/main/java/org/mtr/core/data/Vehicle.java b/src/main/java/org/mtr/core/data/Vehicle.java
-index dbe8d97..bae7615 100644
+index dbe8d97..f77f5d9 100644
 --- a/src/main/java/org/mtr/core/data/Vehicle.java
 +++ b/src/main/java/org/mtr/core/data/Vehicle.java
 @@ -13,6 +13,7 @@ import org.mtr.core.Main;
@@ -771,11 +860,38 @@ index dbe8d97..bae7615 100644
  			}
  		}
  
+@@ -565,7 +640,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 
+ 		if (siding != null) {
+ 			if (siding.area != null && data instanceof Simulator) {
+-				final boolean needsUpdate = vehicleExtraData.checkForUpdate();
++				final boolean cabChanged = transportMode == TransportMode.TRAIN && vehicleExtraData.updateCabRoute(siding.area, currentIndex, railProgress, speed == 0);
++				final boolean needsUpdate = vehicleExtraData.checkForUpdate() || cabChanged;
+ 				// TODO for continuous movement, maybe only send the path once rather than sending the entire path for each vehicle
+ 				final int pathUpdateIndex = transportMode.continuousMovement ? 0 : Math.max(0, index + 1);
+ 				((Simulator) data).clients.forEach(client -> {
 diff --git a/src/main/java/org/mtr/core/data/VehicleExtraData.java b/src/main/java/org/mtr/core/data/VehicleExtraData.java
-index e4676bf..4cfa8c2 100644
+index e4676bf..c508fc6 100644
 --- a/src/main/java/org/mtr/core/data/VehicleExtraData.java
 +++ b/src/main/java/org/mtr/core/data/VehicleExtraData.java
-@@ -25,6 +25,9 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+ import org.mtr.core.generated.data.VehicleExtraDataSchema;
+ import org.mtr.core.serializer.JsonReader;
+ import org.mtr.core.serializer.ReaderBase;
++import org.mtr.core.serializer.WriterBase;
+ import org.mtr.core.tool.Utilities;
+ 
+ import javax.annotation.Nullable;
+@@ -19,12 +20,18 @@ import java.util.function.Predicate;
+ public class VehicleExtraData extends VehicleExtraDataSchema {
+ 
+ 	private int stopIndex = -1;
++	private long cabRouteId;
++	private String cabTerminus = "";
++	private String cabSecondaryText = "";
+ 	private double oldStoppingPoint;
+ 	private boolean oldDoorTarget;
+ 	private long oldPowerLevel;
  	private double oldSpeedTarget;
  	private boolean oldIsCurrentlyManual;
  	private boolean hasRidingEntityUpdate;
@@ -785,7 +901,68 @@ index e4676bf..4cfa8c2 100644
  
  	public final ObjectImmutableList<PathData> immutablePath;
  	public final ObjectImmutableList<VehicleCar> immutableVehicleCars;
-@@ -52,11 +55,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -46,17 +53,72 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+ 		immutableVehicleCars = new ObjectImmutableList<>(vehicleCars);
+ 	}
+ 
++	@Override
++	public void updateData(ReaderBase readerBase) {
++		super.updateData(readerBase);
++		// Older servers send only the standard destination. Never take text from an adjacent route.
++		cabRouteId = readerBase.getLong("cabRouteId", thisRouteId);
++		cabTerminus = readerBase.getString("cabTerminus", thisRouteDestination);
++		cabSecondaryText = readerBase.getString("cabSecondaryText", "");
++	}
++
++	@Override
++	public void serializeData(WriterBase writerBase) {
++		super.serializeData(writerBase);
++		writerBase.writeLong("cabRouteId", cabRouteId);
++		writerBase.writeString("cabTerminus", cabTerminus);
++		writerBase.writeString("cabSecondaryText", cabSecondaryText);
++	}
++
++	public long getCabRouteId() {
++		return cabRouteId;
++	}
++
++	public String getCabTerminus() {
++		return cabTerminus;
++	}
++
++	public String getCabSecondaryText() {
++		return cabSecondaryText;
++	}
++
++	/** Also called between stops so edits and clearing a message reach trains already in service. */
++	boolean updateCabRoute(Depot depot, int currentIndex, double progress, boolean stopped) {
++		final Route route;
++		if (currentIndex < 0 || currentIndex >= immutablePath.size()) {
++			route = null;
++		} else {
++			PathData section = immutablePath.get(currentIndex);
++			// A platform stop can be reported on the last tick of the inbound
++			// section or at the start of the following rail during the dwell.
++			if (stopped && currentIndex > 0 && progress == section.getStartDistance()) {
++				section = immutablePath.get(currentIndex - 1);
++			}
++			route = depot.getCabRoute(section, stopped && (progress >= section.getEndDistance() || doorTarget));
++		}
++		final long id = getId(route);
++		final String terminus = route == null ? "" : route.getTerminusName();
++		final String secondary = route == null ? "" : route.getSecondaryText();
++		if (cabRouteId == id && cabTerminus.equals(terminus) && cabSecondaryText.equals(secondary)) {
++			return false;
++		}
++		cabRouteId = id;
++		cabTerminus = terminus;
++		cabSecondaryText = secondary;
++		return true;
++	}
++
+ 	public VehicleExtraData copy(int pathUpdateIndex) {
+ 		final VehicleExtraData newVehicleExtraData = new VehicleExtraData(new JsonReader(Utilities.getJsonObjectFromData(this)));
+ 		newVehicleExtraData.path.clear();
  
  		for (int i = pathUpdateIndex; i <= path.size(); i++) {
  			if (i == path.size() && !path.isEmpty()) {
@@ -799,7 +976,7 @@ index e4676bf..4cfa8c2 100644
  				} else {
  					break;
  				}
-@@ -243,7 +246,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -243,7 +305,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  	}
  
  	public double getMaxManualSpeed() {
@@ -812,7 +989,7 @@ index e4676bf..4cfa8c2 100644
  	}
  
  	public boolean getIsManualAllowed() {
-@@ -302,8 +309,30 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -302,8 +368,30 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		doorTarget = false;
  	}
  
@@ -844,7 +1021,7 @@ index e4676bf..4cfa8c2 100644
  		oldStoppingPoint = stoppingPoint;
  		oldDoorTarget = doorTarget;
  		oldPowerLevel = powerLevel;
-@@ -455,7 +484,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -455,7 +543,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		final double newDeceleration = Siding.roundAcceleration(deceleration);
  		final double totalDistance = path.isEmpty() ? 0 : repeatInfinitely && repeatIndex2 < path.size() ? Utilities.getElement(path, (int) repeatIndex2).getStartDistance() : Utilities.getElement(path, -1).getEndDistance();
  		final double defaultPosition = (newRailLength + newTotalVehicleLength) / 2;

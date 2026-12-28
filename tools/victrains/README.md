@@ -1,5 +1,7 @@
 # Victorian trains resource pack
 
+For the new seven-car **HCMT Metro Tunnel edition**, see [HCMT installation, research and build notes](HCMT.md). The instructions below describe the original VicTrains pack and its VLocity build.
+
 The pack in `resourcepacksforgpt/MTR_VicTrains_RP.zip` adds three separately
 selectable VLocity carriages and adjusts the wheel spacing of Comeng, Siemens
 Nexas, X'Trapolis and HCMT to MTR's default rails. The earlier Melbourne train
