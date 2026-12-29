@@ -13,9 +13,13 @@ import org.mtr.mod.MutableBox;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.IDrawing;
+import org.mtr.mod.client.MetroDisplayTexture;
+import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.client.ScrollingText;
 import org.mtr.mod.data.CabDisplayState;
 import org.mtr.mod.data.IGui;
+import org.mtr.mod.data.HcmtTrip;
+import org.mtr.mod.data.MetroDisplay;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.generated.resource.ModelPropertiesPartSchema;
 import org.mtr.mod.render.MainRenderer;
@@ -34,11 +38,15 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	private final int displayColorCjkInt;
 	private final int displayColorInt;
 
+	@Nullable
+	private final MetroDisplay.Stock metroStock;
+
 	private static final int LINE_PADDING = 2;
 
 	public ModelPropertiesPart(ReaderBase readerBase) {
 		super(readerBase);
 		updateData(readerBase);
+		metroStock = MetroDisplay.Stock.fromOptions(displayOptions);
 		displayColorInt = parseColor(displayColor, 0xFF9900);
 		displayColorCjkInt = parseColor(displayColorCjk, displayColorInt);
 	}
@@ -49,6 +57,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		positionDefinitions.add("");
 		displayColorInt = 0;
 		displayColorCjkInt = 0;
+		metroStock = null;
 	}
 
 	ModelPropertiesPart(
@@ -105,6 +114,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		this.positionDefinitions.addAll(positionDefinitions);
 		this.cabControl = cabControl;
 		this.displayOptions.addAll(displayOptions);
+		metroStock = MetroDisplay.Stock.fromOptions(displayOptions);
 		displayColorInt = parseColor(displayColor, 0xFF9900);
 		displayColorCjkInt = parseColor(displayColorCjk, displayColorInt);
 	}
@@ -225,7 +235,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	}
 
 	public void render(Identifier texture, StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, int carNumber, int[] scrollingDisplayIndexTracker, int light, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, boolean fromResourcePackCreator) {
-		if (vehicle == null || VehicleResource.matchesCondition(vehicle, condition, openDoorways.isEmpty())) {
+		if (vehicle == null || VehicleResource.matchesCondition(vehicle, condition, openDoorways.isEmpty(), carNumber)) {
 			switch (type) {
 				case NORMAL:
 					final boolean optimized = OptimizedRenderer.hasOptimizedRendering();
@@ -242,7 +252,11 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				case DISPLAY:
 				case CAB_DISPLAY:
 					if (vehicle != null) {
-						if (displayType == DisplayType.ROUTE_COLOR || displayType == DisplayType.ROUTE_COLOR_ROUNDED) {
+						if (displayOptions.contains(DisplayOption.HCMT_TRIP.toString()) || displayOptions.contains(DisplayOption.HCMT_CEILING.toString())) {
+							renderHcmtTrip(storedMatrixTransformations, vehicle, openDoorways);
+						} else if (metroStock != null && (displayType == DisplayType.DESTINATION || displayType == DisplayType.NEXT_STATION)) {
+							renderMetroDisplay(storedMatrixTransformations, vehicle, metroStock);
+						} else if (displayType == DisplayType.ROUTE_COLOR || displayType == DisplayType.ROUTE_COLOR_ROUNDED) {
 							renderLineColor(storedMatrixTransformations, vehicle, fromResourcePackCreator);
 						} else {
 							if (displayType == DisplayType.NEXT_STATION_VLINE) {
@@ -353,7 +367,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				if (part.flipped) {
 					graphicsHolder.rotateYDegrees(180);
 				}
-				cabControl.apply(graphicsHolder, notch);
+				cabControl.apply(graphicsHolder, notch, vehicle == null ? 0 : vehicle.getSpeed() * 3600);
 				if (OptimizedRenderer.hasOptimizedRendering()) {
 					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(part.optimizedModel, graphicsHolder, light);
 				} else {
@@ -451,6 +465,85 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				graphicsHolder.pop();
 			});
 
+			graphicsHolder.pop();
+		});
+	}
+
+	private void renderHcmtTrip(StoredMatrixTransformations transformations, VehicleExtension vehicle, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways) {
+		final long now = MainRenderer.getTimerMillis();
+		final boolean onRoute = vehicle.getIsOnRoute();
+		final boolean map = displayOptions.contains(DisplayOption.HCMT_TRIP.toString());
+		final boolean opposite = displayOptions.contains(DisplayOption.HCMT_OPPOSITE.toString());
+		final HcmtTrip trip = vehicle.persistentVehicleData.getHcmtTrip();
+		final long elapsed = vehicle.persistentVehicleData.cabDisplayState.elapsedMillis(vehicle.vehicleExtraData, onRoute, now);
+		trip.update(vehicle.vehicleExtraData, onRoute, vehicle.vehicleExtraData.getDoorMultiplier() > 0 || vehicle.persistentVehicleData.getDoorValue() > 0,
+				vehicle.persistentVehicleData.vLineDisplayState.getStoppedPlatformId(),
+				MinecraftClientData.getInstance().simplifiedRouteIdMap.get(vehicle.vehicleExtraData.getCabRouteId()), now, elapsed);
+
+		trip.checkExpress(vehicle.vehicleExtraData, vehicle.getRailProgress(), MinecraftClientData.getInstance(), now);
+
+		// A reversed model flips both screens. Only the longitudinal map also
+		// changes direction when driving back from the other end of the train.
+		int doors = 0;
+		if (!map) {
+			for (final ObjectDoubleImmutablePair<Box> doorway : openDoorways) {
+				doors |= doorway.left().getMaxXMapped() + doorway.left().getMinXMapped() < 0 ? HcmtTrip.RIGHT : HcmtTrip.LEFT;
+			}
+		}
+		final boolean flipped = !displayPartDetailsList.isEmpty() && displayPartDetailsList.get(0).flipped;
+		final boolean reverse = opposite ^ flipped ^ (map && vehicle.getReversed());
+		final Identifier texture = DynamicTextureCache.instance.getHcmtDisplay(trip, map, reverse, doors, now).identifier;
+		renderMetroSlice(transformations, texture, 0, 1, 0, 0, 1, 1);
+	}
+
+	private void renderMetroDisplay(StoredMatrixTransformations transformations, VehicleExtension vehicle, MetroDisplay.Stock stock) {
+		final long now = MainRenderer.getTimerMillis();
+		final boolean onRoute = vehicle.getIsOnRoute();
+		final boolean cab = displayType == DisplayType.DESTINATION;
+		final MetroDisplay display = vehicle.persistentVehicleData.getMetroDisplay(stock);
+		final long elapsed = vehicle.persistentVehicleData.cabDisplayState.elapsedMillis(vehicle.vehicleExtraData, onRoute, now);
+		display.update(vehicle.vehicleExtraData, onRoute, vehicle.vehicleExtraData.getDoorMultiplier() > 0 || vehicle.persistentVehicleData.getDoorValue() > 0,
+				vehicle.persistentVehicleData.vLineDisplayState.getStoppedPlatformId(),
+				MinecraftClientData.getInstance().simplifiedRouteIdMap.get(vehicle.vehicleExtraData.getCabRouteId()), now, elapsed);
+
+		// Warm a newly entering message on the texture worker before its first column is visible.
+		display.render(cab, now + 500, (page, left, source, width) -> DynamicTextureCache.instance.getMetroDisplay(page));
+		display.render(cab, now, (page, left, source, width) -> {
+			final DynamicTextureCache.DynamicResource image = DynamicTextureCache.instance.getMetroDisplay(page);
+			if (page.window == 0) {
+				renderMetroSlice(transformations, image.identifier, 0, 1, 0, 0, 1, 1);
+			} else {
+				final int columns = Math.min(MetroDisplayTexture.ROW_COLUMNS, page.width);
+				final float rows = (page.width + columns - 1) / columns;
+				for (int offset = 0; offset < width; ) {
+					final int row = (source + offset) / columns;
+					final int start = (source + offset) % columns;
+					final int count = Math.min(width - offset, columns - start);
+					renderMetroSlice(transformations, image.identifier, (left + offset) / (float) page.window, count / (float) page.window,
+							start / (float) columns, row / rows, (start + count) / (float) columns, (row + 1) / rows);
+					offset += count;
+				}
+			}
+		});
+	}
+
+	private void renderMetroSlice(StoredMatrixTransformations transformations, Identifier texture, float left, float span, float u1, float v1, float u2, float v2) {
+		MainRenderer.scheduleRender(texture, true, QueuedRenderLayer.LIGHT_2, (graphicsHolder, offset) -> {
+			transformations.transform(graphicsHolder, offset);
+			displayPartDetailsList.forEach(details -> {
+				graphicsHolder.push();
+				graphicsHolder.translate(details.x, details.y, details.z);
+				graphicsHolder.rotateYDegrees(details.flipped ? 180 : 0);
+				details.modelDisplayParts.forEach(parts -> parts.forEach(part -> {
+					part.storedMatrixTransformations.transform(graphicsHolder, Vector3d.getZeroMapped());
+					graphicsHolder.translate(displayXPadding / 16, displayYPadding / 16, -SMALL_OFFSET);
+					final float width = (part.width - (float) displayXPadding * 2) / 16;
+					IDrawing.drawTexture(graphicsHolder, left * width, 0, span * width, (part.height - (float) displayYPadding * 2) / 16,
+							u1, v1, u2, v2, Direction.UP, ARGB_WHITE, GraphicsHolder.getDefaultLight());
+					graphicsHolder.pop();
+				}));
+				graphicsHolder.pop();
+			});
 			graphicsHolder.pop();
 		});
 	}

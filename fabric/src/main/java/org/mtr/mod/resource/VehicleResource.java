@@ -18,6 +18,7 @@ import org.mtr.mod.render.DynamicVehicleModel;
 import org.mtr.mod.render.MainRenderer;
 import org.mtr.mod.render.QueuedRenderLayer;
 import org.mtr.mod.render.StoredMatrixTransformations;
+import org.mtr.mod.sound.BlendedVehicleSound;
 import org.mtr.mod.sound.BveVehicleSound;
 import org.mtr.mod.sound.BveVehicleSoundConfig;
 import org.mtr.mod.sound.LegacyVehicleSound;
@@ -232,9 +233,9 @@ public final class VehicleResource extends VehicleResourceSchema {
 		final VehicleResourceCache vehicleResourceCache = getCachedVehicleResource(carNumber, totalCars, false);
 		if (vehicleResourceCache != null) {
 			if (noOpenDoorways) {
-				queue(vehicleResourceCache.optimizedModelsDoorsClosed, storedMatrixTransformations, vehicle, light, true);
+				queue(vehicleResourceCache.optimizedModelsDoorsClosed, storedMatrixTransformations, vehicle, carNumber, light, true);
 			} else {
-				queue(vehicleResourceCache.optimizedModels, storedMatrixTransformations, vehicle, light, false);
+				queue(vehicleResourceCache.optimizedModels, storedMatrixTransformations, vehicle, carNumber, light, false);
 			}
 		}
 	}
@@ -242,7 +243,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 	public void queueBogie(int bogieIndex, StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int light) {
 		final VehicleResourceCache vehicleResourceCache = getCachedVehicleResource(0, 1, false);
 		if (vehicleResourceCache != null && Utilities.isBetween(bogieIndex, 0, 1)) {
-			queue(bogieIndex == 0 ? vehicleResourceCache.optimizedModelsBogie1 : vehicleResourceCache.optimizedModelsBogie2, storedMatrixTransformations, vehicle, light, true);
+			queue(bogieIndex == 0 ? vehicleResourceCache.optimizedModelsBogie1 : vehicleResourceCache.optimizedModelsBogie2, storedMatrixTransformations, vehicle, -1, light, true);
 		}
 	}
 
@@ -390,7 +391,15 @@ public final class VehicleResource extends VehicleResourceSchema {
 	}
 
 	public static boolean matchesCondition(VehicleExtension vehicle, PartCondition partCondition, boolean noOpenDoorways) {
+		return matchesCondition(vehicle, partCondition, noOpenDoorways, -1);
+	}
+
+	static boolean matchesCondition(VehicleExtension vehicle, PartCondition partCondition, boolean noOpenDoorways, int carNumber) {
 		switch (partCondition) {
+			case OUTER_CAR:
+			case LEADING_CAB:
+			case TRAILING_CAB:
+				return partCondition.matchesEnd(carNumber, vehicle.vehicleExtraData.immutableVehicleCars.size(), vehicle.getIsOnRoute(), vehicle.getReversed());
 			case AT_DEPOT:
 				return !vehicle.getIsOnRoute();
 			case ON_ROUTE_FORWARDS:
@@ -496,6 +505,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 			return () -> legacyVehicleSound;
 		} else {
 			final BveVehicleSoundConfig bveVehicleSoundConfig = new BveVehicleSoundConfig(bveSoundBaseResource);
+			if (BlendedVehicleSound.supports(bveVehicleSoundConfig)) return () -> new BlendedVehicleSound(bveVehicleSoundConfig);
 			return () -> new BveVehicleSound(bveVehicleSoundConfig);
 		}
 	}
@@ -533,9 +543,9 @@ public final class VehicleResource extends VehicleResourceSchema {
 		return CHRISTMAS_LIGHT_STAGES[(int) ((System.currentTimeMillis() / 500) % CHRISTMAS_LIGHT_STAGES.length)][index];
 	}
 
-	private static void queue(Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModels, StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int light, boolean noOpenDoorways) {
+	private static void queue(Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModels, StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int carNumber, int light, boolean noOpenDoorways) {
 		optimizedModels.forEach((partCondition, optimizedModel) -> {
-			if (matchesCondition(vehicle, partCondition, noOpenDoorways)) {
+			if (matchesCondition(vehicle, partCondition, noOpenDoorways, carNumber)) {
 				MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> {
 					storedMatrixTransformations.transform(graphicsHolder, offset);
 					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(optimizedModel, graphicsHolder, light);

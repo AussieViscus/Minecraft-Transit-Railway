@@ -8,6 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CabControlTest {
 
 	@Test
+	void suburbanNeedleAndComengHandlesFollowIndependentInputs() {
+		assertEquals(-130F, CabControl.getSpeedAngleDegrees(0));
+		assertEquals(0F, CabControl.getSpeedAngleDegrees(80));
+		assertEquals(130F, CabControl.getSpeedAngleDegrees(-180));
+		for (int notch = -8; notch <= 7; notch++) {
+			final float power = CabControl.COMENG_POWER_HANDLE.getHandleAngleDegrees(notch);
+			final float brake = CabControl.COMENG_BRAKE_HANDLE.getHandleAngleDegrees(notch);
+			assertEquals(notch > 0, power != 0);
+			assertEquals(notch < 0, brake != 0);
+		}
+		assertEquals(-47F, CabControl.COMENG_POWER_HANDLE.getHandleAngleDegrees(7));
+		assertEquals(-57F, CabControl.COMENG_BRAKE_HANDLE.getHandleAngleDegrees(-8));
+	}
+
+	@Test
 	void vlocityPullsBackForPowerAndPushesForwardForBraking() {
 		assertEquals(0, CabControl.POWER_BRAKE_LEVER_REVERSED.getLeverAngleDegrees(0), 1E-6);
 		assertEquals(-25, CabControl.POWER_BRAKE_LEVER_REVERSED.getLeverAngleDegrees(5));

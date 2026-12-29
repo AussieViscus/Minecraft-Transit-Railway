@@ -12,8 +12,15 @@ public class BveMotorData5 extends BveMotorDataBase { // 5 for BVE5 and BVE6
 	private final FloatSplines brakeVolume;
 	private final FloatSplines brakeFrequency;
 	private final int soundCount;
+	private final FloatSplines coastVolume, coastFrequency;
 
 	public BveMotorData5(String baseName) {
+		this(baseName, false);
+	}
+
+	public BveMotorData5(String baseName, boolean blend) {
+		coastVolume = new FloatSplines(blend ? BveVehicleSoundConfig.readResource(new Identifier(baseName + "/coastvol.csv")) : "");
+		coastFrequency = new FloatSplines(blend ? BveVehicleSoundConfig.readResource(new Identifier(baseName + "/coastfreq.csv")) : "");
 		powerVolume = new FloatSplines(BveVehicleSoundConfig.readResource(new Identifier(baseName + "/powervol.csv")));
 		powerFrequency = new FloatSplines(BveVehicleSoundConfig.readResource(new Identifier(baseName + "/powerfreq.csv")));
 		brakeVolume = new FloatSplines(BveVehicleSoundConfig.readResource(new Identifier(baseName + "/brakevol.csv")));
@@ -22,6 +29,18 @@ public class BveMotorData5 extends BveMotorDataBase { // 5 for BVE5 and BVE6
 				Math.max(powerVolume.data.size(), powerFrequency.data.size()),
 				Math.max(brakeVolume.data.size(), brakeFrequency.data.size())
 		);
+	}
+
+	boolean hasCoast() {
+		return soundCount > 0 && coastVolume.data.size() == soundCount && coastFrequency.data.size() == soundCount;
+	}
+
+	float getCoastPitch(int index, float speed) {
+		return coastFrequency.getValue(index, speed);
+	}
+
+	float getCoastVolume(int index, float speed) {
+		return coastVolume.getValue(index, speed);
 	}
 
 	@Override

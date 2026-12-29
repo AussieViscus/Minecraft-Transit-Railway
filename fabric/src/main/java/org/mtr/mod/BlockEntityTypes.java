@@ -3,12 +3,14 @@ package org.mtr.mod;
 import org.mtr.mapping.holder.Identifier;
 import org.mtr.mapping.registry.BlockEntityTypeRegistryObject;
 import org.mtr.mod.block.*;
+import org.mtr.mod.overhead.OverheadSupport;
 
 import java.util.EnumMap;
 
 @SuppressWarnings("unchecked")
 public final class BlockEntityTypes {
 
+	public static final EnumMap<OverheadSupport.Kind, BlockEntityTypeRegistryObject<BlockOverhead.BlockEntity>> OVERHEADS = new EnumMap<>(OverheadSupport.Kind.class);
 	public static final EnumMap<BlockVictorianSignal.Variant, BlockEntityTypeRegistryObject<BlockVictorianSignal.BlockEntity>> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
@@ -62,6 +64,9 @@ public final class BlockEntityTypes {
 		SIGNAL_LIGHT_4_ASPECT_2 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_light_4_aspect_2"), BlockSignalLight4Aspect2.BlockEntity::new, Blocks.SIGNAL_LIGHT_4_ASPECT_2::get);
 		for (BlockVictorianSignal.Variant variant : BlockVictorianSignal.Variant.values()) {
 			VICTORIAN_SIGNALS.put(variant, Init.REGISTRY.registerBlockEntityType(variant.identifier, (pos, state) -> new BlockVictorianSignal.BlockEntity(variant, pos, state), Blocks.VICTORIAN_SIGNALS.get(variant)::get));
+		}
+		for (final OverheadSupport.Kind kind : OverheadSupport.Kind.values()) {
+			OVERHEADS.put(kind, Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, kind.id), (pos, state) -> new BlockOverhead.BlockEntity(kind, pos, state), Blocks.OVERHEADS.get(kind)::get));
 		}
 		SIGNAL_SEMAPHORE_1 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_semaphore_1"), BlockSignalSemaphore1.BlockEntity::new, Blocks.SIGNAL_SEMAPHORE_1::get);
 		SIGNAL_SEMAPHORE_2 = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "signal_semaphore_2"), BlockSignalSemaphore2.BlockEntity::new, Blocks.SIGNAL_SEMAPHORE_2::get);

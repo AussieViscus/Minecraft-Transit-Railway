@@ -4,13 +4,22 @@ import org.mtr.core.data.Vehicle;
 import org.mtr.mapping.mapper.GraphicsHolder;
 
 public enum CabControl {
-	NONE, POWER_BRAKE_LEVER, EMERGENCY_BRAKE_BUTTON, POWER_BRAKE_LEVER_REVERSED;
+	NONE, POWER_BRAKE_LEVER, EMERGENCY_BRAKE_BUTTON, POWER_BRAKE_LEVER_REVERSED,
+	COMENG_POWER_HANDLE, COMENG_BRAKE_HANDLE, SPEEDOMETER_160;
 
-	void apply(GraphicsHolder graphicsHolder, int notch) {
+	void apply(GraphicsHolder graphicsHolder, int notch, double speedKmh) {
 		switch (this) {
 			case POWER_BRAKE_LEVER:
 			case POWER_BRAKE_LEVER_REVERSED:
 				graphicsHolder.rotateXDegrees(getLeverAngleDegrees(notch));
+				break;
+			case COMENG_POWER_HANDLE:
+			case COMENG_BRAKE_HANDLE:
+				graphicsHolder.rotateYDegrees(getHandleAngleDegrees(notch));
+				break;
+			case SPEEDOMETER_160:
+				// Seen from the seat, the local Z axis points through the windscreen.
+				graphicsHolder.rotateZDegrees(-getSpeedAngleDegrees(speedKmh));
 				break;
 			case EMERGENCY_BRAKE_BUTTON:
 				if (notch < -Vehicle.MAX_POWER_LEVEL) {
@@ -19,6 +28,21 @@ public enum CabControl {
 				}
 				break;
 		}
+	}
+
+	// The Comeng desk has independent horizontal controllers. Each returns to
+	// its rest position when the other half of MTR's combined control is in use.
+	float getHandleAngleDegrees(int notch) {
+		if (this == COMENG_POWER_HANDLE) {
+			return -47F * Math.min(Vehicle.MAX_POWER_LEVEL, Math.max(0, notch)) / Vehicle.MAX_POWER_LEVEL;
+		} else if (this == COMENG_BRAKE_HANDLE) {
+			return 57F * Math.max(-Vehicle.MAX_POWER_LEVEL - 1, Math.min(0, notch)) / (Vehicle.MAX_POWER_LEVEL + 1);
+		}
+		return 0;
+	}
+
+	static float getSpeedAngleDegrees(double speedKmh) {
+		return (float) (Math.min(160, Math.abs(speedKmh)) * 260 / 160 - 130);
 	}
 
 	float getLeverAngleDegrees(int notch) {

@@ -110,6 +110,11 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 	@Nullable
 	public static BlockPos getNodePos(World world, BlockPos pos, Direction facing) {
+		return findNode(world, BlockOverheadSection.signalOrigin(world, pos), facing);
+	}
+
+	@Nullable
+	private static BlockPos findNode(World world, BlockPos pos, Direction facing) {
 		final Direction right = facing.rotateYClockwise();
 		for (BlockPos offset : NODE_OFFSETS) {
 			final BlockPos check = pos.up(offset.getY()).offset(right, offset.getX()).offset(facing, offset.getZ());
@@ -135,6 +140,8 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		private BlockPos[] renderNodes;
 		private Object[] nodeChunkRevisions;
 		private float nodeSearchAngle = Float.NaN;
+		private int nodeSearchY = Integer.MIN_VALUE;
+		private long lastMountCheck = Long.MIN_VALUE;
 
 		private final IntAVLTreeSet signalColors1 = new IntAVLTreeSet();
 		private final IntAVLTreeSet signalColors2 = new IntAVLTreeSet();
@@ -172,6 +179,15 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 			}
 
 			boolean changed = angle != nodeSearchAngle;
+			// Adding or removing a portal need not change any rail node. Check
+			// for a mount change once a tick, retaining the cached search results.
+			final long tick = world.getTime();
+			if (changed || tick != lastMountCheck) {
+				lastMountCheck = tick;
+				final int height = BlockOverheadSection.signalOrigin(world, pos).getY();
+				changed |= height != nodeSearchY;
+				nodeSearchY = height;
+			}
 			final ChunkManager chunks = world.getChunkManager();
 			int index = 0;
 			for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
@@ -189,7 +205,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 			if (changed) {
 				nodeSearchAngle = angle;
 				for (int face = 0; face < renderNodes.length; face++) {
-					renderNodes[face] = getNodePos(world, pos, Direction.fromRotation(angle + face * 180 + 90));
+					renderNodes[face] = findNode(world, pos.up(nodeSearchY - pos.getY()), Direction.fromRotation(angle + face * 180 + 90));
 				}
 			}
 			return renderNodes;

@@ -11,6 +11,8 @@ import org.mtr.mod.Init;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.config.LanguageDisplay;
 import org.mtr.mod.data.IGui;
+import org.mtr.mod.data.HcmtTrip;
+import org.mtr.mod.data.MetroDisplay;
 import org.mtr.mod.render.MainRenderer;
 import org.mtr.mod.render.MoreRenderLayers;
 
@@ -82,6 +84,45 @@ public class DynamicTextureCache implements IGui {
 			}
 		});
 		deletedResourcesToRemove.forEach(deletedResources::removeLong);
+	}
+
+	public DynamicResource getMetroDisplay(MetroDisplay.Page page) {
+		return getPanel(page.key, () -> MetroDisplayTexture.paint(page, font, fontCjk));
+	}
+
+	/** Prepare both sides of a platform transition. Keep the normal trip available
+	 * even on a long platform or when a train stops at a signal mid-platform. */
+	public DynamicResource getHcmtDisplay(HcmtTrip trip, boolean map, boolean opposite, int doors, long now) {
+		final HcmtTrip.Page current = trip.page(map, opposite, doors, now);
+		final HcmtTrip.Page ordinary = trip.normalPage(map, opposite, doors, now + 500);
+		if (ordinary != current) getHcmtDisplay(ordinary);
+		final HcmtTrip.Page upcoming = trip.upcomingExpress(map, opposite);
+		if (upcoming != null) getHcmtDisplay(upcoming);
+		final DynamicResource image = getHcmtDisplay(current);
+		// If a client first received the path at the platform edge, continue
+		// showing the normal page until the worker supplies the new image.
+		return image == DefaultRenderingColor.TRANSPARENT.dynamicResource && !current.passing.isEmpty() ?
+				getHcmtDisplay(trip.normalPage(map, opposite, doors, now)) : image;
+	}
+
+	private DynamicResource getHcmtDisplay(HcmtTrip.Page page) {
+		return getPanel(page.key, () -> HcmtTripTexture.paint(page, font, fontCjk));
+	}
+
+	private DynamicResource getPanel(String key, Supplier<BufferedImage> painter) {
+		return getResource(key, () -> {
+			final BufferedImage panel = painter.get();
+			final int width = panel.getWidth();
+			final int height = panel.getHeight();
+			final NativeImage image = new NativeImage(NativeImageFormat.getAbgrMapped(), width, height, false);
+			for (int y = 0; y < height; y++) {
+				for (int x = 0; x < width; x++) {
+					final int rgb = panel.getRGB(x, y);
+					image.setPixelColor(x, y, 0xFF000000 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
+				}
+			}
+			return image;
+		}, DefaultRenderingColor.TRANSPARENT);
 	}
 
 	public DynamicResource getPixelatedText(String text, int textColor, int maxWidth, double cjkSizeRatio, boolean fullPixel) {

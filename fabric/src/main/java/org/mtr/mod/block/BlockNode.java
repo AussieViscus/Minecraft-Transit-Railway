@@ -39,6 +39,7 @@ public class BlockNode extends BlockWaterloggable implements DirectionHelper, Wa
 	@Nonnull
 	@Override
 	public ActionResult onUse2(BlockState blockState, World world, BlockPos blockPos, PlayerEntity playerEntity, Hand hand, BlockHitResult hit) {
+		if (playerEntity.getStackInHand(hand).getItem().data instanceof org.mtr.mod.item.ItemOverheadConnector) return ActionResult.PASS;
 		if (world.isClient() && playerEntity.isHolding(Items.BRUSH.get())) {
 			final ObjectObjectImmutablePair<Rail, BlockPos> railAndBlockPos = MinecraftClientData.getInstance().getFacingRailAndBlockPos(false);
 			if (railAndBlockPos == null) {

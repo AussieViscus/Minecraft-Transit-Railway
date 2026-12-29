@@ -12,6 +12,7 @@ public final class Items {
 
 	static {
 		// Brush and dashboards
+		OVERHEAD_CONNECTOR = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_overhead_connector"), settings -> new Item(new ItemOverheadConnector(settings)), CreativeModeTabs.CORE, CreativeModeTabs.RAILWAY_FACILITIES);
 		BRUSH = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "brush"), itemSettings -> new Item(new ItemBrush(itemSettings)), CreativeModeTabs.CORE);
 		RAILWAY_DASHBOARD = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "dashboard"), itemSettings -> new Item(new ItemDashboard(TransportMode.TRAIN, itemSettings)), CreativeModeTabs.CORE);
 		BOAT_DASHBOARD = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "dashboard_2"), itemSettings -> new Item(new ItemDashboard(TransportMode.BOAT, itemSettings)), CreativeModeTabs.CORE);
@@ -154,6 +155,7 @@ public final class Items {
 		TUNNEL_WALL_CREATOR_6_9 = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "tunnel_wall_creator_6_9"), itemSettings -> new Item(new ItemTunnelWallCreator(6, 9, itemSettings)), CreativeModeTabs.CORE);
 	}
 
+	public static final ItemRegistryObject OVERHEAD_CONNECTOR;
 	public static final ItemRegistryObject BRUSH;
 	public static final ItemRegistryObject AIRPLANE_DASHBOARD;
 	public static final ItemRegistryObject APG_DOOR;

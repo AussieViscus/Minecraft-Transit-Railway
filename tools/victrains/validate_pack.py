@@ -284,12 +284,13 @@ def validate_pack(pack_path: Path, repo: Path, base_path: Path | None = None) ->
         vehicles = {vehicle.get("id"): vehicle for vehicle in all_vehicles}
         require(None not in vehicles and len(vehicles) == len(all_vehicles), "Missing or duplicate vehicle ID")
         require(set(VLOCITY_IDS) <= set(vehicles), f"Missing VLocity registrations: {sorted(set(VLOCITY_IDS) - set(vehicles))}")
-        resources.read("assets/mtr/sounds/iet_diesel/sound.cfg")
+        diesel = "victrains_vlocity" if "junctions-build.json" in pack.names else "iet_diesel"
+        resources.read(f"assets/mtr/sounds/{diesel}/sound.cfg")
         cars, model_count = [], 0
         for vehicle_id, gangways in zip(VLOCITY_IDS, EXPECTED_GANGWAYS):
             vehicle = vehicles[vehicle_id]
             require(vehicle.get("transportMode") == "TRAIN", f"VLocity is not registered as TRAIN: {vehicle_id}")
-            require(vehicle.get("bveSoundBaseResource") == "iet_diesel", f"Incorrect diesel sound profile for {vehicle_id}; expected iet_diesel")
+            require(vehicle.get("bveSoundBaseResource") == diesel, f"Incorrect diesel sound profile for {vehicle_id}, expected {diesel}")
             require((vehicle.get("hasGangway1"), vehicle.get("hasGangway2")) == gangways, f"Incorrect gangway flags for {vehicle_id}")
             length, width = finite_number(vehicle, "length"), finite_number(vehicle, "width")
             require(length > 0 and width > 0, f"Non-positive carriage dimensions: {vehicle_id}")

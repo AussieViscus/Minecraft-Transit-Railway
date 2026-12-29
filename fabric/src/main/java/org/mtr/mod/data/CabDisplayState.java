@@ -39,6 +39,12 @@ public final class CabDisplayState {
 		}
 	}
 
+	/** Shared phase for opt-in rolling signs, independent of which cab is visible. */
+	public long elapsedMillis(VehicleExtraData data, boolean onRoute, long millis) {
+		update(data, onRoute, millis);
+		return millis - startMillis;
+	}
+
 	public Frame sample(VehicleExtraData data, boolean onRoute, String defaultText, long millis) {
 		update(data, onRoute, millis);
 		if (terminus.isEmpty()) {

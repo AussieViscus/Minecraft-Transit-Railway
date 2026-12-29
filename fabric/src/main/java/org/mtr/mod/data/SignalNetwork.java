@@ -11,6 +11,8 @@ import org.mtr.mixin.signal.SidingAccessor;
 import org.mtr.mixin.signal.SimulatorAccessor;
 import org.mtr.mixin.signal.VehicleAccessor;
 import org.mtr.mixin.signal.VehicleSchemaAccessor;
+import org.mtr.mod.overhead.OverheadLayout;
+import org.mtr.mod.overhead.OverheadSupport;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -91,6 +93,12 @@ public final class SignalNetwork {
 
 	public SignalNetwork(Simulator simulator) {
 		this.simulator = simulator;
+	}
+
+	/** The simulation thread owns the rail graph. Only return a detached
+	 * placement plan to the server thread. */
+	public OverheadLayout.Plan planOverhead(Position from, Position to, OverheadSupport.Mode mode, boolean right, float yaw) {
+		return OverheadLayout.plan(simulator.positionsToRail, from, to, mode, right, yaw);
 	}
 
 	public void run(Runnable task) {

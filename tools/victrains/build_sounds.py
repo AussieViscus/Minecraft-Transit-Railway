@@ -1,0 +1,180 @@
+"""Build a VicTrains ZIP with five original, speed-responsive sound profiles.
+
+Requires NumPy, SoundFile and an ffmpeg executable with libvorbis.
+All running tables and audio are built from the parameters in traction/.
+"""
+
+import argparse
+import hashlib
+import io
+import json
+import subprocess
+from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+import numpy as np
+import soundfile as sf
+
+from build_overhead import PACKS, encode, put
+from traction import effects, motors
+from traction.curves import FADE, FLEETS, STATES, at, layers, scalar
+from traction.synthesis import RATE, rms
+
+BASE = PACKS / "MTR_VicTrains_RP-Overhead.zip"
+OUTPUT = PACKS / "MTR_VicTrains_RP-Junctions.zip"
+SOURCE_SHA = "0e054b35a2b659b38a0d7dbe8a9d5e06e763fa0cc542147fe57dc7dd0332a965"
+PREFIX = "assets/mtr/"
+REGISTRY = PREFIX + "mtr_custom_resources.json"
+SOUNDS = PREFIX + "sounds.json"
+FAMILIES = {
+    "mtr_custom_train_melbourne_xtrapolis_": "xtrap100",
+    "mtr_custom_train_melbourne_comeng_": "comeng",
+    "mtr_custom_train_melbourne_siemens_": "siemens",
+    "melbourne_hcmt_": "hcmt",
+    "vline_vlocity_": "vlocity",
+}
+CUES = ("dooropn", "doorcls", "start", "stop", "apply")
+
+
+def samples(family, key):
+    if key in ("dooropn", "doorcls"):
+        return effects.door(family, key == "dooropn")
+    if key in CUES:
+        return effects.valve(family, key)
+    if key in ("idle", "track", "wind", "shoe"):
+        return effects.running(family, key)
+    return motors.motor(family, key)
+
+
+def vorbis(ffmpeg, pcm):
+    return subprocess.run([
+        ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1",
+        "-i", "pipe:0", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-map_metadata", "-1",
+        "-c:a", "libvorbis", "-q:a", "5", "-f", "ogg", "pipe:1",
+    ], input=np.asarray(pcm, dtype="<f4").tobytes(), stdout=subprocess.PIPE, check=True).stdout
+
+
+def check_ogg(data, name, key, length=None):
+    raw, rate = sf.read(io.BytesIO(data))
+    if rate != RATE or raw.ndim != 1 or (length and len(raw) != length):
+        raise ValueError((name, rate, raw.shape, length))
+    if not 0.006 < rms(raw) < 0.22 or np.max(np.abs(raw)) > 0.965 or abs(raw.mean()) > 0.0005:
+        raise ValueError((name, rms(raw), abs(raw).max(), raw.mean()))
+    if key not in CUES and abs(raw[0] - raw[-1]) > max(0.006, np.quantile(abs(np.diff(raw)), 0.995)):
+        raise ValueError((name, "loop boundary", raw[0], raw[-1]))
+
+
+def cfg(family, bank):
+    lines = ["BveTs Vehicle Sound 3.01:utf-8", "[MTR]", "MotorNoiseDataType = 5", "MotorVolumeMultiply = 1",
+             f"MotorBlendTime = {FADE[family]}", "MotorOutputAtCoast = 0.32", "DoorCloseSoundLength = 1",
+             "RegenerationLimit = 0", "[Motor]"]
+    if family == "hcmt":
+        lines.insert(-1, f"HcmtCruiseMotor = {[x.key for x in bank].index('hold')}")
+    lines += [f"{i} = {layer.key}.wav" for i, layer in enumerate(bank)]
+    lines += ["[Brake]", "BcReleaseHigh = start.wav", "BcReleaseFull = stop.wav", "[Brake Handle]",
+              "Apply = apply.wav", "[Door]", "Open = dooropn.wav", "Close = doorcls.wav"]
+    return ("\n".join(lines) + "\n").encode()
+
+
+def table(bank, state, volume):
+    rows = ["BveTs Motor Noise Table 0.01", "# km/h," + ",".join(x.key for x in bank)]
+    curves = [(x.volume if volume else x.pitch)[STATES.index(state)] for x in bank]
+    speeds = sorted({0, 160} | {s for c in curves for s, _ in scalar(c)})
+    for s in speeds:
+        values = [at(c, s) for c in curves]
+        if not all((0 <= v <= 1 if volume else 0.5 <= v <= 2) for v in values):
+            raise ValueError((state, s, values))
+        rows.append(",".join(f"{v:.8g}" for v in [s, *values]))
+    return ("\n".join(rows) + "\n").encode()
+
+
+def assign(doc):
+    counts = Counter()
+    for car in doc["vehicles"]:
+        for prefix, family in FAMILIES.items():
+            if car["id"].startswith(prefix):
+                car["bveSoundBaseResource"] = "victrains_" + family
+                if "legacySpeedSoundBaseResource" in car:
+                    car.update(legacySpeedSoundBaseResource="", legacyDoorSoundBaseResource="", legacySpeedSoundCount=1)
+                counts[family] += 1
+                break
+    if counts != dict(xtrap100=3, comeng=3, siemens=3, hcmt=7, vlocity=3):
+        raise ValueError(counts)
+    return encode(doc)
+
+
+def sound_cache(cache, ffmpeg):
+    if not cache:
+        return None
+    fingerprint = hashlib.sha256(subprocess.check_output([ffmpeg, "-version"]))
+    for path in [Path(__file__), *sorted(Path(__file__).with_name("traction").glob("*.py"))]:
+        if path.name != "curves.py":
+            fingerprint.update(path.read_bytes())
+    folder = cache / fingerprint.hexdigest()[:16]
+    folder.mkdir(exist_ok=True, parents=True)
+    return folder
+
+
+def build(source, target, ffmpeg, cache=None):
+    originals = [PACKS / f"MTR_VicTrains_RP{suffix}.zip" for suffix in ("", "-HCMT", "-Metro", "-Overhead")]
+    if target.resolve() in [p.resolve() for p in [source, *originals]]:
+        raise ValueError("Specify a new output ZIP")
+    if hashlib.sha256(source.read_bytes()).hexdigest() != SOURCE_SHA:
+        raise ValueError("Expected the Overhead edition of VicTrains (" + SOURCE_SHA + ")")
+    target.parent.mkdir(exist_ok=True, parents=True)
+    cache = sound_cache(cache, ffmpeg)
+    with TemporaryDirectory(dir=target.parent) as temp:
+        path = Path(temp) / target.name
+        with ZipFile(source) as before, ZipFile(path, "w") as after:
+            events = json.loads(before.read(SOUNDS))
+            for name in before.namelist():
+                if name == SOUNDS:
+                    continue
+                data = before.read(name)
+                if name == "pack.mcmeta":
+                    meta = json.loads(data)
+                    meta["pack"]["description"] = "MTR 4 • Victorian Trains\nJunctions • Five fleet sound sets"
+                    data = encode(meta)
+                elif name == REGISTRY:
+                    data = assign(json.loads(data))
+                put(after, name, data)
+            for family in FLEETS:
+                bank = layers(family)
+                base = "victrains_" + family
+                folder = PREFIX + "sounds/" + base + "/"
+                put(after, folder + "sound.cfg", cfg(family, bank))
+                for state in STATES:
+                    for suffix in ("vol", "freq"):
+                        put(after, folder + state + suffix + ".csv", table(bank, state, suffix == "vol"))
+                for key in [x.key for x in bank] + list(CUES):
+                    name = base + "_" + key
+                    assert name not in events
+                    radius = 32 if key in CUES or key == "idle" else 40
+                    events[name] = {"sounds": [{"name": f"mtr:{base}/{key}", "attenuation_distance": radius}]}
+                    cached = cache / (name + ".ogg") if cache else None
+                    if cached and cached.exists():
+                        sound = cached.read_bytes()
+                        check_ogg(sound, name, key)
+                    else:
+                        pcm = samples(family, key)
+                        sound = vorbis(ffmpeg, pcm)
+                        check_ogg(sound, name, key, len(pcm))
+                        if cached:
+                            cached.write_bytes(sound)
+                    put(after, folder + key + ".ogg", sound)
+                print(f"{base}: {len(bank)} layers + {len(CUES)} one-shots", flush=True)
+            put(after, SOUNDS, encode(events))
+            put(after, "junctions-build.json", encode({"base": SOURCE_SHA, "profiles": FAMILIES, "sampleRate": RATE}))
+        path.replace(target)
+    print(target, hashlib.sha256(target.read_bytes()).hexdigest())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=BASE)
+    parser.add_argument("--output", dest="target", type=Path, default=OUTPUT)
+    parser.add_argument("--cache", type=Path)
+    parser.add_argument("--ffmpeg", default="ffmpeg")
+    build(**vars(parser.parse_args()))

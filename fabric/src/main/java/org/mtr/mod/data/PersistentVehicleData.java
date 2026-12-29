@@ -15,8 +15,12 @@ import org.mtr.mod.render.DoorwayCache;
 import org.mtr.mod.resource.DoorAnimationType;
 import org.mtr.mod.resource.Interpolation;
 import org.mtr.mod.resource.VehicleResource;
+import org.mtr.mod.sound.BlendedVehicleSound;
+import org.mtr.mod.sound.HcmtSpeedHold;
 import org.mtr.mod.sound.VehicleSoundBase;
 
+import javax.annotation.Nullable;
+import java.util.EnumMap;
 import java.util.function.Supplier;
 
 public final class PersistentVehicleData {
@@ -33,7 +37,10 @@ public final class PersistentVehicleData {
 	public final double[] longestDimensions;
 	public final VLineDisplayState vLineDisplayState = new VLineDisplayState();
 	public final CabDisplayState cabDisplayState = new CabDisplayState();
+	private final EnumMap<MetroDisplay.Stock, MetroDisplay> metroDisplays = new EnumMap<>(MetroDisplay.Stock.class);
 	private final TransportMode transportMode;
+	@Nullable
+	private final HcmtSpeedHold hcmtSpeedHold;
 	private final ObjectArrayList<VehicleSoundBase> vehicleSoundBaseList = new ObjectArrayList<>();
 	private final ObjectArrayList<ObjectArrayList<ScrollingText>> scrollingTexts = new ObjectArrayList<>();
 	private final ObjectArrayList<Oscillation> oscillations = new ObjectArrayList<>();
@@ -47,6 +54,7 @@ public final class PersistentVehicleData {
 			longestDimensions[i] = Math.max(immutableVehicleCars.get(i).getLength(), immutableVehicleCars.get(i).getWidth());
 		}
 		this.transportMode = transportMode;
+		hcmtSpeedHold = transportMode == TransportMode.TRAIN && immutableVehicleCars.stream().anyMatch(car -> car.getVehicleId().startsWith("melbourne_hcmt_")) ? new HcmtSpeedHold() : null;
 	}
 
 	/**
@@ -70,6 +78,19 @@ public final class PersistentVehicleData {
 		}
 		smoothedRailProgress = railProgress - railProgressSmoothingAdjustment;
 		return smoothedRailProgress;
+	}
+
+	private HcmtTrip hcmtTrip;
+
+	public HcmtTrip getHcmtTrip() {
+		if (hcmtTrip == null) {
+			hcmtTrip = new HcmtTrip();
+		}
+		return hcmtTrip;
+	}
+
+	public MetroDisplay getMetroDisplay(MetroDisplay.Stock stock) {
+		return metroDisplays.computeIfAbsent(stock, MetroDisplay::new);
 	}
 
 	public ObjectArrayList<ScrollingText> getScrollingText(int carNumber) {
@@ -140,8 +161,19 @@ public final class PersistentVehicleData {
 		return oldRailProgress < nextAnnouncementRailProgress && railProgress >= nextAnnouncementRailProgress;
 	}
 
+	void updateSpeedHold(long millis, VehicleExtraData data, boolean onRoute, double speed, double oldSpeed) {
+		if (hcmtSpeedHold != null) {
+			hcmtSpeedHold.update(millis, onRoute, data.getIsCurrentlyManual(), data.getPowerLevel(), data.getSpeedTarget(), speed, oldSpeed);
+		}
+	}
+
 	public void playMotorSound(VehicleResource vehicleResource, int carNumber, BlockPos bogiePosition, float speed, float speedChange, float acceleration, boolean isOnRoute) {
-		getVehicleSoundBase(vehicleResource, carNumber).playMotorSound(bogiePosition, speed, speedChange, acceleration, isOnRoute);
+		final VehicleSoundBase sound = getVehicleSoundBase(vehicleResource, carNumber);
+		if (hcmtSpeedHold != null && sound instanceof BlendedVehicleSound) {
+			((BlendedVehicleSound) sound).playMotorSound(bogiePosition, speed, speedChange, isOnRoute, hcmtSpeedHold);
+		} else {
+			sound.playMotorSound(bogiePosition, speed, speedChange, acceleration, isOnRoute);
+		}
 	}
 
 	public void playDoorSound(VehicleResource vehicleResource, int carNumber, BlockPos vehiclePosition) {

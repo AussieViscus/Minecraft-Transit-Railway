@@ -8,4 +8,15 @@ public enum PartCondition {
 	CHRISTMAS_LIGHT_YELLOW,
 	CHRISTMAS_LIGHT_GREEN,
 	CHRISTMAS_LIGHT_BLUE,
+	OUTER_CAR, LEADING_CAB, TRAILING_CAB;
+
+	// These opt-in conditions also work on a pair of coupled units. Car numbers
+	// follow the stored consist order, even when the service reverses.
+	boolean matchesEnd(int car, int count, boolean onRoute, boolean reversed) {
+		if (count <= 0 || (car != 0 && car != count - 1)) {
+			return false;
+		}
+		final boolean driving = onRoute && car == (reversed ? count - 1 : 0);
+		return this == OUTER_CAR || this == (driving ? LEADING_CAB : TRAILING_CAB);
+	}
 }

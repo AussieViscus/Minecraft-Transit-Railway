@@ -68,6 +68,7 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		oldSpeed = speed;
 		simulate(millisElapsed, null, null);
 		persistentVehicleData.tick(railProgress, millisElapsed, vehicleExtraData);
+		persistentVehicleData.updateSpeedHold(millisElapsed, vehicleExtraData, getIsOnRoute(), speed, oldSpeed);
 		if (getTransportMode() == TransportMode.TRAIN) {
 			persistentVehicleData.cabDisplayState.update(vehicleExtraData, getIsOnRoute(), MainRenderer.getTimerMillis());
 		}
@@ -325,6 +326,10 @@ public class VehicleExtension extends Vehicle implements Utilities {
 
 	public void playDoorSound(VehicleResource vehicleResource, int carNumber, Vector vehiclePosition) {
 		persistentVehicleData.playDoorSound(vehicleResource, carNumber, Init.newBlockPos(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z));
+	}
+
+	public double getRailProgress() {
+		return railProgress;
 	}
 
 	public int getSpeedLimitKilometersPerHour() {

@@ -61,6 +61,11 @@ public final class VLineDisplayState {
 		}
 	}
 
+	/** Physical stop resolved from rail progress, also used by the suburban saloon PIDs. */
+	public long getStoppedPlatformId() {
+		return stoppedPlatformId;
+	}
+
 	public boolean shouldScroll() {
 		return stoppedStationName.isEmpty() && !nextStationName.isEmpty();
 	}

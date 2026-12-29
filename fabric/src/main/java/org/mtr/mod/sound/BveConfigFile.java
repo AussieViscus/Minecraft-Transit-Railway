@@ -40,6 +40,9 @@ public class BveConfigFile {
 	public final float regenerationLimit;
 
 	public final float motorOutputAtCoast;
+	/** Optional three-way mix for BVE5 packs with separate coasting curves. */
+	public final float motorBlendTime;
+	public final int hcmtCruiseMotor;
 
 	public final int mrPressMin = 700; // kPa
 	public final int mrPressMax = 800; // kPa
@@ -75,6 +78,8 @@ public class BveConfigFile {
 		float breakerDelay = 0;
 		float regenerationLimit = 0; // m/s
 		float motorOutputAtCoast = 0.4F;
+		float motorBlendTime = 0;
+		int hcmtCruiseMotor = -1;
 		float doorCloseSoundLength = 1;
 
 		for (final String line : lines) {
@@ -113,6 +118,12 @@ public class BveConfigFile {
 								break;
 							case "regenerationlimit":
 								regenerationLimit = Float.parseFloat(value) / 3.6F;
+								break;
+							case "hcmtcruisemotor":
+								if ("mtr:victrains_hcmt".equals(config.baseName)) hcmtCruiseMotor = Integer.parseInt(value);
+								break;
+							case "motorblendtime":
+								motorBlendTime = Float.parseFloat(value);
 								break;
 							case "motoroutputatcoast":
 								motorOutputAtCoast = Float.parseFloat(value);
@@ -237,6 +248,8 @@ public class BveConfigFile {
 		this.breakerDelay = breakerDelay;
 		this.regenerationLimit = regenerationLimit;
 		this.motorOutputAtCoast = motorOutputAtCoast;
+		this.motorBlendTime = motorBlendTime;
+		this.hcmtCruiseMotor = hcmtCruiseMotor;
 		this.doorCloseSoundLength = doorCloseSoundLength;
 	}
 }

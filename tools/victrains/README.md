@@ -1,5 +1,7 @@
 # Victorian trains resource pack
 
+For the **Junctions** release with five fleet sound profiles, HCMT automatic cruise sounds, crossover wiring and shorter gantries, see the [installation and build guide](JUNCTIONS.md). The complete pack is `resourcepacksforgpt/MTR_VicTrains_RP-Junctions.zip`.
+
 For the new seven-car **HCMT Metro Tunnel edition**, see [HCMT installation, research and build notes](HCMT.md). The instructions below describe the original VicTrains pack and its VLocity build.
 
 The pack in `resourcepacksforgpt/MTR_VicTrains_RP.zip` adds three separately

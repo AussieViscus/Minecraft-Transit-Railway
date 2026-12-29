@@ -18,14 +18,14 @@ public class BveVehicleSoundConfig {
 	public BveVehicleSoundConfig(String baseName) {
 		final Identifier baseLocation = baseName.contains(":") ? new Identifier(baseName) : new Identifier(Init.MOD_ID, baseName);
 
-		this.baseName = baseLocation.toString();
+		this.baseName = baseLocation.getNamespace() + ":" + baseLocation.getPath();
 		final String configBaseName = baseLocation.getNamespace() + ":sounds/" + baseLocation.getPath();
 		audioBaseName = baseLocation.getNamespace() + ":" + baseLocation.getPath() + "_";
 		config = new BveConfigFile(readResource(new Identifier(configBaseName + "/sound.cfg")), this);
 		if (config.motorNoiseDataType == 4) {
 			motorData = new BveMotorData4(configBaseName);
 		} else {
-			motorData = new BveMotorData5(configBaseName);
+			motorData = new BveMotorData5(configBaseName, config.motorBlendTime > 0);
 		}
 	}
 

@@ -13,6 +13,7 @@ import org.mtr.mapping.registry.BlockRegistryObject;
 import org.mtr.mapping.registry.CreativeModeTabHolder;
 import org.mtr.mod.block.*;
 import org.mtr.mod.item.ItemBlockEnchanted;
+import org.mtr.mod.overhead.OverheadSupport;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,6 +27,8 @@ import java.util.stream.Stream;
 
 public final class Blocks {
 
+	public static final EnumMap<OverheadSupport.Kind, BlockRegistryObject> OVERHEADS = new EnumMap<>(OverheadSupport.Kind.class);
+	public static final BlockRegistryObject OVERHEAD_SECTION;
 	public static final EnumMap<BlockVictorianSignal.Variant, BlockRegistryObject> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
@@ -130,6 +133,10 @@ public final class Blocks {
 		VICTORIAN_SIGNAL_EXTENSION = registerBlock(new Identifier(Init.MOD_ID, "signal_light_vr_extension"), () -> new Block(new BlockVictorianSignalExtension(createDefaultBlockSettings(true))));
 		SIGNAL_SEMAPHORE_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_1"), () -> new Block(new BlockSignalSemaphore1(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		SIGNAL_SEMAPHORE_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_semaphore_2"), () -> new Block(new BlockSignalSemaphore2(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
+		for (final OverheadSupport.Kind kind : OverheadSupport.Kind.values()) {
+			OVERHEADS.put(kind, registerBlockWithBlockItem(new Identifier(Init.MOD_ID, kind.id), () -> new Block(new BlockOverhead(kind)), CreativeModeTabs.RAILWAY_FACILITIES));
+		}
+		OVERHEAD_SECTION = registerBlock(new Identifier(Init.MOD_ID, "vr_overhead_section"), () -> new Block(new BlockOverheadSection()));
 		SIGNAL_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_pole"), () -> new Block(new BlockStationColorPole(false)), CreativeModeTabs.RAILWAY_FACILITIES);
 		CURVE_SPEED_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign"), () -> new Block(new BlockCurveSpeedSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		CURVE_SPEED_SIGN_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign_pole"), () -> new Block(new BlockCurveSpeedSignPole(createDefaultBlockSettings(false))), CreativeModeTabs.RAILWAY_FACILITIES);

@@ -98,7 +98,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 
 	static BlockState withPoleContact(BlockState state, Direction outward, BlockState neighbor, BlockView world, BlockPos neighborPos) {
 		// Aligned VR poles join even when both previously had a shortened end.
-		final boolean connected = neighbor.getBlock().data instanceof BlockVictorianSignal || neighbor.getBlock().data instanceof BlockVictorianSignalExtension ||
+		final boolean connected = BlockOverheadSection.isBeam(neighbor) || neighbor.getBlock().data instanceof BlockVictorianSignal || neighbor.getBlock().data instanceof BlockVictorianSignalExtension ||
 				VoxelShapes.matchesAnywhere(POLE_FOOTPRINT, neighbor.getCollisionShape(world, neighborPos).getFace(outward.getOpposite()), BooleanBiFunction.getAndMapped());
 		return state.with(new Property<>(SHORT_POLE.data), !connected);
 	}
