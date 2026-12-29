@@ -9,6 +9,7 @@ import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mod.Init;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -22,11 +23,39 @@ public final class OptimizedModelWrapper {
 	final OptimizedModel optimizedModel;
 
 	public static OptimizedModelWrapper fromMaterialGroups(@Nullable ObjectArrayList<MaterialGroupWrapper> materialGroupList) {
-		return new OptimizedModelWrapper(OptimizedRenderer.hasOptimizedRendering() && materialGroupList != null ? OptimizedModel.fromMaterialGroups(materialGroupList.stream().map(materialGroup -> materialGroup.materialGroup).filter(Objects::nonNull).collect(Collectors.toList())) : null);
+		if (!OptimizedRenderer.hasOptimizedRendering() || materialGroupList == null) {
+			return new OptimizedModelWrapper(null);
+		}
+		final OptimizedModel model = OptimizedModel.fromMaterialGroups(materialGroupList.stream().map(materialGroup -> materialGroup.materialGroup).filter(Objects::nonNull).collect(Collectors.toList()));
+		return new OptimizedModelWrapper(VehiclePreloader.trackUpload(model));
 	}
 
 	public static OptimizedModelWrapper fromObjModels(@Nullable ObjectArrayList<ObjModelWrapper> objModels) {
-		return new OptimizedModelWrapper(OptimizedRenderer.hasOptimizedRendering() && objModels != null ? OptimizedModel.fromObjModels(objModels.stream().map(objModel -> objModel.objModel).filter(Objects::nonNull).collect(Collectors.toList())) : null);
+		if (!OptimizedRenderer.hasOptimizedRendering() || objModels == null) {
+			return new OptimizedModelWrapper(null);
+		}
+		final OptimizedModel model = OptimizedModel.fromObjModels(objModels.stream().map(objModel -> objModel.objModel).filter(Objects::nonNull).collect(Collectors.toList()));
+		return new OptimizedModelWrapper(VehiclePreloader.trackUpload(model));
+	}
+
+	/**
+	 * Only called once all transformations for this car have been written.
+	 * Both door states can now reuse the static buffers in their original
+	 * order. Moving doors and cab controls get independent snapshots above.
+	 */
+	static OptimizedModelWrapper fromVehicleParts(ObjectArrayList<ObjModelWrapper> parts) {
+		if (!VehiclePreloader.isBaking()) {
+			return fromObjModels(parts);
+		}
+		final OptimizedModel[] uploaded = new OptimizedModel[parts.size()];
+		for (int i = 0; i < parts.size(); i++) {
+			final ObjModelWrapper part = parts.get(i);
+			if (part.uploaded == null) {
+				part.uploaded = VehiclePreloader.trackUpload(OptimizedModel.fromObjModels(Collections.singletonList(part.objModel)));
+			}
+			uploaded[i] = part.uploaded;
+		}
+		return new OptimizedModelWrapper(new OptimizedModel(uploaded));
 	}
 
 	private OptimizedModelWrapper(@Nullable OptimizedModel optimizedModel) {
@@ -72,6 +101,8 @@ public final class OptimizedModelWrapper {
 	public static final class ObjModelWrapper {
 
 		public final OptimizedModel.ObjModel objModel;
+		@Nullable
+		private OptimizedModel uploaded;
 
 		public ObjModelWrapper(OptimizedModel.ObjModel objModel) {
 			this.objModel = objModel;

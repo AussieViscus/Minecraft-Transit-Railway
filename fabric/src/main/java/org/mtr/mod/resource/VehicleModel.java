@@ -4,18 +4,29 @@ import org.mtr.core.serializer.JsonReader;
 import org.mtr.core.serializer.ReaderBase;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.com.google.gson.JsonObject;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArraySet;
 import org.mtr.mapping.holder.Identifier;
+import org.mtr.mapping.mapper.OptimizedModel;
+import org.mtr.mapping.mapper.ResourceManagerHelper;
 import org.mtr.mod.Init;
+import org.mtr.mod.Keys;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.generated.resource.VehicleModelSchema;
 import org.mtr.mod.render.DynamicVehicleModel;
+
+import javax.annotation.Nullable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 
 public final class VehicleModel extends VehicleModelSchema {
 
 	boolean shouldPreload = false;
 	final CachedResource<DynamicVehicleModel> cachedModel;
+	@Nullable
+	private CompletableFuture<Object2ObjectAVLTreeMap<String, OptimizedModel.ObjModel>> preparedObj;
 	private final JsonReader modelPropertiesJsonReader;
 	private final JsonReader positionDefinitionsJsonReader;
 
@@ -111,6 +122,36 @@ public final class VehicleModel extends VehicleModelSchema {
 		return modelProperties.toVehicleModelWrapper(modelResource, textureResource, modelPropertiesResource, positionDefinitionsResource, flipTextureV, parts);
 	}
 
+	// Workers only decode independent source files. The normal provider has a
+	// render-thread-only map, so use the game's resource manager directly.
+	void prepareObj(Executor executor) {
+		if (!Keys.DEBUG && modelResource.endsWith(".obj") && preparedObj == null) {
+			preparedObj = CompletableFuture.supplyAsync(() -> {
+				final Identifier textureId = CustomResourceTools.formatIdentifierWithDefault(textureResource, "png");
+				return ModelResourceLoader.loadModel(modelResource, textureId, flipTextureV, ResourceManagerHelper::readResource);
+			}, executor);
+		}
+	}
+
+	void clearPreparedObj() {
+		preparedObj = null;
+	}
+
+	private Object2ObjectAVLTreeMap<String, OptimizedModel.ObjModel> loadObj(Identifier textureId) {
+		if (preparedObj != null) {
+			try {
+				// Transformations mutate an OBJ. Controls and other instances need
+				// their own independent copy, even if the file name is identical.
+				return preparedObj.join();
+			} catch (CompletionException e) {
+				Init.LOGGER.warn("Could not prepare {}, retrying on the client", modelResource, e);
+			} finally {
+				clearPreparedObj();
+			}
+		}
+		return ModelResourceLoader.loadModel(modelResource, textureId, flipTextureV, resourceProvider);
+	}
+
 	private DynamicVehicleModel createModel(ModelProperties modelProperties, PositionDefinitions positionDefinitions, String id) {
 		final Identifier textureId = CustomResourceTools.formatIdentifierWithDefault(textureResource, "png");
 		CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.beginReload();
@@ -124,7 +165,7 @@ public final class VehicleModel extends VehicleModelSchema {
 						id
 				);
 			} else if (ModelResourceLoader.isSupportedModelResource(modelResource)) {
-				return new DynamicVehicleModel(() -> ModelResourceLoader.loadModel(modelResource, textureId, flipTextureV, resourceProvider), textureId, modelProperties, positionDefinitions, id);
+				return new DynamicVehicleModel(() -> loadObj(textureId), textureId, modelProperties, positionDefinitions, id);
 			} else {
 				Init.LOGGER.error("[{}] Invalid model!", modelResource);
 				return new DynamicVehicleModel(

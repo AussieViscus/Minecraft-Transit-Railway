@@ -111,8 +111,8 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 	}
 
 	public static final class BlockEntity extends OverheadBlockEntityBase {
-		private final Map<Long, Integer> links = new LinkedHashMap<>();
-		private final Map<Long, Map<Integer, OverheadWire>> profiles = new LinkedHashMap<>();
+		private final Map<Long, Long> links = new LinkedHashMap<>();
+		private final Map<Long, Map<Long, OverheadWire>> profiles = new LinkedHashMap<>();
 		private Map<Integer, OverheadContact> contacts = Collections.emptyMap();
 		private final Set<Long> view = Collections.unmodifiableSet(links.keySet());
 		private OverheadSupport support;
@@ -145,14 +145,14 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			markDirty2();
 		}
 
-		public int lanes(long other) {
-			return links.getOrDefault(other, 0);
+		public long lanes(long other) {
+			return links.getOrDefault(other, 0L);
 		}
 
-		void connect(BlockPos other, int lanes) {
+		void connect(BlockPos other, long lanes) {
 			if (!support.kind.isWired()) return;
 			final long key = other.asLong();
-			final int previous = lanes(key);
+			final long previous = lanes(key);
 			if ((previous & lanes) != lanes) {
 				links.put(key, previous | lanes);
 				markDirty2();
@@ -161,13 +161,13 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 
 		/** Values are immutable snapshots. The renderer uses their identity
 		 * to discard stale meshes after a survey, reload or disconnect. */
-		public Map<Integer, OverheadWire> wires(long other) {
+		public Map<Long, OverheadWire> wires(long other) {
 			return profiles.getOrDefault(other, Collections.emptyMap());
 		}
 
-		void setWires(long other, Map<Integer, OverheadWire> surveyed) {
+		void setWires(long other, Map<Long, OverheadWire> surveyed) {
 			if (wires(other).entrySet().containsAll(surveyed.entrySet())) return;
-			final Map<Integer, OverheadWire> updated = new LinkedHashMap<>(wires(other));
+			final Map<Long, OverheadWire> updated = new LinkedHashMap<>(wires(other));
 			updated.putAll(surveyed);
 			profiles.put(other, Collections.unmodifiableMap(updated));
 			markDirty2();
@@ -185,11 +185,11 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 
 		private void pruneContacts() {
 			if (contacts.isEmpty()) return;
-			int lanes = 0;
-			for (int mask : links.values()) lanes |= mask;
+			long lanes = 0;
+			for (long mask : links.values()) lanes |= mask;
 			final Map<Integer, OverheadContact> active = new LinkedHashMap<>();
 			for (Map.Entry<Integer, OverheadContact> entry : contacts.entrySet()) {
-				for (int i = 0; i < 4; i++) {
+				for (int i = 0; i < OverheadSupport.SLOTS; i++) {
 					if ((lanes & OverheadSupport.lanePair(entry.getKey(), i)) != 0) active.put(entry.getKey(), entry.getValue());
 				}
 			}
@@ -198,13 +198,13 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 
 		/** Retire just the surveyed direct diagonal once it is suspended
 		 * from an intermediate arm. Leave other routes on the pair intact. */
-		void removeDirect(long key, int mask) {
-			final int previous = lanes(key);
-			final int keep = previous & ~mask;
+		void removeDirect(long key, long mask) {
+			final long previous = lanes(key);
+			final long keep = previous & ~mask;
 			if (keep == previous) return;
 			if (keep == 0) links.remove(key);
 			else links.put(key, keep);
-			final Map<Integer, OverheadWire> updated = new LinkedHashMap<>(wires(key));
+			final Map<Long, OverheadWire> updated = new LinkedHashMap<>(wires(key));
 			updated.keySet().removeIf(bit -> (bit & mask) != 0);
 			if (updated.isEmpty()) profiles.remove(key);
 			else profiles.put(key, Collections.unmodifiableMap(updated));
@@ -241,7 +241,10 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			int index = 0;
 			int lanes = 0;
 			final long[] channels = new long[links.size()];
-			boolean extended = false;
+			// Keep the legacy arrays byte-compatible. Only a turnout on a
+			// manual 3/4-track gantry needs the additional 20 slots.
+			final long[] extra = new long[links.size()];
+			boolean extended = false, wide = false;
 			for (Map.Entry<Integer, OverheadContact> entry : contacts.entrySet()) {
 				final String key = "arm_" + entry.getKey();
 				final OverheadContact contact = entry.getValue();
@@ -252,20 +255,23 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 				tag.putDouble(key + "_angle", contact.angle);
 			}
 			for (long link : view) {
-				int shaped = 0;
-				for (Map.Entry<Integer, OverheadWire> entry : wires(link).entrySet()) {
+				long shaped = 0;
+				for (Map.Entry<Long, OverheadWire> entry : wires(link).entrySet()) {
 					shaped |= entry.getKey();
 					tag.putLongArray("wire_" + index + "_" + entry.getKey(), entry.getValue().encode(support.block));
 				}
-				channels[index] = lanes(link) | (long) shaped << 16;
+				channels[index] = lanes(link) & 0xFFFF | (shaped & 0xFFFF) << 16;
+				extra[index] = lanes(link) >>> 16 | (shaped >>> 16) << 20;
+				wide |= extra[index] != 0;
 				extended |= channels[index] > 15;
-				lanes |= (lanes(link) & 15) << (index * 4);
+				lanes |= (int) (lanes(link) & 15) << (index * 4);
 				final BlockPos other = BlockPos.fromLong(link);
 				offsets[index++] = new BlockPos(other.getX() - pos.getX(), other.getY() - pos.getY(), other.getZ() - pos.getZ()).asLong();
 			}
 			tag.putLongArray("spans", offsets);
 			tag.putInt("lanes", lanes);
-			if (extended) tag.putLongArray("channels", channels);
+			if (extended || wide) tag.putLongArray("channels", channels);
+			if (wide) tag.putLongArray("wide_channels", extra);
 		}
 
 		@Override
@@ -287,7 +293,7 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			contacts = Collections.emptyMap();
 			if (!support.kind.isWired()) return;
 			final Map<Integer, OverheadContact> heads = new LinkedHashMap<>();
-			for (int lane = 2; lane <= 3; lane++) {
+			for (int lane = support.kind.firstArm(); lane < support.kind.limit(); lane++) {
 				final String key = "arm_" + lane;
 				if (!tag.getBoolean(key)) continue;
 				final Vector point = new Vector(pos.getX() + tag.getDouble(key + "_x"), pos.getY() + tag.getDouble(key + "_y"), pos.getZ() + tag.getDouble(key + "_z"));
@@ -297,21 +303,24 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			contacts = Collections.unmodifiableMap(heads);
 			// Old saves only carry the low four through bits per neighbour.
 			final long[] channels = tag.getLongArray("channels");
+			final long[] extra = tag.getLongArray("wide_channels");
 			final long[] offsets = tag.getLongArray("spans");
 			final int lanes = tag.getInt("lanes");
 			for (int index = 0; index < Math.min(MAX_NEIGHBOURS, offsets.length); index++) {
 				final long offset = offsets[index];
-				final int mask = index < channels.length ? (int) channels[index] & 0xFFFF : lanes >>> (4 * index) & 15;
+				final long channel = index < channels.length ? channels[index] : lanes >>> (4 * index) & 15;
+				final long wide = index < extra.length ? extra[index] : 0;
+				final long mask = channel & 0xFFFF | (wide & 0xFFFFF) << 16;
 				final BlockPos delta = BlockPos.fromLong(offset);
 				if (mask == 0 || offset == 0 || Math.hypot(Math.hypot(delta.getX(), delta.getZ()), delta.getY()) > MAX_LINK) continue;
 				final long link = pos.add(delta.getX(), delta.getY(), delta.getZ()).asLong();
 				links.put(link, mask);
 				if (index >= channels.length) continue;
-				final int shaped = (int) (channels[index] >>> 16) & mask;
+				final long shaped = (channel >>> 16 & 0xFFFF | (wide >>> 20 & 0xFFFFF) << 16) & mask;
 				if (shaped == 0) continue;
-				final Map<Integer, OverheadWire> profile = new LinkedHashMap<>();
-				for (int bit = 1; bit <= 0x8000; bit <<= 1) {
-					if ((shaped & bit) == 0) continue;
+				final Map<Long, OverheadWire> profile = new LinkedHashMap<>();
+				for (long bits = shaped; bits != 0; bits &= bits - 1) {
+					final long bit = Long.lowestOneBit(bits);
 					final OverheadWire wire = OverheadWire.decode(position, tag.getLongArray("wire_" + index + "_" + bit));
 					if (wire != null) profile.put(bit, wire);
 				}

@@ -14,7 +14,9 @@ import java.util.*;
  * for overhead construction. */
 final class OverheadPath {
 	static final double MAX_DISTANCE = 2048;
-	private static final int MAX_VISITS = 4096;
+	// Allow the lateral travel of a diagonal at the end of a full survey.
+	static final double CROSSING_DISTANCE = MAX_DISTANCE + OverheadSupport.TRACK_CENTRES;
+	static final int MAX_VISITS = 4096;
 	final List<Edge> edges = new ArrayList<>();
 	final double length;
 	private final List<Double> reversals = new ArrayList<>();
@@ -41,6 +43,11 @@ final class OverheadPath {
 
 	@Nullable
 	static OverheadPath find(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to) {
+		return find(graph, from, to, MAX_DISTANCE);
+	}
+
+	@Nullable
+	static OverheadPath find(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, double limit) {
 		if (from.equals(to) || !graph.containsKey(from) || !graph.containsKey(to)) return null;
 		final PriorityQueue<Edge> queue = new PriorityQueue<>(Comparator.comparingDouble(edge -> edge.distance));
 		final Map<Position, EnumSet<Angle>> seen = new HashMap<>();
@@ -58,7 +65,7 @@ final class OverheadPath {
 				if (!train(rail) || other.equals(from) ||
 						heading != null && heading != rail.getStartAngle(edge.pos)) continue;
 				final Edge next = new Edge(other, edge, rail);
-				if (next.distance > edge.distance && next.distance <= MAX_DISTANCE) {
+				if (next.distance > edge.distance && next.distance <= limit) {
 					if (edge.previous == null && other.equals(to)) return new OverheadPath(next);
 					queue.add(next);
 				}

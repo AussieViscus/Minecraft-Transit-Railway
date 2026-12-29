@@ -19,7 +19,7 @@ public final class OverheadLayout {
 	public static final double VERTICAL_ERROR = 0.018;
 	private static final double MIN_SPAN = 1.45;
 	private static final double BEND_ERROR = 0.075;
-	private static final int MAX_FRAMES = 512;
+	public static final int MAX_FRAMES = 512;
 
 	public enum Failure { NO_RAIL, NO_PARALLEL, NOT_PARALLEL, TOO_TIGHT, TOO_LONG, NO_CLEARANCE }
 
@@ -105,21 +105,39 @@ public final class OverheadLayout {
 		return (other.x - p.x) * tangent.x + (other.z - p.z) * tangent.z;
 	}
 
+	/** The tool identifies the rail being clicked. The geometrical solver
+	 * below takes the side to search for its neighbour. A single track
+	 * still uses the player's choice for the mast itself. */
+	public static Plan select(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw) {
+		return plan(graph, from, to, mode, mode == Mode.SINGLE ? right : !right, yaw);
+	}
+
 	/** Side is relative to the player's first click, even if the second click
 	 * is behind the player or the rail was originally built in reverse. */
 	public static Plan plan(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw) {
-		if (Math.hypot(from.getX() - to.getX(), from.getZ() - to.getZ()) > OverheadPath.MAX_DISTANCE) return new Plan(Failure.TOO_LONG);
+		return plan(graph, from, to, mode, right, yaw, true);
+	}
+
+	private static Plan plan(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw, boolean allowDiagonal) {
+		final double limit = allowDiagonal ? OverheadPath.CROSSING_DISTANCE : OverheadPath.MAX_DISTANCE;
+		if (Math.hypot(from.getX() - to.getX(), from.getZ() - to.getZ()) > limit) return new Plan(Failure.TOO_LONG);
 		// Place the short final bay at the same end on a repeat survey from
 		// either direction, even when the player starts on the adjacent rail.
 		final boolean reverse = from.compareTo(to) > 0;
 		final Position start = reverse ? to : from;
 		final Position end = reverse ? from : to;
-		final OverheadPath track = OverheadPath.find(graph, start, end);
+		final OverheadPath track = OverheadPath.find(graph, start, end, limit);
 		if (track == null) return new Plan(Failure.NO_RAIL);
 		final Vector tangent = track.tangent(reverse ? track.length : 0);
 		final double angle = Math.toRadians(yaw);
 		final double dot = Math.cos(angle) * tangent.z - Math.sin(angle) * tangent.x;
 		final int facing = Math.abs(dot) < 1E-6 ? (reverse ? -1 : 1) : (dot < 0 ? -1 : 1);
+		if (allowDiagonal && track.length > OverheadJunction.MAX_OPEN &&
+				(OverheadJunction.switchEnds(graph, track) || OverheadJunction.diverges(graph, track))) {
+			final Plan branch = diagonal(graph, start, end, track, mode, reverse);
+			if (branch != null) return branch;
+		}
+		if (track.length > OverheadPath.MAX_DISTANCE) return new Plan(Failure.TOO_LONG);
 		if (mode == Mode.SINGLE) return new OverheadLayout(track, null, mode, right, facing).solve(graph, reverse);
 
 		final int side = right ? facing : -facing;
@@ -139,6 +157,47 @@ public final class OverheadLayout {
 		final OverheadPath other = flip ? OverheadPath.find(graph, end, start) : track;
 		if (other == null) return new Plan(Failure.NO_RAIL);
 		return new OverheadLayout(adjacent, other, mode, !right, flip ? -facing : facing).solve(graph, reverse ^ flip);
+	}
+
+	/** A long diagonal selected on its own must use the same clamps as a
+	 * paired survey. Recover its two through roads from the opposite ends,
+	 * require a complete branch between the exact selected nodes, then
+	 * retain only that branch. Never wire an unrelated siding or through
+	 * route. The nested survey cannot try to infer another diagonal. */
+	@Nullable
+	private static Plan diagonal(Map<Position, ? extends Map<Position, Rail>> graph, Position start, Position end,
+			OverheadPath path, Mode mode, boolean reverse) {
+		final Vector heading = path.tangent(0);
+		final float along = (float) Math.toDegrees(Math.atan2(-heading.x, heading.z));
+		final Vector origin = path.at(0).add(0, CONTACT, 0);
+		final Vector target = path.at(path.length).add(0, CONTACT, 0);
+		for (int side : new int[]{-1, 1}) {
+			final Position oppositeStart = parallelNode(graph, start, heading, side);
+			final Position oppositeEnd = parallelNode(graph, end, path.tangent(path.length), -side);
+			if (oppositeStart == null || oppositeEnd == null || start.equals(oppositeEnd) || end.equals(oppositeStart)) continue;
+			final Plan through = plan(graph, start, oppositeEnd, mode == Mode.SINGLE ? Mode.OUTSIDE : mode, side > 0, along, false);
+			if (through.failure != null) continue;
+			for (int i = 0; i < through.spans.size(); i++) {
+				final Span first = through.spans.get(i);
+				if (!first.wire.branch || first.fromArm != null) continue;
+				final List<Span> spans = new ArrayList<>();
+				Span last = first;
+				spans.add(first);
+				while (last.toArm != null && i + 1 < through.spans.size() && through.spans.get(i + 1).fromArm == last.toArm) {
+					last = through.spans.get(++i);
+					spans.add(last);
+				}
+				if (last.toArm != null) continue;
+				final boolean forward = first.from().distanceTo(origin) < 0.4 && last.to().distanceTo(target) < 0.4;
+				if (!forward && !(first.from().distanceTo(target) < 0.4 && last.to().distanceTo(origin) < 0.4)) continue;
+				final List<OverheadSupport> supports = new ArrayList<>();
+				supports.add(first.a);
+				for (Span span : spans) supports.add(span.b);
+				if (forward == reverse) Collections.reverse(supports);
+				return new Plan(Collections.singletonList(Collections.unmodifiableList(supports)), spans, through.clearance);
+			}
+		}
+		return null;
 	}
 
 	@Nullable

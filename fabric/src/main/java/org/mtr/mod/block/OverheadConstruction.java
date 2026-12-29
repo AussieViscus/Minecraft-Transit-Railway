@@ -27,8 +27,8 @@ public final class OverheadConstruction {
 	private final PlayerEntity player;
 	private final Map<Position, OverheadSupport> additions = new LinkedHashMap<>();
 	private static final class Pending {
-		int mask, retire;
-		final Map<Integer, OverheadWire> profiles = new LinkedHashMap<>();
+		long mask, retire;
+		final Map<Long, OverheadWire> profiles = new LinkedHashMap<>();
 	}
 
 	private final Map<Position, Map<Position, Pending>> links = new LinkedHashMap<>();
@@ -107,8 +107,8 @@ public final class OverheadConstruction {
 			b.disconnect(first);
 			return connected ? Result.UNLINKED : Result.UNCHANGED;
 		}
-		final int lanes = a.support().connections(b.support());
-		final int reverse = reverseLanes(lanes);
+		final long lanes = a.support().connections(b.support());
+		final long reverse = reverseLanes(lanes);
 		if ((a.lanes(second.asLong()) & lanes) == lanes && (b.lanes(first.asLong()) & reverse) == reverse) return Result.UNCHANGED;
 		if ((!a.links().contains(second.asLong()) && a.links().size() >= MAX_NEIGHBOURS) ||
 				(!b.links().contains(first.asLong()) && b.links().size() >= MAX_NEIGHBOURS)) return Result.TOO_MANY;
@@ -221,7 +221,7 @@ public final class OverheadConstruction {
 		for (Map.Entry<Integer, OverheadContact> entry : heads.entrySet()) {
 			if (entry.getValue().same(contact)) return entry.getKey();
 		}
-		for (int i = 2; i <= (host.kind.isGantry() ? 3 : 2); i++) {
+		for (int i = host.kind.firstArm(); i < host.kind.limit(); i++) {
 			if (heads.putIfAbsent(i, contact) == null) return i;
 		}
 		return -1;
@@ -231,7 +231,7 @@ public final class OverheadConstruction {
 		return links.computeIfAbsent(a, k -> new LinkedHashMap<>()).computeIfAbsent(b, k -> new Pending());
 	}
 
-	private void join(Position a, Position b, int bit, OverheadWire wire) {
+	private void join(Position a, Position b, long bit, OverheadWire wire) {
 		final Pending pending = pending(a, b);
 		pending.mask |= bit;
 		if (wire != OverheadWire.STRAIGHT) pending.profiles.put(bit, wire);
@@ -240,29 +240,42 @@ public final class OverheadConstruction {
 	/** Only follow matching, reciprocal turnout profiles. Never mistake an
 	 * ordinary through wire or the other half of a scissors for this route. */
 	private static boolean branch(BlockOverhead.BlockEntity a, int first, BlockOverhead.BlockEntity b, int second) {
-		final int mask = lanePair(first, second);
+		final long mask = lanePair(first, second);
 		final long start = a.getPos2().asLong(), end = b.getPos2().asLong();
 		final OverheadWire wire = a.wires(end).get(mask);
 		return wire != null && wire.branch && (a.lanes(end) & mask) != 0 && (b.lanes(start) & reverseLanes(mask)) != 0 &&
 				wire.reverse().equals(b.wires(start).get(reverseLanes(mask)));
 	}
 
-	private boolean viaArms(BlockOverhead.BlockEntity a, int first, BlockOverhead.BlockEntity b, int second, Set<Long> seen) {
-		final long id = a.getPos2().asLong();
-		if (seen.size() >= 16 || !seen.add(id)) return false;
-		if (first >= 2 && branch(a, first, b, second)) return true;
-		final int arms = lanePair(first, 2) | lanePair(first, 3);
-		for (long other : a.links()) {
-			if ((a.lanes(other) & arms) == 0 || seen.contains(other)) continue;
-			final BlockPos pos = BlockPos.fromLong(other);
-			if (!inRange(a.getPos2(), pos)) continue;
-			final BlockOverhead.BlockEntity middle = BlockOverhead.get(world, pos);
-			if (middle == null) continue;
-			for (int arm : middle.contacts().keySet()) {
-				if (branch(a, first, middle, arm) && viaArms(middle, arm, b, second, seen)) return true;
+	/** Track each contact separately. A scissors can carry two
+	 * independent arms on the same beam. Queue each arm at most once. */
+	private boolean viaArms(BlockOverhead.BlockEntity a, int first, BlockOverhead.BlockEntity b, int second) {
+		final Deque<Map.Entry<BlockOverhead.BlockEntity, Integer>> queue = new ArrayDeque<>();
+		final Map<Long, Integer> visited = new HashMap<>();
+		queue.add(new AbstractMap.SimpleImmutableEntry<>(a, first));
+		while (!queue.isEmpty()) {
+			final Map.Entry<BlockOverhead.BlockEntity, Integer> step = queue.remove();
+			final BlockOverhead.BlockEntity current = step.getKey();
+			final int lane = step.getValue();
+			if (current != a && branch(current, lane, b, second)) return true;
+			long arms = 0;
+			for (int i = 2; i < SLOTS; i++) arms |= lanePair(lane, i);
+			for (long other : current.links()) {
+				if ((current.lanes(other) & arms) == 0 || other == a.getPos2().asLong() || other == b.getPos2().asLong()) continue;
+				final BlockPos pos = BlockPos.fromLong(other);
+				if (!inRange(current.getPos2(), pos)) continue;
+				final BlockOverhead.BlockEntity middle = BlockOverhead.get(world, pos);
+				if (middle == null) continue;
+				int seen = visited.getOrDefault(other, 0);
+				for (int arm : middle.contacts().keySet()) {
+					if ((seen & 1 << arm) != 0 || !branch(current, lane, middle, arm)) continue;
+					if (seen == 0 && visited.size() >= OverheadLayout.MAX_FRAMES) return false;
+					seen |= 1 << arm;
+					visited.put(other, seen);
+					queue.add(new AbstractMap.SimpleImmutableEntry<>(middle, arm));
+				}
 			}
 		}
-		seen.remove(id);
 		return false;
 	}
 
@@ -274,30 +287,30 @@ public final class OverheadConstruction {
 		final Vector origin = a.wire(from), end = b.wire(to);
 		final double length = end.distanceTo(origin);
 		if (depth >= 8 || length < 0.5) return false;
-		final Map<Position, Integer> options = new LinkedHashMap<>();
+		final Map<Position, Long> options = new LinkedHashMap<>();
 		if (proposed) {
 			links.getOrDefault(a.block, Collections.emptyMap()).forEach((next, link) -> {
-				int bits = link.mask & 15;
-				for (int profile : link.profiles.keySet()) bits &= ~profile;
+				long bits = link.mask & 0xFFFF;
+				for (long profile : link.profiles.keySet()) bits &= ~profile;
 				if (bits != 0) options.put(next, bits);
 			});
 		} else {
 			final BlockOverhead.BlockEntity current = BlockOverhead.get(world, Init.positionToBlockPos(a.block));
 			if (current == null) return false;
 			for (long id : current.links()) {
-				int bits = current.lanes(id) & 15;
-				for (int profile : current.wires(id).keySet()) bits &= ~profile;
+				long bits = current.lanes(id) & 0xFFFF;
+				for (long profile : current.wires(id).keySet()) bits &= ~profile;
 				final BlockPos pos = BlockPos.fromLong(id);
 				if (bits == 0 || !inRange(current.getPos2(), pos)) continue;
 				final BlockOverhead.BlockEntity other = BlockOverhead.get(world, pos);
 				if (other == null) continue;
 				final long back = current.getPos2().asLong();
 				bits &= reverseLanes(other.lanes(back));
-				for (int profile : other.wires(back).keySet()) bits &= ~reverseLanes(profile);
+				for (long profile : other.wires(back).keySet()) bits &= ~reverseLanes(profile);
 				if (bits != 0) options.put(other.support().block, bits);
 			}
 		}
-		for (Map.Entry<Position, Integer> edge : options.entrySet()) {
+		for (Map.Entry<Position, Long> edge : options.entrySet()) {
 			final Position key = edge.getKey();
 			if (key.equals(b.block)) {
 				if (depth > 0 && (edge.getValue() & lanePair(from, to)) != 0) return true;
@@ -309,7 +322,7 @@ public final class OverheadConstruction {
 				if (entity == null) continue;
 				mid = adjustments.getOrDefault(key, entity.support());
 			}
-			for (int lane = 0; lane <= (mid.kind.paired() ? 1 : 0); lane++) {
+			for (int lane = 0; lane < mid.kind.lanes; lane++) {
 				if ((edge.getValue() & lanePair(from, lane)) == 0) continue;
 				final Vector p = mid.wire(lane);
 				final double fraction = p.distanceTo(origin) / length;
@@ -334,10 +347,10 @@ public final class OverheadConstruction {
 				final BlockOverhead.BlockEntity b = BlockOverhead.get(world, BlockPos.fromLong(id));
 				if (b == null) continue;
 				final long back = a.getPos2().asLong();
-				final int both = a.lanes(id) & reverseLanes(b.lanes(back)) & 15;
+				final long both = a.lanes(id) & reverseLanes(b.lanes(back)) & 0xFFFF;
 				final OverheadSupport left = adjustments.getOrDefault(key, a.support()), right = adjustments.getOrDefault(target, b.support());
 				left.connections(right, both, (first, second) -> {
-					final int bit = lanePair(first, second);
+					final long bit = lanePair(first, second);
 					if (a.wires(id).containsKey(bit) || b.wires(back).containsKey(reverseLanes(bit))) return;
 					if (!subdivided(left, first, right, second, true, 0)) return;
 					pending(key, target).retire |= bit;
@@ -369,7 +382,7 @@ public final class OverheadConstruction {
 		final BlockOverhead.BlockEntity right = BlockOverhead.get(world, Init.positionToBlockPos(b.block));
 		if (left == null || right == null) return false;
 		final int first = a.laneAt(start.from()), second = b.laneAt(end.to());
-		if (start == end) return viaArms(left, first, right, second, new HashSet<>());
+		if (start == end) return viaArms(left, first, right, second);
 		if (branch(left, first, right, second)) {
 			pending(a.block, b.block).retire |= lanePair(first, second);
 			pending(b.block, a.block).retire |= lanePair(second, first);
@@ -403,9 +416,9 @@ public final class OverheadConstruction {
 				final BlockPos b = Init.positionToBlockPos(target);
 				if (a.asLong() == b.asLong()) return Result.INVALID;
 				if (!inRange(a, b)) return Result.TOO_FAR;
-				final int current = entity == null ? 0 : entity.lanes(b.asLong());
+				final long current = entity == null ? 0 : entity.lanes(b.asLong());
 				final Pending pending = link.getValue();
-				final int updated = (current & ~pending.retire) | pending.mask;
+				final long updated = (current & ~pending.retire) | pending.mask;
 				if (current == 0 && updated != 0) count++;
 				if (current != 0 && updated == 0) count--;
 				if (key.compareTo(target) < 0 && (updated != current ||

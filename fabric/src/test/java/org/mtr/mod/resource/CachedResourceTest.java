@@ -43,6 +43,40 @@ class CachedResourceTest {
 	}
 
 	@Test
+	void retainedCarSurvivesExpiryWithoutTakingTheNextTickAndReleasesOnReload() {
+		final AtomicInteger releases = new AtomicInteger();
+		final CachedResource<Object> car = new CachedResource<>(Object::new, -1, releases::incrementAndGet);
+		final CachedResource<Object> other = new CachedResource<>(Object::new, 60000);
+		final Object initial = car.getData(true);
+		car.retainUntilReload();
+		CachedResource.tick();
+		assertSame(initial, car.getData(false));
+		assertSame(initial, car.getData(true));
+		assertNotNull(other.getData(false));
+		assertEquals(0, releases.get());
+
+		CachedResource.clearAll();
+		CachedResource.clearAll();
+		assertEquals(1, releases.get());
+		assertNull(car.getIfPresent());
+		assertNotSame(initial, car.getData(true));
+		CachedResource.tick();
+		assertEquals(2, releases.get());
+		assertNull(car.getIfPresent());
+	}
+
+	@Test
+	void retainingAMissingModelDoesNotSuppressALaterRetry() {
+		final AtomicInteger tries = new AtomicInteger();
+		final CachedResource<String> car = new CachedResource<>(() -> tries.incrementAndGet() == 1 ? null : "ready", -1);
+		assertNull(car.getData(true));
+		car.retainUntilReload();
+		assertEquals("ready", car.getData(true));
+		CachedResource.tick();
+		assertNull(car.getIfPresent());
+	}
+
+	@Test
 	void expiryRemovesPopulatedFormationsOnceAndAllowsRevisits() {
 		final Map<Integer, CachedResource<Object>> owner = new HashMap<>();
 		final AtomicInteger evictions = new AtomicInteger();

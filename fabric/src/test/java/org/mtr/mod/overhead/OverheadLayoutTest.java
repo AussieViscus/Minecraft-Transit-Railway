@@ -222,7 +222,7 @@ class OverheadLayoutTest {
 					assertTrue(visited.contains(OverheadSupport.Section.parent(section.position, section.part)));
 					assertTrue(visited.add(section.position));
 				}
-				assertTrue(visited.size() <= 48);
+				assertTrue(visited.size() <= (kind.tracks > 2 ? 62 : 48));
 			}
 		}
 	}

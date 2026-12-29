@@ -13,7 +13,7 @@ class HcmtSpeedHoldTest {
 
 	private static HcmtSpeedHold sounding() {
 		final HcmtSpeedHold hold = new HcmtSpeedHold();
-		for (int i = 0; i < 85; i++) coast(hold, 50);
+		for (int i = 0; i < 61; i++) coast(hold, 50);
 		assertEquals(1, hold.amount());
 		return hold;
 	}
@@ -22,22 +22,29 @@ class HcmtSpeedHoldTest {
 	void cruiseWindowsAreIndependentOfFrameRateAndNumberOfCars() {
 		for (int dt : new int[]{7, 16, 50, 100}) {
 			final HcmtSpeedHold hold = new HcmtSpeedHold();
-			boolean audible = false;
-			int last = 0, changes = 0;
-			for (int t = 0; t <= 68000; t += dt) {
+			for (int t = 0; t <= 120000; t += dt) {
 				coast(hold, dt);
 				final float gain = hold.amount();
 				for (int i = 0; i < 7; i++) assertEquals(gain, hold.amount());
 				assertTrue(gain >= 0 && gain <= 1 && Math.abs(hold.pitch() - 1) < 0.012);
-				if ((gain > 0) != audible) {
-					if (audible) assertTrue(t - last >= 2000 && t - last <= 3000);
-					else assertTrue(t - last >= 3000 && t - last <= 4000);
-					last = t;
-					changes++;
-					audible = !audible;
-				}
+				final int cycle = t % 4000;
+				assertEquals(cycle > 2000, gain > 0);
+				if (cycle >= 2100 && cycle <= 3870) assertEquals(1, gain);
+				if (cycle <= 2000) assertEquals(1, hold.pitch());
 			}
-			assertTrue(changes >= 20);
+		}
+	}
+
+	@Test
+	void unevenFramesDoNotAccumulateDriftAcrossCycles() {
+		final HcmtSpeedHold hold = new HcmtSpeedHold();
+		coast(hold, 0);
+		long time = 0;
+		for (int i = 0; i < 80000; i++) {
+			final int dt = i % 97 == 0 ? 1000 : i * 37 % 85;
+			time += dt;
+			coast(hold, dt);
+			assertEquals(time % 4000 > 2000, hold.amount() > 0);
 		}
 	}
 
@@ -50,7 +57,7 @@ class HcmtSpeedHoldTest {
 					i == 6 ? 0 : i == 7 ? LIMIT - 0.0000001 : LIMIT, i == 8 ? LIMIT + 0.0000001 : LIMIT);
 			assertEquals(0, hold.amount(), "case " + i);
 			assertEquals(1, hold.pitch());
-			for (int t = 0; t < 3400; t += 50) {
+			for (int t = 0; t < 2000; t += 50) {
 				coast(hold, 50);
 				assertEquals(0, hold.amount());
 			}
@@ -75,7 +82,7 @@ class HcmtSpeedHoldTest {
 		final double slower = 65 / 3600D;
 		hold.update(50, true, false, 0, slower, slower, slower);
 		assertEquals(0, hold.amount());
-		for (int i = 0; i < 80; i++) hold.update(50, true, false, 0, slower, slower, slower);
+		for (int i = 0; i < 60; i++) hold.update(50, true, false, 0, slower, slower, slower);
 		assertEquals(1, hold.amount());
 	}
 }

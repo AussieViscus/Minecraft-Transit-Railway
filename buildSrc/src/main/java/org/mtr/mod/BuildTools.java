@@ -74,6 +74,22 @@ public class BuildTools {
 		CreatePlayerTeleportationStateAccessor.create(minecraftVersion, loader, mixinPath, "org.mtr.mixin");
 		CreatePlayerRendererOffsetMixin.create(minecraftVersion, loader, mixinPath, "org.mtr.mixin");
 		createRailNodeChunkMixin(mixinPath);
+		createSignalModelSelectorMixin(mixinPath);
+	}
+
+	private void createSignalModelSelectorMixin(Path mixinPath) throws IOException {
+		final boolean fabric = loader.equals("fabric");
+		final boolean legacy = majorVersion == 16;
+		final String selector = fabric ? "MultipartModelComponent" : "Selector";
+		final String stateManager = fabric ? "StateManager" : "StateDefinition";
+		final String source = IOUtils.toString(BuildTools.class.getResource("/SignalModelSelectorMixin.java.template"), StandardCharsets.UTF_8)
+				.replace("@selectorClass@", (fabric ? "net.minecraft.client.render.model.json." : "net.minecraft.client.renderer.block.model.multipart.") + selector)
+				.replace("@stateManagerClass@", (fabric || legacy ? "net.minecraft.state." : "net.minecraft.world.level.block.state.") + stateManager)
+				.replace("@blockClass@", fabric || legacy ? "net.minecraft.block.Block" : "net.minecraft.world.level.block.Block")
+				.replace("@blockStateClass@", fabric || legacy ? "net.minecraft.block.BlockState" : "net.minecraft.world.level.block.state.BlockState")
+				.replace("@selector@", selector)
+				.replace("@stateManager@", stateManager);
+		Files.writeString(mixinPath.resolve("SignalModelSelectorMixin.java"), source, StandardCharsets.UTF_8);
 	}
 
 	private void createRailNodeChunkMixin(Path mixinPath) throws IOException {

@@ -14,6 +14,7 @@ import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.client.VehicleRidingMovement;
 import org.mtr.mod.config.Config;
+import org.mtr.mod.resource.VehiclePreloader;
 import org.mtr.mod.data.ArrivalsCacheClient;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.entity.EntityRendering;
@@ -89,6 +90,7 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 			}
 			millisElapsed = 0;
 		} else {
+			VehiclePreloader.prepareBuffers(graphicsHolder);
 			millisElapsed = getMillisElapsed();
 			timerMillis += millisElapsed;
 

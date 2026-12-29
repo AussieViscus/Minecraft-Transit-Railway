@@ -48,11 +48,17 @@ def layers(family):
         pitch=curve(0, 0.50, 22, 0.55, 58, 0.968, 101, 1.35, 161, 1.67))
     use("wind", curve(0, 0, 13, 0, 34, 0.061, 68, 0.14, 108, 0.237, 160, 0.33),
         pitch=curve(0, 0.74, 75, 0.98, 160, 1.22))
-    shoe = dict(xtrap100=0.17, hcmt=0.172, siemens=0.185, comeng=0.245, vlocity=0.19)[family]
+    shoe = dict(xtrap100=0.17, hcmt=0.048, siemens=0.185, comeng=0.245, vlocity=0.19)[family]
     use("shoe", 0, 0, curve(0, 0, 0.9, shoe * 0.79, 2, shoe, 8, shoe * 0.82, 17, shoe * 0.43, 32, 0),
         pitch=curve(0, 1.16, 4, 1.03, 13, 0.96, 32, 0.91))
     if family != "vlocity":
-        use("gear", curve(0, 0, 4, 0.146, 13, 0.237, 36, 0.318, 65, 0.30, 115, 0.222),
+        drive = curve(0, 0, 4, 0.146, 13, 0.237, 36, 0.318, 65, 0.30, 115, 0.222)
+        if family == "hcmt":
+            # Let the gear case come in under the whine on the first
+            # application of power. Neither coast nor brake uses this gain.
+            drive = curve(0, .072, 1, .129, 4, .181, 9, .223, 13, .258, 18, .282,
+                          22, .287, 36, .318, 65, .30, 115, .222)
+        use("gear", drive,
             curve(0, 0, 14, 0.063, 53, 0.146, 115, 0.18), curve(0, 0, 7, 0.13, 22, 0.23, 45, 0.29, 110, 0.207),
             curve(0, 0.50, 11, 0.55, 39, 1.03, 71, 1.58, 116, 1.94))
     if family == "comeng":
@@ -93,29 +99,91 @@ def layers(family):
         use("fast", curve(0, 0, 36, 0, 50, 0.111, 69, 0.237, 115, 0.174), 0,
             curve(0, 0, 34, 0, 53, 0.12, 74, 0.19, 115, 0.15), curve(0, 0.52, 67, 1, 115, 1.68))
     elif family == "hcmt":
-        # First carrier, spread-spectrum band, then synchronous running.
-        # Regeneration sweeps back towards the low tone more gradually.
-        use("async", curve(0, 0.068, 1.5, 0.183, 6, 0.203, 12.8, 0.187, 14.1, 0.106, 14.9, 0),
-            0, curve(0, 0, 1.1, 0.058, 3.5, 0.149, 9, 0.168, 14.4, 0.136, 20, 0.064, 24.1, 0),
-            curve(0, 0.995, 11, 1.002, 15.2, 0.994),
-            brake_pitch=curve(0, 0.964, 7, 0.975, 12, 1.02, 20, 1.165, 24, 1.22))
-        use("scramble", curve(0, 0, 13, 0, 14.8, 0.144, 17, 0.167, 20, 0.153, 28, 0.098, 33, 0.069, 34.3, 0),
-            0, curve(0, 0, 15, 0, 20, 0.084, 23, 0.127, 28, 0.142, 35, 0.112, 37, 0),
-            curve(0, 0.82, 13.4, 0.822, 14.5, 0.909, 16.2, 1.057, 18.3, 1.074, 25, 0.982, 32, 0.894, 35, 0.845),
-            brake_pitch=curve(0, 0.75, 18, 0.816, 22, 0.958, 28, 0.953, 36, 0.913))
-        use("sideband", curve(0, 0, 13.7, 0, 14.9, 0.094, 20, 0.072, 27, 0.058, 32, 0.042, 36, 0),
-            0, curve(0, 0, 12, 0, 22, 0.067, 29, 0.084, 36, 0),
-            curve(0, 1.047, 14, 1.047, 21, 1.015, 30, 0.945, 36, 0.927))
-        use("sync", curve(0, 0, 9, 0, 18, 0.035, 27, 0.092, 33, 0.129, 35, 0.198, 42, 0.17, 46.5, 0.069, 51, 0),
-            0, curve(0, 0, 13, 0, 22, 0.052, 30, 0.103, 37.5, 0.209, 45, 0.169, 51, 0),
-            curve(0, 0.50, 17.2, 0.50, 34, 0.966, 43, 1.182, 51, 1.374))
-        use("fast", curve(0, 0, 39, 0, 45, 0.114, 48.4, 0.189, 67, 0.155, 75, 0.132, 86, 0.175, 130, 0.148),
-            0, curve(0, 0, 37, 0, 44, 0.096, 52, 0.193, 91, 0.197, 130, 0.181),
-            curve(0, 0.5, 38, 0.61, 47, 0.76, 72, 1.121, 86, 1.338, 130, 1.958))
-        # Dedicated ATO speed correction. The power column is the full
-        # envelope gain, gated by the train's shared automatic cruise state.
-        use("hold", curve(0, 0.061, 20, 0.066, 43, 0.071, 68, 0.082, 90, 0.078, 120, 0.072),
-            0, 0, curve(0, 0.5, 29, 0.5, 45, 0.703, 64, 1, 80, 1.25, 115, 1.795, 130, 1.98))
+        # The station recordings have a strong line at twice the switching
+        # frequency. Two more lines move away from it with electrical speed.
+        # Keep the loop rate fixed for the centre and detune only the sides.
+        carrier = 952.5
+        # Start clearly above idle, then make room for the rising motor
+        # orders before switching modes. The final tone only returns below
+        # 12 km/h on brake. TractionMix fades it out when the car stops.
+        launch = curve(0, .166, .75, .18, 2, .191, 4, .217, 7, .249, 10, .284,
+                       13, .311, 16, .341, 18.1, .362, 18.85, .33, 19.42, .174, 19.76, 0)
+        finish = curve(0, .17, 1.2, .202, 4, .226, 7, .249, 9.5, .266, 10.95, .27,
+                       11.42, .244, 11.8, .136, 12, 0)
+        use("async", launch, 0, finish)
+
+        # Direct torque control. A brief jump through 1.23 kHz into a much
+        # broader band, drifting lower even as the motor orders rise. Under
+        # braking the final dip happens before the return to fixed switching.
+        def hz(base, *pairs):
+            return tuple((v, f / base) for v, f in curve(*pairs))
+
+        use("scramble",
+            curve(0, 0, 18.6, 0, 19.2, .044, 19.68, .079, 20.16, .053, 20.38, .033, 20.91, .091,
+                  23.5, .097, 27, .085, 32, .075, 37, .055, 42, .036, 44.75, .026, 45.55, 0),
+            0, curve(0, 0, 11.1, 0, 11.7, .054, 12, .072, 18.85, .079, 21, .086, 26, .094,
+                     30, .084, 34, .076, 40, .068, 44, .057, 46.1, .044, 46.9, 0),
+            hz(1510, 19.2, 1210, 20.04, 1240, 20.44, 1558, 20.95, 1610, 23.7, 1584,
+               26.4, 1592, 29.8, 1548, 35, 1483, 42, 1363, 45.6, 1302),
+            brake_pitch=hz(1510, 11.2, 1018, 15, 1054, 18.3, 1086, 20.1, 1116, 21.7, 1220, 24.4, 1412,
+                           27.8, 1518, 30.0, 1443, 30.8, 1396, 32, 1526, 37, 1499,
+                           42.6, 1422, 45.8, 1410, 46.9, 1570))
+        use("sideband", curve(0, 0, 18.3, 0, 19.55, .051, 20.4, .059, 25, .061, 34, .041, 45.5, 0),
+            0, curve(0, 0, 11.1, 0, 11.75, .051, 12.2, .061, 18.94, .068, 23, .064, 31, .04, 46.9, 0),
+            hz(819, 19, 859, 24, 848, 33, 785, 39, 757, 46, 729),
+            brake_pitch=hz(819, 11.1, 882, 18, 858, 24, 841, 32, 796, 42, 748, 47, 739))
+
+        # Electrical frequency is estimated from the changing orders at the
+        # switch points. Allow a small slip in opposite directions under load.
+        def motor_rate(base, slip):
+            return curve((.5 * base - slip) / 1.11, .5, (2 * base - slip) / 1.11, 2)
+
+        # Let the lower motor orders build gradually under power. On
+        # approach, taper pitch towards the minimum rate over the last
+        # part of the sweep so it keeps descending down to the handoff.
+        use("sync", curve(0, 0, 2, .036, 7, .069, 13, .099, 17, .122, 19.62, .142, 21, .151, 26, .135, 32, .115,
+                          40, .12, 44.45, .128, 45.18, .09, 45.68, 0),
+            0, curve(0, 0, 10.94, 0, 11.77, .074, 12.17, .093, 18.95, .097, 22, .121, 32, .109, 43.2, .107,
+                     46.02, .098, 46.81, 0),
+            motor_rate(34, 1.15),
+            brake_pitch=curve(11.1, .5, 19, (1.11 * 19 - 1.24) / 34, (68 + 1.24) / 1.11, 2))
+        use("fast", curve(0, 0, 55, 0, 59, .039, 62.2, .078, 64.8, .145,
+                          67, .155, 75, .132, 86, .175, 130, .148),
+            0, curve(0, 0, 54, 0, 59, .064, 64, .15, 67, .19453846153846, 91, .197, 130, .181),
+            motor_rate(90, 1.15), brake_pitch=motor_rate(90, -1.24))
+
+        # Index 10 is still gated by the train's ATO clock. The central
+        # line changes register at the pulse transitions. The abrupt
+        # drops are safe here as a change of target cancels a pickup.
+        use("hold", curve(0, .122, 20, .184, 43, .209, 57, .241, 63.9, .262,
+                          64, .43, 80, .462, 90, .473, 120, .414),
+            0, 0, hz(540, 0, 952.5, 19.45, 952.5, 19.5, 858, 44.9, 732,
+                     45, 907, 49.45, 996, 49.5, 666, 63.9, 857, 64, 429, 80, 536, 160, 1069))
+
+        for key, sign in (("async_up", 1), ("async_down", -1)):
+            def split(table, gains):
+                return tuple((v, g * k) for (v, g), k in zip(table, gains, strict=True))
+
+            up = sign > 0
+            # Keep the pair soft where the three lines almost coincide.
+            # Strong unison voices cause deep cancellations at low speed.
+            use(key, split(launch, (.03, .056, .093, .145, .24, .31, .36, .42, .465, .48, .48, 0) if up else
+                           (.02, .04, .07, .105, .16, .22, .27, .315, .36, .37, .37, 0)),
+                0, split(finish, (.03, .055, .12, .18, .244, .276, .285, .285, 0) if up else
+                         (.02, .04, .08, .138, .183, .207, .215, .215, 0)),
+                hz(carrier, 0, carrier + sign * 1.35, 19.72, carrier + sign * 22.4),
+                brake_pitch=hz(carrier, 0, carrier + sign * .45, 5, carrier + sign * 4.86,
+                               18.91, carrier + sign * 19.1))
+
+        use("pulse9", curve(0, 0, 44.4, 0, 45.1, .111, 45.68, .16, 49, .165,
+                            52.4, .149, 53.35, .116, 54.02, 0),
+            0, curve(0, 0, 45.9, 0, 46.8, .147, 51, .151, 56.7, .137, 57.9, 0),
+            motor_rate(52, 1.15), brake_pitch=motor_rate(52, -1.24))
+        use("pulse5", curve(0, 0, 52.7, 0, 53.42, .105, 54.06, .13, 58, .129,
+                            61.92, .115, 63.6, .052, 66.2, 0),
+            0, curve(0, 0, 56.66, 0, 57.92, .128, 61.82, .124, 64.78, .091, 67, 0),
+            motor_rate(64, 1.15), brake_pitch=motor_rate(64, -1.24))
+
     elif family == "vlocity":
         # Rolling off the hydraulic converter into two coupling ranges.
         # A separate unloaded bank lets the engine fall back as power eases.

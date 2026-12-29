@@ -1,6 +1,12 @@
 # Victorian trains resource pack
 
-For the **Junctions** release with five fleet sound profiles, HCMT automatic cruise sounds, crossover wiring and shorter gantries, see the [installation and build guide](JUNCTIONS.md). The complete pack is `resourcepacksforgpt/MTR_VicTrains_RP-Junctions.zip`.
+Use **[VicTrains Balance](BALANCE.md)** for the updated HCMT, Siemens Nexas, Comeng and X'Trapolis 100 sounds. Enable `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` with the existing Yard mod. The [offline player](../../build/release/VicTrains-Balance/index.html) compares Balance with [Clarity](CLARITY.md), including the individual sound files and uncompressed sources.
+
+**[VicTrains Yard](YARD.md)** introduced faster loading for all five detailed fleets. The matching Fabric and Forge builds and the in-game performance comparison are in `build/release/VicTrains-Yard`.
+
+For **Junctions 2**, see the [installation and wiring guide](JUNCTIONS-2.md). That build introduced the 2,048-block crossover search, left and right rail selection, manual 3- and 4-track gantries and updated HCMT sounds. Use `resourcepacksforgpt/MTR_VicTrains_RP-Junctions-2.zip` and the matching mod from `build/release/Junctions-2`.
+
+For the previous **Junctions** release with five fleet sound profiles, HCMT automatic cruise sounds, crossover wiring and shorter gantries, see the [installation and build guide](JUNCTIONS.md). The complete pack is `resourcepacksforgpt/MTR_VicTrains_RP-Junctions.zip`.
 
 For the new seven-car **HCMT Metro Tunnel edition**, see [HCMT installation, research and build notes](HCMT.md). The instructions below describe the original VicTrains pack and its VLocity build.
 

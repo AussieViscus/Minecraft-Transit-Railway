@@ -46,25 +46,37 @@ public final class OverheadMesh {
 		return span(support, other, support.connections(other));
 	}
 
-	public static OverheadMesh span(OverheadSupport support, OverheadSupport other, int lanes) {
+	public static OverheadMesh span(OverheadSupport support, OverheadSupport other, long lanes) {
 		return span(support, other, lanes, Collections.emptyMap(), 0, 0);
 	}
 
-	public static OverheadMesh span(OverheadSupport support, OverheadSupport other, int lanes, Map<Integer, OverheadWire> wires, int hanging, int otherHanging) {
+	public static OverheadMesh span(OverheadSupport support, OverheadSupport other, long lanes, Map<Long, OverheadWire> wires, int hanging, int otherHanging) {
 		return span(support, other, lanes, wires, hanging, otherHanging, Collections.emptyMap(), Collections.emptyMap());
 	}
 
-	public static OverheadMesh span(OverheadSupport support, OverheadSupport other, int lanes, Map<Integer, OverheadWire> wires, int hanging, int otherHanging,
+	public static OverheadMesh span(OverheadSupport support, OverheadSupport other, long lanes, Map<Long, OverheadWire> wires, int hanging, int otherHanging,
 			Map<Integer, OverheadContact> arms, Map<Integer, OverheadContact> otherArms) {
 		final Builder b = new Builder(support, false);
 		if (support.kind.isWired() && other.kind.isWired()) {
-			for (int first = 0; first < 4; first++) {
+			// One feeder on each verge of the connected group, even on a
+			// three-to-four track transition. Inner tracks get the contact
+			// wire and messenger without duplicate coincident feeders.
+			int low = SLOTS, high = -1;
+			for (int i = 0; i < support.kind.lanes; i++) for (int j = 0; j < other.kind.lanes; j++) {
+				final long bit = lanePair(i, j);
+				if ((lanes & bit) != 0 && !wires.getOrDefault(bit, OverheadWire.STRAIGHT).branch) {
+					low = Math.min(low, i);
+					high = Math.max(high, i);
+				}
+			}
+			for (int first = 0; first < support.kind.limit(); first++) {
 				if (!available(support, first, arms)) continue;
-				for (int second = 0; second < 4; second++) {
-					final int bit = lanePair(first, second);
+				for (int second = 0; second < other.kind.limit(); second++) {
+					final long bit = lanePair(first, second);
 					if ((lanes & bit) == 0 || !available(other, second, otherArms)) continue;
 					b.span(other, first, second, wires.getOrDefault(bit, OverheadWire.STRAIGHT), hanging, otherHanging,
-							first < 2 ? support.wire(first) : arms.get(first).point, second < 2 ? other.wire(second) : otherArms.get(second).point);
+							first < support.kind.lanes ? support.wire(first) : arms.get(first).point,
+							second < other.kind.lanes ? other.wire(second) : otherArms.get(second).point, low, high);
 				}
 			}
 		}
@@ -72,7 +84,7 @@ public final class OverheadMesh {
 	}
 
 	private static boolean available(OverheadSupport support, int lane, Map<Integer, OverheadContact> arms) {
-		if (lane < 2) return lane == 0 || support.kind.paired();
+		if (lane < support.kind.firstArm()) return lane < support.kind.lanes;
 		return arms.containsKey(lane) && arms.get(lane).fits(support);
 	}
 
@@ -246,26 +258,31 @@ public final class OverheadMesh {
 			final boolean centre = support.kind == Kind.CENTRE;
 			final double beam = support.beamHeight - grade;
 			final double top = gantry ? beam + 0.97 : support.mastTop();
-			final double pole = gantry ? dropColumn(arms) : 0;
+			final double pole = gantry ? dropColumn(support.drop(0), arms) : 0;
+			final double farPole = support.kind.tracks > 2 ? dropColumn(support.drop(2), arms) : pole;
 			mast(0, top, support.kind == Kind.RIGHT ? 1 : -1, gantry);
 			if (gantry) {
 				mast(support.width(), top, 1, true);
-				portal(beam, topMounts, pole);
+				portal(beam, topMounts);
+				if (support.kind.isWired()) {
+					suspension(beam, pole);
+					if (support.kind.tracks > 2) suspension(beam, farPole);
+				}
 			}
 			if (!support.kind.isWired()) return;
-			for (int lane = 0; lane < (support.kind.paired() ? 2 : 1); lane++) {
+			for (int lane = 0; lane < support.kind.lanes; lane++) {
 				final double arm = support.across(lane);
-				cantilever(pole, arm, support.messengerOffset(lane, hanging), support.level(lane), lane == 0 || Math.abs(support.rise) > 0.001);
+				cantilever(lane < 2 ? pole : farPole, arm, support.messengerOffset(lane, hanging), support.level(lane), lane % 2 == 0 || Math.abs(support.rise) > 0.001);
+				if (lane != 0 && lane != support.kind.lanes - 1) continue;
 				final double fx = support.feederOffset(lane);
-				feeder(gantry && lane == 1 ? support.width() : 0, fx, centre);
+				feeder(gantry && lane > 0 ? support.width() : 0, fx, centre);
 			}
 			for (OverheadContact arm : arms.values()) if (arm.fits(support)) registration(arm, beam, gantry);
 		}
 
 		/** Keep the central steel drop clear of a diagonal messenger
 		 * passing under the middle of a portal. Only its seat moves. */
-		private double dropColumn(Map<Integer, OverheadContact> arms) {
-			final double centre = support.railMidpoint();
+		private double dropColumn(double centre, Map<Integer, OverheadContact> arms) {
 			if (arms.isEmpty()) return centre;
 			double best = centre, score = -1;
 			for (double offset : new double[]{0, -0.87, 0.87, -1.27, 1.27}) {
@@ -477,7 +494,7 @@ public final class OverheadMesh {
 		/** Warren truss, end haunches, service deck, handrails and suspended
 		 * central headspan. The overhead stays at the same rail datum on
 		 * the original and shorter portals. */
-		private void portal(double y, long topMounts, double column) {
+		private void portal(double y, long topMounts) {
 			final double width = support.width();
 			final double x = width / 2;
 			final int bays = Math.max(12, 2 * (int) Math.round(width / 2));
@@ -506,8 +523,9 @@ public final class OverheadMesh {
 				sleeve(at, y - 1.258, 0.34);
 				box(BRACKET, at, y + 0.48, 0, 0.42, 0.86, 0.449);
 			}
-			// The centre dropper and its braces carry the overhead, not the truss.
-			if (!support.kind.isWired()) return;
+		}
+
+		private void suspension(double y, double column) {
 			column(column, CONTACT + 0.053, y + 0.92, 0.265);
 			box(BRACKET, column, y - 0.051, 0, 0.476, 0.113, 0.74);
 			for (int sign : new int[]{-1, 1}) {
@@ -554,7 +572,7 @@ public final class OverheadMesh {
 			bar(material, a, b, size, size);
 		}
 
-		private void span(OverheadSupport other, int first, int second, OverheadWire wire, int hanging, int otherHanging, Vector start, Vector end) {
+		private void span(OverheadSupport other, int first, int second, OverheadWire wire, int hanging, int otherHanging, Vector start, Vector end, int low, int high) {
 			final int last = wire.size() + 1;
 			final Vector[] path = new Vector[last + 1];
 			final double[] distance = new double[path.length];
@@ -580,8 +598,10 @@ public final class OverheadMesh {
 			}
 			final int bays = Math.max(1, (int) Math.round(length / 4));
 			final double sag = Math.min(0.51, 0.335 * Math.pow(length / OverheadLayout.SPAN, 2));
-			final Vector fa = sub(support.feeder(first), origin);
-			final Vector fb = sub(other.feeder(second), origin);
+			final boolean outerRun = !wire.branch && (first == low || first == high);
+			final boolean reversed = support.dx * other.dx + support.dz * other.dz < 0;
+			final Vector fa = sub(support.feeder(low == high ? first : first == low ? 0 : support.kind.lanes - 1), origin);
+			final Vector fb = sub(other.feeder(low == high ? second : (first == low) != reversed ? 0 : other.kind.lanes - 1), origin);
 			final Vector left = swing(support, first, hanging);
 			final Vector right = swing(other, second, otherHanging);
 			final double transition = Math.min(4, length / 2);
@@ -600,7 +620,7 @@ public final class OverheadMesh {
 				final Vector nextUpper = lower.add(0, MESSENGER - CONTACT - drop, 0)
 						.add(times(left, Math.max(0, 1 - at / transition))).add(times(right, Math.max(0, 1 - (length - at) / transition)));
 				thin(WIRE, upper, nextUpper, 0.033);
-				if (!wire.branch && first < 2 && second < 2) {
+				if (outerRun) {
 					final Vector nextOuter = fa.add(times(sub(fb, fa), t)).add(0, -drop * 0.72, 0);
 					thin(CABLE, outer, nextOuter, 0.024);
 					outer = nextOuter;

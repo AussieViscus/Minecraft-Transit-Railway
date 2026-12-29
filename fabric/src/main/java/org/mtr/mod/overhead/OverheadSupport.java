@@ -29,22 +29,39 @@ public final class OverheadSupport {
 	public static final int MAX_LINK = 64;
 	public static final int MAX_NEIGHBOURS = 8;
 
+	// Four through tracks and up to two extra turnout arms per truss.
+	public static final int SLOTS = 6;
+
 	public enum Kind {
-		LEFT, RIGHT, CENTRE, GANTRY, REGIONAL;
+		LEFT(1, true), RIGHT(1, true), CENTRE(2, true), GANTRY(2, true), REGIONAL(2, false),
+		GANTRY_3(3, true), GANTRY_4(4, true), REGIONAL_3(3, false), REGIONAL_4(4, false);
 
 		public final String id = "vr_overhead_" + name().toLowerCase(Locale.ROOT);
+		public final int tracks, lanes;
+
+		Kind(int tracks, boolean powered) {
+			this.tracks = tracks;
+			lanes = powered ? tracks : 0;
+		}
 
 		public boolean isGantry() {
-			return this == GANTRY || this == REGIONAL;
+			return tracks > 1 && this != CENTRE;
 		}
 
 		public boolean isWired() {
-			return this != REGIONAL;
+			return lanes > 0;
 		}
 
-		/** Two independent contact wires, regardless of the shape of the support. */
 		public boolean paired() {
-			return this == CENTRE || this == GANTRY;
+			return lanes >= 2;
+		}
+
+		public int firstArm() {
+			return Math.max(2, lanes);
+		}
+
+		public int limit() {
+			return firstArm() + (isGantry() ? 2 : 1);
 		}
 	}
 
@@ -84,7 +101,7 @@ public final class OverheadSupport {
 
 	public OverheadSupport(Kind kind, Vector foot, double dx, double dz, double spacing, double rise, double shift0, double shift1, int beamHeight, double reach, double farReach) {
 		this.kind = kind;
-		this.reach = kind == Kind.CENTRE || !kind.isWired() || reach == 0 ? OFFSET : reach;
+		this.reach = kind == Kind.CENTRE || !kind.isWired() || kind.tracks > 2 || reach == 0 ? OFFSET : reach;
 		this.farReach = kind == Kind.GANTRY && farReach != 0 ? farReach : this.reach;
 		this.beamHeight = kind.isGantry() && beamHeight == LEGACY_BEAM ? LEGACY_BEAM : BEAM;
 		this.shift0 = shift0;
@@ -121,11 +138,11 @@ public final class OverheadSupport {
 	}
 
 	public double width() {
-		return spacing + reach + farReach;
+		return (Math.max(2, kind.tracks) - 1) * spacing + reach + farReach;
 	}
 
 	double railMidpoint() {
-		return reach + spacing / 2;
+		return reach + (kind.tracks - 1) * spacing / 2;
 	}
 
 	/** A neighbouring single might already use this median foot. */
@@ -161,26 +178,26 @@ public final class OverheadSupport {
 	}
 
 	public double shift(int lane) {
-		return lane == 0 ? shift0 : shift1;
+		return lane == 0 ? shift0 : lane == 1 ? shift1 : 0;
 	}
 
 	private double centre(int lane) {
 		switch (kind) {
 			case CENTRE: return (lane == 0 ? -0.5 : 0.5) * spacing;
-			case GANTRY: return reach + lane * spacing;
+			case GANTRY: case GANTRY_3: case GANTRY_4: return reach + lane * spacing;
 			case RIGHT: return -reach;
 			default: return reach;
 		}
 	}
 
 	public double level(int lane) {
-		return kind.paired() ? (lane == 0 ? -0.5 : 0.5) * rise : 0;
+		return kind.paired() ? (lane / (kind.lanes - 1D) - 0.5) * rise : 0;
 	}
 
 	public double feederOffset(int lane) {
 		switch (kind) {
 			case CENTRE: return lane == 0 ? -0.63 : 0.63;
-			case GANTRY: return lane == 0 ? -0.63 : width() + 0.63;
+			case GANTRY: case GANTRY_3: case GANTRY_4: return lane * 2 < kind.lanes ? -0.63 : width() + 0.63;
 			case RIGHT: return 0.63;
 			default: return -0.63;
 		}
@@ -199,12 +216,12 @@ public final class OverheadSupport {
 	 * messenger seat. Swing that seat inboard at this socket only, keeping
 	 * the registration clamp directly over the track. */
 	public int hangingLanes(long sockets) {
-		if (kind != Kind.GANTRY || sockets == 0 || beamHeight != BEAM) return 0;
+		if (!kind.isGantry() || !kind.isWired() || sockets == 0 || beamHeight != BEAM) return 0;
 		int mask = 0;
 		for (Position cell : beamCells()) {
 			if ((sockets & 1) != 0) {
 				final double x = (cell.getX() + 0.5 - foot.x) * dx + (cell.getZ() + 0.5 - foot.z) * dz;
-				for (int lane = 0; lane < 2; lane++) {
+				for (int lane = 0; lane < kind.lanes; lane++) {
 					if (Math.abs(x - across(lane)) < 0.95) mask |= 1 << lane;
 				}
 			}
@@ -216,80 +233,92 @@ public final class OverheadSupport {
 
 	double messengerOffset(int lane, int hanging) {
 		if ((hanging & (1 << lane)) == 0) return 0;
-		final double arm = railMidpoint() - across(lane);
+		final double arm = drop(lane) - across(lane);
 		return Math.copySign(Math.min(1.28, Math.abs(arm) * 0.52), arm);
+	}
+
+	/** Pair adjacent cantilevers. A third track has its own one-sided
+	 * suspension instead of a steel column above the centre rail. */
+	double drop(int lane) {
+		if (kind.tracks <= 2) return railMidpoint();
+		final int left = lane < 2 ? 0 : kind.tracks - 2;
+		return reach + (left + 0.5) * spacing;
 	}
 
 	public Vector feeder(int lane) {
 		return point(feederOffset(lane), FEEDER, 0);
 	}
 
-	/** Connect the closest physical lanes, independent of which way either
-	 * block was placed. This also permits a change of support type mid-run. */
-	public int connections(OverheadSupport other) {
+	/** Match a narrower portal to the nearest consecutive lanes of the
+	 * wider one. Use the mean normal so that the outside rail stays on its
+	 * own side around bends. Opposite placement reverses the order. */
+	public long connections(OverheadSupport other) {
 		if (!kind.isWired() || !other.kind.isWired()) return 0;
-		final boolean two = kind.paired();
-		final boolean both = two && other.kind.paired();
-		int a = 0;
-		int b = 0;
-		if (both) {
-			b = dx * other.dx + dz * other.dz < 0 ? 1 : 0;
-		} else if (two) {
-			a = nearest(other);
-		} else if (other.kind.paired()) {
-			b = other.nearest(this);
+		if (kind.lanes < other.kind.lanes) return reverseLanes(other.connections(this));
+		final boolean flip = dx * other.dx + dz * other.dz < 0;
+		int offset = 0;
+		if (kind.lanes > other.kind.lanes) {
+			final double nx = dx + (flip ? -other.dx : other.dx), nz = dz + (flip ? -other.dz : other.dz);
+			final Vector target = Vector.getAverage(other.alignment(0), other.alignment(other.kind.lanes - 1));
+			double best = Double.POSITIVE_INFINITY;
+			for (int i = 0; i <= kind.lanes - other.kind.lanes; i++) {
+				final Vector mid = Vector.getAverage(alignment(i), alignment(i + other.kind.lanes - 1));
+				final double cost = Math.abs((target.x - mid.x) * nx + (target.z - mid.z) * nz);
+				if (cost < best) {
+					best = cost;
+					offset = i;
+				}
+			}
 		}
-		return lanePair(a, b) | (both ? lanePair(1, 1 - b) : 0);
+		long result = 0;
+		for (int i = 0; i < other.kind.lanes; i++) {
+			result |= lanePair(i + offset, flip ? other.kind.lanes - i - 1 : i);
+		}
+		return result;
 	}
 
-	/** A manual link uses all matching lanes. A survey can select just one
-	 * route between two existing portals. The four low bits hold the lane
-	 * pairs 0 to 0, 0 to 1, 1 to 0 and 1 to 1 in that order. */
-	public static int lanePair(int first, int second) {
-		// Four 2x2 tiles. The original through lanes still occupy bits 0-3.
-		// Slots 2 and 3 are reserved for surveyed turnout registrations.
-		return 1 << ((first & 2) * 4 + (second & 2) * 2 + 2 * (first & 1) + (second & 1));
+	/** Preserve the original four 2x2 tiles in bits 0..15. The remaining
+	 * bits hold two 2x4 strips and a final 2x2 tile for extra arms. */
+	public static long lanePair(int first, int second) {
+		if (first < 0 || first >= SLOTS || second < 0 || second >= SLOTS) throw new IllegalArgumentException("Invalid overhead lane");
+		if (first >= 4 && second >= 4) return 1L << (32 + (first - 4) * 2 + second - 4);
+		if (first >= 4) return 1L << (16 + (first - 4) * 4 + second);
+		if (second >= 4) return 1L << (24 + (second - 4) * 4 + first);
+		return 1L << ((first & 2) * 4 + (second & 2) * 2 + 2 * (first & 1) + (second & 1));
 	}
 
 	public int laneAt(Vector point) {
-		return kind.paired() && wire(1).distanceTo(point) < wire(0).distanceTo(point) ? 1 : 0;
+		int nearest = 0;
+		for (int i = 1; i < kind.lanes; i++) {
+			if (wire(i).distanceTo(point) < wire(nearest).distanceTo(point)) nearest = i;
+		}
+		return nearest;
 	}
 
-	public static int reverseLanes(int lanes) {
-		final int flipped = (lanes & 0x9999) | (lanes & 0x2222) << 1 | (lanes & 0x4444) >> 1;
-		return (flipped & 0xF00F) | (flipped & 0x00F0) << 4 | (flipped & 0x0F00) >> 4;
+	public static long reverseLanes(long lanes) {
+		final long flipped = (lanes & 0x9999) | (lanes & 0x2222) << 1 | (lanes & 0x4444) >> 1;
+		return (flipped & 0xF00F) | (flipped & 0x00F0) << 4 | (flipped & 0x0F00) >> 4 |
+				(lanes & 0x00FF0000L) << 8 | (lanes & 0xFF000000L) >> 8 |
+				(lanes & 0x900000000L) | (lanes & 0x200000000L) << 1 | (lanes & 0x400000000L) >> 1;
 	}
 
 	public void connections(OverheadSupport other, Connection visitor) {
 		connections(other, connections(other), visitor);
 	}
 
-	public void connections(OverheadSupport other, int lanes, Connection visitor) {
-		if (!kind.isWired() || !other.kind.isWired()) return;
-		for (int a = 0; a <= (kind.paired() ? 1 : 0); a++) {
-			for (int b = 0; b <= (other.kind.paired() ? 1 : 0); b++) {
+	public void connections(OverheadSupport other, long lanes, Connection visitor) {
+		for (int a = 0; a < kind.lanes; a++) {
+			for (int b = 0; b < other.kind.lanes; b++) {
 				if ((lanes & lanePair(a, b)) != 0) visitor.accept(a, b);
 			}
 		}
 	}
 
-	private int nearest(OverheadSupport single) {
-		// On a bend the inside lane can be closer in straight-line distance
-		// even though the wire is over the outside track. Measure across the
-		// chord using both support headings, including a reversed placement.
-		final Vector point = single.alignment(0);
-		final Vector middle = Vector.getAverage(alignment(0), alignment(1));
-		final double sign = dx * single.dx + dz * single.dz < 0 ? -1 : 1;
-		final double x = dx + sign * single.dx;
-		final double z = dz + sign * single.dz;
-		return (point.x - middle.x) * x + (point.z - middle.z) * z > 0 ? 1 : 0;
-	}
-
 	public boolean matches(OverheadSupport other) {
-		if (kind.paired() != other.kind.paired() || kind.isGantry() != other.kind.isGantry() || !block.equals(other.block)) return false;
+		if (kind.tracks != other.kind.tracks || kind.isWired() != other.kind.isWired() || kind.isGantry() != other.kind.isGantry() || !block.equals(other.block)) return false;
 		final boolean flip = dx * other.dx + dz * other.dz < 0 && kind.paired();
-		return (!kind.isGantry() || Math.abs(width() - other.width()) < 0.06) && foot.distanceTo(other.foot) < 0.06 && wire(0).distanceTo(other.wire(flip ? 1 : 0)) < 0.06 &&
-				(!kind.paired() || wire(1).distanceTo(other.wire(flip ? 0 : 1)) < 0.06);
+		return (!kind.isGantry() || Math.abs(width() - other.width()) < 0.06) && foot.distanceTo(other.foot) < 0.06 && wire(0).distanceTo(other.wire(flip ? kind.lanes - 1 : 0)) < 0.06 &&
+				(!kind.paired() || wire(1).distanceTo(other.wire(flip ? kind.lanes - 2 : 1)) < 0.06);
 	}
 
 	/** One placed item owns all of these hit targets. Every invisible section

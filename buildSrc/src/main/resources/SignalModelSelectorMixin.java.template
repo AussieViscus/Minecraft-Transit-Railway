@@ -1,0 +1,45 @@
+package org.mtr.mixin;
+
+import @selectorClass@;
+import @blockClass@;
+import @blockStateClass@;
+import @stateManagerClass@;
+import org.mtr.mod.block.BlockVictorianSignal;
+import org.mtr.mod.block.BlockVictorianSignalExtension;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.AbstractMap;
+import java.util.Map;
+import java.util.function.Predicate;
+
+/**
+ * A multipart selector depends on its state definition, not on the state
+ * being tested. Vanilla can compile that same predicate for every rotation,
+ * power and pole combination. The owning selector dies with its resource load.
+ */
+@Mixin(@selector@.class)
+public abstract class SignalModelSelectorMixin {
+
+	@Unique
+	private volatile Map.Entry<@stateManager@<Block, BlockState>, Predicate<BlockState>> mtr$signalPredicate;
+
+	@Inject(method = "getPredicate", at = @At("HEAD"), cancellable = true, require = 0)
+	private void mtr$reuseSignalPredicate(@stateManager@<Block, BlockState> states, CallbackInfoReturnable<Predicate<BlockState>> callback) {
+		final Map.Entry<@stateManager@<Block, BlockState>, Predicate<BlockState>> entry = mtr$signalPredicate;
+		if (entry != null && entry.getKey() == states) {
+			callback.setReturnValue(entry.getValue());
+		}
+	}
+
+	@Inject(method = "getPredicate", at = @At("RETURN"), require = 0)
+	private void mtr$rememberSignalPredicate(@stateManager@<Block, BlockState> states, CallbackInfoReturnable<Predicate<BlockState>> callback) {
+		final Block block = states.getOwner();
+		if (block instanceof BlockVictorianSignal || block instanceof BlockVictorianSignalExtension) {
+			mtr$signalPredicate = new AbstractMap.SimpleImmutableEntry<>(states, callback.getReturnValue());
+		}
+	}
+}

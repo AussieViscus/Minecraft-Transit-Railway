@@ -11,6 +11,7 @@ public final class CachedResource<T> {
 	private T data;
 	private long expiry;
 	private boolean tracked;
+	private boolean retained;
 
 	private final Supplier<T> dataSupplier;
 	private final long lifespan;
@@ -33,7 +34,7 @@ public final class CachedResource<T> {
 
 	@Nullable
 	public T getData(boolean force) {
-		if (canFetch(force)) {
+		if (!retained && canFetch(force)) {
 			final long currentMillis = System.currentTimeMillis();
 			if (data == null || currentMillis > expiry) {
 				data = dataSupplier.get();
@@ -53,12 +54,21 @@ public final class CachedResource<T> {
 		return data;
 	}
 
+	/** Retain a completed value only for the lifetime of its current pack. */
+	void retainUntilReload() {
+		if (data != null) {
+			retained = true;
+			expiry = Long.MAX_VALUE;
+		}
+	}
+
 	static boolean canFetch(boolean force) {
 		return force || canFetchCache;
 	}
 
 	private void expire() {
 		data = null;
+		retained = false;
 		tracked = false;
 		if (onExpire != null) {
 			onExpire.run();

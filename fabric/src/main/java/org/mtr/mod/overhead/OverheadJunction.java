@@ -19,7 +19,11 @@ import static org.mtr.mod.overhead.OverheadSupport.*;
  * 20 m survey outside points, then span the fouled area from safe feet.
  * Nothing in this class reads blocks or modifies the railway graph. */
 final class OverheadJunction {
-	private static final double MAX_OPEN = 50;
+	static final double MAX_OPEN = 50;
+	// Older versions divided short turnouts into equal bays. Beyond
+	// this length they built only the two through roads at normal 20 m
+	// intervals. Match those feet on upgrade, including the short tail.
+	private static final double LEGACY_EQUAL_BAYS = 144;
 	private static final double EPS = 0.02;
 	private final OverheadPath track;
 	@Nullable private final OverheadPath adjacent;
@@ -86,7 +90,7 @@ final class OverheadJunction {
 				if (shortReverse(edge, edge) || b && entry != null && shortReverse(entry, edge)) tooTight = true;
 				if (b && entry != null) {
 					// Include a long connector between two selected switch legs.
-					if (entry != edge && end - entry.previous.distance <= 144) turnouts.add(new Range(entry.previous.distance, end));
+					if (entry != edge && end - entry.previous.distance <= OverheadPath.MAX_DISTANCE) turnouts.add(new Range(entry.previous.distance, end));
 					entry = null;
 				}
 				// A split S-curve often has a short connector at its midpoint.
@@ -107,6 +111,13 @@ final class OverheadJunction {
 		return false;
 	}
 
+	/** Look at connectivity at both ends. On a shallow return the adjacent
+	 * rail can end at another node before there is measurable divergence. */
+	static boolean switchEnds(Map<Position, ? extends Map<Position, Rail>> graph, OverheadPath path) {
+		final Edge first = path.edges.get(0), last = path.edges.get(path.edges.size() - 1);
+		return switchAt(graph, first.previous.pos, first.rail) && switchAt(graph, last.pos, last.rail);
+	}
+
 	static boolean diverges(Map<Position, ? extends Map<Position, Rail>> graph, OverheadPath path) {
 		for (Edge edge : path.edges) if (turns(graph, edge)) return true;
 		return false;
@@ -122,7 +133,7 @@ final class OverheadJunction {
 				for (double d = Math.min(18, length); ; d = Math.min(length, d + 12)) {
 					final double difference = deviation(edge.rail, node, heading, d) - deviation(other, node, heading, d);
 					if (difference > 0.05) return true;
-					if (difference < -0.05 || d >= length || d >= 144) break;
+					if (difference < -0.05 || d >= length || d >= OverheadPath.MAX_DISTANCE) break;
 				}
 			}
 		}
@@ -137,9 +148,13 @@ final class OverheadJunction {
 	@Nullable
 	private static OverheadPath crossing(Map<Position, ? extends Map<Position, Rail>> graph, Edge edge,
 			Map<Position, Double> first, Map<Position, Double> second) {
-		for (int i = 0; i < 32 && edge.distance <= 144; i++) {
+		// The joining curve may be slightly longer than a 2,048 m through
+		// road. Keep the distance and traversal budgets independent, and
+		// stop immediately on a cycle or an ambiguous choice.
+		final Set<Position> seen = new HashSet<>();
+		for (int i = 0; i < OverheadPath.MAX_VISITS && edge.distance <= OverheadPath.CROSSING_DISTANCE; i++) {
 			if (second.containsKey(edge.pos)) return new OverheadPath(edge);
-			if (first.containsKey(edge.pos)) break;
+			if (first.containsKey(edge.pos) || !seen.add(edge.pos)) break;
 			final Map<Position, Rail> exits = graph.get(edge.pos);
 			if (exits == null) break;
 			final Angle heading = edge.rail.getStartAngle(edge.pos).getOpposite();
@@ -213,7 +228,9 @@ final class OverheadJunction {
 
 	boolean sharedBay(double start, double length, Mode mode) {
 		if (mode != Mode.GANTRY && mode != Mode.OUTSIDE) return false;
-		for (Crossover crossing : diagonals) if (crossing.range.inside(start + length / 2)) return true;
+		for (Crossover crossing : diagonals) {
+			if (crossing.path.length <= LEGACY_EQUAL_BAYS && crossing.range.inside(start + length / 2)) return true;
+		}
 		return false;
 	}
 

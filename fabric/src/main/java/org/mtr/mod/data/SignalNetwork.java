@@ -98,7 +98,7 @@ public final class SignalNetwork {
 	/** The simulation thread owns the rail graph. Only return a detached
 	 * placement plan to the server thread. */
 	public OverheadLayout.Plan planOverhead(Position from, Position to, OverheadSupport.Mode mode, boolean right, float yaw) {
-		return OverheadLayout.plan(simulator.positionsToRail, from, to, mode, right, yaw);
+		return OverheadLayout.select(simulator.positionsToRail, from, to, mode, right, yaw);
 	}
 
 	public void run(Runnable task) {

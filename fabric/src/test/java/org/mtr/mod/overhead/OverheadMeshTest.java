@@ -11,7 +11,7 @@ class OverheadMeshTest {
 	private static final Position ORIGIN = new Position(0, 0, 0);
 
 	private static OverheadSupport post(Kind kind, int z, boolean reverse) {
-		final int x = kind == Kind.CENTRE ? 3 : kind == Kind.RIGHT || reverse && kind.isGantry() ? 9 : -3;
+		final int x = kind == Kind.CENTRE ? 3 : kind == Kind.RIGHT ? 9 : reverse && kind.isGantry() ? kind.tracks * 6 - 3 : -3;
 		return OverheadSupport.manual(kind, ORIGIN.offset(x, 0, z), reverse ? 0 : 180);
 	}
 
@@ -26,7 +26,7 @@ class OverheadMeshTest {
 				for (boolean reverse : new boolean[]{false, true}) {
 					final OverheadSupport first = post(a, 0, false);
 					final OverheadSupport second = post(b, -20, (b.paired() || b.isGantry()) && reverse);
-					if (a == Kind.REGIONAL || b == Kind.REGIONAL) {
+					if (!a.isWired() || !b.isWired()) {
 						assertEquals(0, first.connections(second));
 						assertEquals(0, validate(OverheadMesh.span(first, second)));
 						// A stale link mask must not bypass the lack of attachments.
@@ -46,10 +46,10 @@ class OverheadMeshTest {
 							if (tile == 6 || tile == 10) assertTrue(v[i + 1] > OverheadSupport.CONTACT + 0.8);
 						}
 					});
-					final int tracks = a.paired() && b.paired() ? 2 : 1;
+					final int tracks = Math.min(a.lanes, b.lanes);
 					assertEquals(6 * tracks, counts[7]);
 					assertEquals(60 * tracks, counts[6]);
-					assertEquals(60 * tracks, counts[10]);
+					assertEquals(60 * Math.min(2, tracks), counts[10]);
 					assertEquals(24 * tracks, counts[8]);
 				}
 			}
@@ -102,7 +102,7 @@ class OverheadMeshTest {
 		final OverheadSupport second = post(Kind.GANTRY, -20, true);
 		for (int lane = 0; lane < 2; lane++) {
 			final int other = 1 - lane;
-			final int mask = OverheadSupport.lanePair(lane, other);
+			final long mask = OverheadSupport.lanePair(lane, other);
 			assertEquals(OverheadSupport.lanePair(other, lane), OverheadSupport.reverseLanes(mask));
 			assertEquals(mask, OverheadSupport.reverseLanes(OverheadSupport.reverseLanes(mask)));
 			assertEquals(lane, first.laneAt(second.wire(other)));
@@ -247,7 +247,7 @@ class OverheadMeshTest {
 					signs[face]++;
 				}
 			});
-			assertEquals(kind == Kind.REGIONAL ? 0 : kind == Kind.GANTRY ? 4 : 2, signs[4]);
+			assertEquals(!kind.isWired() ? 0 : kind.isGantry() ? 4 : 2, signs[4]);
 			assertEquals(signs[4], signs[5]);
 		}
 	}

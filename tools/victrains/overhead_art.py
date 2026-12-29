@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2] / "fabric/src/main/resources"
 ART = ROOT / "assets/mtr"
 LOOT = ROOT.parent / "loot_table_templates/mtr"
-SKINS = ["left", "right", "centre", "gantry", "regional", "section"]
+SKINS = ["left", "right", "centre", "gantry", "regional", "gantry_3", "gantry_4", "regional_3", "regional_4", "section"]
 PREFIX = "vr_overhead_"
 
 
@@ -71,7 +71,7 @@ def item(kind, selected=False):
         line([(x - 1, y + 1), (x - 1, 27)], zinc)
         d.rectangle((x - 3, 27, x + 2, 30), edge)
         d.rectangle((x - 2, 28, x + 1, 29), "#c3bbac")
-        if kind != "regional":
+        if not kind.startswith("regional"):
             d.rectangle((x - 1, 21, x, 23), gold)
 
     def arm(x, k, reach, y):
@@ -107,6 +107,33 @@ def item(kind, selected=False):
         if selected:
             line([(16, 12), (22, 18), (30, 9)], edge, 6)
             line([(16, 12), (22, 18), (30, 9)], "#76ff91", 3)
+    elif kind.endswith(("_3", "_4")):
+        # A compact truss and the number of roads, legible at 16 px in the inventory.
+        count = int(kind[-1])
+        regional = kind.startswith("regional")
+        post(3, 5)
+        post(29, 5)
+        d.rectangle((0, 2, 31, 8), edge)
+        for i in range(1, 30, 6):
+            line([(i, 7), (i + 3, 3), (i + 6, 7)], steel)
+        for y in (3, 7):
+            line([(1, y), (30, y)], zinc)
+        if regional:
+            for x, side in ((4, 1), (27, -1)):
+                for off in (-1, 0, 1):
+                    line([(x, 13 + off), (x + side * 5, 8 + off)], edge if off else steel)
+        else:
+            for x in ((7, 15, 23) if count == 3 else (6, 12, 19, 25)):
+                line([(x, 8), (x, 16)], deep, 2)
+                line([(x, 9), (x, 14)], steel)
+                for y in (11, 13):
+                    line([(x - 1, y), (x + 1, y)], copper)
+                line([(x - 2, 16), (x + 2, 16)], gold, 2)
+        d.rectangle((9, 18, 21, 31), edge)
+        for y, row in enumerate(("111", "001", "111", "001", "111") if count == 3 else ("101", "101", "111", "001", "001")):
+            for x, bit in enumerate(row):
+                if bit == "1":
+                    d.rectangle((11 + 3 * x, 20 + 2 * y, 13 + 3 * x, 21 + 2 * y), zinc if regional else gold)
     elif kind in ("gantry", "regional"):
         regional = kind == "regional"
         if regional:

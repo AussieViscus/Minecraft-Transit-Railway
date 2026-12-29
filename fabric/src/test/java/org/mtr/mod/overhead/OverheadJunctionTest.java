@@ -82,11 +82,11 @@ class OverheadJunctionTest {
 
 	@Test
 	void auxiliarySlotsTransposeWithoutOverwritingLegacyChannels() {
-		int mask = 0;
+		long mask = 0;
 		for (int from = 0; from < 4; from++) {
 			for (int to = 0; to < 4; to++) {
-				final int bit = lanePair(from, to);
-				assertEquals(1, Integer.bitCount(bit));
+				final long bit = lanePair(from, to);
+				assertEquals(1, Long.bitCount(bit));
 				assertEquals(0, bit & mask);
 				assertEquals(lanePair(to, from), reverseLanes(bit));
 				if (from < 2 && to < 2) assertEquals(1 << (2 * from + to), bit);
@@ -111,7 +111,7 @@ class OverheadJunctionTest {
 					assertEquals((bays - 1) * (scissors ? 2 : 1), forward.spans.stream().filter(s -> s.fromArm != null).count());
 					assertEquals(forward.spans.size(), reverse.spans.size());
 					assertEquals((mode == Mode.OUTSIDE ? 2 : 1) * (bays + 1), forward.runs.stream().mapToInt(List::size).sum());
-					int mask = 0;
+					long mask = 0;
 					for (Span span : forward.spans) {
 						final Vector a = span.from(), b = span.to();
 						if (span.wire.branch) assertTrue(Math.abs(a.x - b.x) > 0.3);
@@ -343,7 +343,7 @@ class OverheadJunctionTest {
 			for (Span span : p.spans) {
 				if (!span.wire.branch && mode != Mode.SINGLE) continue;
 				if (direct) assertEquals(d < 12, span.wire.spread > 0);
-				final int pair = lanePair(span.fromArm == null ? span.first : 2, span.toArm == null ? span.second : 2);
+				final long pair = lanePair(span.fromArm == null ? span.first : 2, span.toArm == null ? span.second : 2);
 				final OverheadMesh mesh = OverheadMesh.span(span.a, span.b, pair, Collections.singletonMap(pair, span.wire), 0, 0,
 						span.fromArm == null ? Collections.emptyMap() : Collections.singletonMap(2, span.fromArm),
 						span.toArm == null ? Collections.emptyMap() : Collections.singletonMap(2, span.toArm));

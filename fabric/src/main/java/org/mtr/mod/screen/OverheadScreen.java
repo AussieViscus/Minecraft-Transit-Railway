@@ -14,7 +14,7 @@ import org.mtr.mod.packet.PacketOverheadMode;
 import static org.mtr.mod.item.ItemOverheadConnector.text;
 
 /** Rows choose the support arrangement. For pairs, the side chooses
- * which track alongside the selected node is the second track. */
+ * which of the two tracks the player intends to click. */
 public final class OverheadScreen extends MTRScreenBase implements IGui {
 
 	private final boolean offHand, right;
@@ -101,9 +101,9 @@ public final class OverheadScreen extends MTRScreenBase implements IGui {
 	private static void preview(GuiDrawing d, Mode mode, int x, int y, boolean right, boolean selected) {
 		final int color = selected ? AMBER : STEEL;
 		final int direction = right ? 1 : -1;
-		final int first = mode == Mode.SINGLE ? x : x - 9 * direction;
+		final int first = mode == Mode.SINGLE ? x : x + 9 * direction;
 		rail(d, first, y, AQUA);
-		if (mode != Mode.SINGLE) rail(d, x + 9 * direction, y, 0xFF92A3B1);
+		if (mode != Mode.SINGLE) rail(d, x - 9 * direction, y, 0xFF92A3B1);
 		if (mode == Mode.SINGLE) {
 			post(d, x + 10 * direction, y, -direction, color);
 		} else if (mode == Mode.CENTRE) {

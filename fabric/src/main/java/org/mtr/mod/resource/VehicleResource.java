@@ -35,6 +35,8 @@ public final class VehicleResource extends VehicleResourceSchema {
 	public final Supplier<VehicleSoundBase> createVehicleSoundBase;
 	public final boolean shouldPreload;
 	@Nullable
+	private VehicleResourceCache preloaded;
+	@Nullable
 	private final LegacyVehicleSupplier<ObjectArrayList<VehicleModel>> extraModelsSupplier;
 	private final Long2ObjectOpenHashMap<CachedResource<VehicleModels>> cachedVehicleResource = new Long2ObjectOpenHashMap<>();
 
@@ -198,6 +200,9 @@ public final class VehicleResource extends VehicleResourceSchema {
 
 	@Nullable
 	public VehicleResourceCache getCachedVehicleResource(int carNumber, int totalCars, boolean force) {
+		if (preloaded != null) {
+			return preloaded;
+		}
 		final long key = getModelKey(carNumber, totalCars);
 		final CachedResource<VehicleModels> cache = cachedVehicleResource.get(key);
 		final VehicleModels data1;
@@ -374,6 +379,38 @@ public final class VehicleResource extends VehicleResourceSchema {
 
 	public boolean hasBarrier2() {
 		return hasBarrier2;
+	}
+
+	boolean hasFixedModels() {
+		return extraModelsSupplier == null;
+	}
+
+	void forEachFixedModel(Consumer<VehicleModel> consumer) {
+		if (hasFixedModels()) {
+			models.forEach(consumer);
+			bogie1Models.forEach(consumer);
+			bogie2Models.forEach(consumer);
+		}
+	}
+
+	// Only fixed vehicles can share a baked result across all formations.
+	boolean preload() {
+		if (!hasFixedModels()) {
+			return false;
+		}
+		preloaded = getCachedVehicleResource(0, 0, true);
+		if (preloaded == null) {
+			return false;
+		}
+		forEachFixedModel(model -> model.cachedModel.retainUntilReload());
+		// The completed result owns only the uploaded meshes, floors and
+		// doorways. Drop the nested suppliers that capture the source meshes.
+		cachedVehicleResource.clear();
+		return true;
+	}
+
+	void releasePreload() {
+		preloaded = null;
 	}
 
 	private ObjectArrayList<VehicleModel> getAllModels(int carNumber, int totalCars) {
@@ -571,7 +608,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 
 				final OptimizedModelWrapper optimizedModel2;
 				final ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper> objModels = objModelsModel.get(partCondition);
-				optimizedModel2 = objModels == null ? null : OptimizedModelWrapper.fromObjModels(objModels);
+				optimizedModel2 = objModels == null ? null : OptimizedModelWrapper.fromVehicleParts(objModels);
 				optimizedModels.put(partCondition, new OptimizedModelWrapper(optimizedModel1, optimizedModel2));
 			}
 

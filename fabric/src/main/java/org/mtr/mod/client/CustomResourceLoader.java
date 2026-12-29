@@ -72,6 +72,7 @@ public class CustomResourceLoader {
 	}
 
 	public static void reload() {
+		VehiclePreloader.clear();
 		CachedResource.clearAll();
 		MinecraftClientData.getInstance().railWrapperList.values().forEach(wrapper -> wrapper.geometry.clear());
 		MINECRAFT_MODEL_RESOURCES.clear();
@@ -162,6 +163,7 @@ public class CustomResourceLoader {
 
 		final long time1 = System.currentTimeMillis();
 
+		VehiclePreloader.load();
 		final int[] preloadedVehicleCount = {0};
 		VEHICLES.forEach((transportMode, vehicleResources) -> vehicleResources.forEach(vehicleResource -> {
 			if (vehicleResource.shouldPreload) {

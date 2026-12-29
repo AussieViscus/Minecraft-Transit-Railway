@@ -224,10 +224,15 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		positionDefinitions.forEach(positionDefinitionName -> positionDefinitionsObject.getPositionDefinition(positionDefinitionName, (positions, positionsFlipped) -> {
 			if (type == PartType.NORMAL) {
 				iteratePositions(positions, positionsFlipped, (x, y, z, flipped) -> {
+					// Both visibility lists refer to the same OBJ instance. Append each
+					// transformation once, even if both lists draw the part.
+					final double offsetX = (x + doorAnimationType.getDoorAnimationX(doorXMultiplier, flipped, 0)) / 16;
+					final double offsetZ = (z + doorAnimationType.getDoorAnimationZ(doorZMultiplier, flipped, 0, false)) / 16;
+					objModels.forEach(model -> model.addTransformation(renderStage.shaderType, offsetX, y / 16 - modelYOffset, offsetZ, flipped));
 					if (!isDoor()) {
-						addObjModelPosition(objModels, objModelsForPartConditionAndRenderStage, x, y, z, flipped, modelYOffset);
+						addObjModels(objModels, objModelsForPartConditionAndRenderStage);
 					}
-					addObjModelPosition(objModels, objModelsForPartConditionAndRenderStageDoorsClosed, x, y, z, flipped, modelYOffset);
+					addObjModels(objModels, objModelsForPartConditionAndRenderStageDoorsClosed);
 					partDetailsList.add(new PartDetails(new ObjectArrayList<>(), optimizedModel.get(), addBox(mutableBox.get(), x, y, z, flipped), x, y, z, flipped));
 				});
 			}
@@ -692,17 +697,15 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		}, Object2ObjectOpenHashMap::new));
 	}
 
-	private void addObjModelPosition(
+	private void addObjModels(
 			ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper> objModels,
-			Object2ObjectOpenHashMap<PartCondition, Object2ObjectOpenHashMap<RenderStage, ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper>>> objModelsForPartConditionAndRenderStage,
-			double x, double y, double z, boolean flipped, double modelYOffset
+			Object2ObjectOpenHashMap<PartCondition, Object2ObjectOpenHashMap<RenderStage, ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper>>> objModelsForPartConditionAndRenderStage
 	) {
-		objModels.forEach(objModel -> Data.put(objModelsForPartConditionAndRenderStage, condition, renderStage, oldValue -> {
+		Data.put(objModelsForPartConditionAndRenderStage, condition, renderStage, oldValue -> {
 			final ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper> newObjModels = oldValue == null ? new ObjectArrayList<>() : oldValue;
-			objModel.addTransformation(renderStage.shaderType, (x + doorAnimationType.getDoorAnimationX(doorXMultiplier, flipped, 0)) / 16, y / 16 - modelYOffset, (z + doorAnimationType.getDoorAnimationZ(doorZMultiplier, flipped, 0, false)) / 16, flipped);
-			newObjModels.add(objModel);
+			newObjModels.addAll(objModels);
 			return newObjModels;
-		}, Object2ObjectOpenHashMap::new));
+		}, Object2ObjectOpenHashMap::new);
 	}
 
 	private String formatText(VehicleExtension vehicle) {

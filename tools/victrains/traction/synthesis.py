@@ -100,10 +100,10 @@ class Voice:
         return y
 
 
-def periodic(v, x, db=-17.5):
+def periodic(v, x, db=-17.5, *, reflections=.75, drive=.38):
     """Choose a naturally quiet loop boundary to minimise codec join noise."""
-    x = v.reflections(x, 0.75)
-    x = np.tanh(0.38 * unit(x))
+    x = v.reflections(x, reflections)
+    x = np.tanh(drive * unit(x))
     # Prefer low local energy and slow slew. The whole period is retained.
     step = 480
     power = np.mean(np.square(x.reshape(-1, step)), axis=1)
@@ -114,7 +114,14 @@ def periodic(v, x, db=-17.5):
     return level(np.roll(x, -start - pivot), db)
 
 
-def transient(v, x, db=-23, tail=0.105):
+def electric_loop(v, x, db=-17.5):
+    # The inverter and gearbox already have their own harmonics. Give
+    # these more headroom in the waveshaper so adjacent tones do not
+    # generate a second set of sum and difference frequencies.
+    return periodic(v, x, db, reflections=.48, drive=.12)
+
+
+def transient(v, x, db=-23, tail=0.105, *, room=1):
     # Diffuse late reflections from the saloon after the first distinct
     # echoes. Do a linear convolution so an impact cannot wrap around.
     taps = np.arange(round(RATE * tail * 3.6)) / RATE
@@ -124,4 +131,5 @@ def transient(v, x, db=-23, tail=0.105):
     ir /= np.linalg.norm(ir)
     n = 1 << (len(x) + len(ir) - 2).bit_length()
     diffuse = np.fft.irfft(np.fft.rfft(ir, n) * np.fft.rfft(x, n), n)[:v.n]
-    return level((v.reflections(x, 0.74) + diffuse * 0.415) * v.window(0, v.period, 0.006, 0.073), db)
+    sound = v.reflections(x, .74 * room) + diffuse * (.415 * room)
+    return level(sound * v.window(0, v.period, .006, .073), db)

@@ -41,6 +41,9 @@ public class RenderVehicles implements IGui {
 			return;
 		}
 
+		// The shadow check walks the Java stack. Its result is constant
+		// for every car in this render pass.
+		final boolean renderingShadows = OptimizedRenderer.renderingShadows();
 		final ObjectArrayList<Function<OcclusionCullingInstance, Runnable>> cullingTasks = new ObjectArrayList<>();
 		final Vector3d cameraPosition = minecraftClient.getGameRendererMapped().getCamera().getPos();
 		final Vec3d camera = new Vec3d(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped());
@@ -208,7 +211,7 @@ public class RenderVehicles implements IGui {
 						}
 
 						// Play vehicle sounds
-						if (!OptimizedRenderer.renderingShadows()) {
+						if (!renderingShadows) {
 							vehicle.playMotorSound(vehicleResource, carNumber, absoluteVehicleCarPositionAndRotation.position);
 
 							// Play door sounds
@@ -349,7 +352,7 @@ public class RenderVehicles implements IGui {
 			});
 		});
 
-		if (!OptimizedRenderer.renderingShadows()) {
+		if (!renderingShadows) {
 			MainRenderer.WORKER_THREAD.scheduleVehicles(occlusionCullingInstance -> {
 				final ObjectArrayList<Runnable> tasks = new ObjectArrayList<>();
 				cullingTasks.forEach(occlusionCullingInstanceRunnableFunction -> tasks.add(occlusionCullingInstanceRunnableFunction.apply(occlusionCullingInstance)));

@@ -78,12 +78,13 @@ public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.Bloc
 	}
 
 	private static final class Span {
-		final int lanes, hanging, otherHanging;
-		final Map<Integer, OverheadWire> wires;
+		final long lanes;
+		final int hanging, otherHanging;
+		final Map<Long, OverheadWire> wires;
 		final Map<Integer, OverheadContact> arms, otherArms;
 		final OverheadMesh mesh;
 
-		Span(OverheadSupport a, OverheadSupport b, int lanes, Map<Integer, OverheadWire> wires, int hanging, int otherHanging,
+		Span(OverheadSupport a, OverheadSupport b, long lanes, Map<Long, OverheadWire> wires, int hanging, int otherHanging,
 				Map<Integer, OverheadContact> arms, Map<Integer, OverheadContact> otherArms) {
 			this.lanes = lanes;
 			this.wires = wires;
@@ -139,11 +140,11 @@ public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.Bloc
 			if (!world.isRegionLoaded(target, target)) continue;
 			final BlockOverhead.BlockEntity other = BlockOverhead.get(world, target);
 			if (other == null) continue;
-			final int lanes = entity.lanes(link) & OverheadSupport.reverseLanes(other.lanes(pos.asLong()));
+			final long lanes = entity.lanes(link) & OverheadSupport.reverseLanes(other.lanes(pos.asLong()));
 			if (lanes == 0) continue;
 			final Map<OverheadSupport, Span> spanCache = spans.computeIfAbsent(support, unused -> new WeakHashMap<>());
 			Span span = spanCache.get(other.support());
-			final Map<Integer, OverheadWire> wires = entity.wires(link);
+			final Map<Long, OverheadWire> wires = entity.wires(link);
 			final int otherHanging = hardware.computeIfAbsent(other.support(), Hardware::new).update(other.support(), world, other.contacts());
 			if (span == null || span.lanes != lanes || span.wires != wires || span.hanging != hanging || span.otherHanging != otherHanging ||
 					span.arms != entity.contacts() || span.otherArms != other.contacts()) {

@@ -63,8 +63,9 @@ public final class BlendedVehicleSound extends VehicleSoundBase {
 		// A little additional drive under the narrow correction tone.
 		// Track, wind and auxiliaries use the same curves in either state.
 		final float correction = hold != null && config.hcmtCruiseMotor >= 0 && onRoute && Math.abs(speedChange) <= 1E-10F ? hold.amount() * mix.coast : 0;
-		final float drive = mix.power + 0.31F * correction;
-		final float coastGain = mix.coast - 0.31F * correction;
+		final float pickup = 0.46F * correction;
+		final float drive = mix.power + pickup;
+		final float coastGain = mix.coast - pickup;
 		for (int i = 0; i < layers.length; i++) {
 			final Layer layer = layers[i];
 			if (layer == null) continue;

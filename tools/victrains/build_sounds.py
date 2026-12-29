@@ -23,7 +23,7 @@ from traction.curves import FADE, FLEETS, STATES, at, layers, scalar
 from traction.synthesis import RATE, rms
 
 BASE = PACKS / "MTR_VicTrains_RP-Overhead.zip"
-OUTPUT = PACKS / "MTR_VicTrains_RP-Junctions.zip"
+OUTPUT = PACKS / "MTR_VicTrains_RP-Balance.zip"
 SOURCE_SHA = "0e054b35a2b659b38a0d7dbe8a9d5e06e763fa0cc542147fe57dc7dd0332a965"
 PREFIX = "assets/mtr/"
 REGISTRY = PREFIX + "mtr_custom_resources.json"
@@ -48,11 +48,19 @@ def samples(family, key):
     return motors.motor(family, key)
 
 
-def vorbis(ffmpeg, pcm):
+def quality(family, key):
+    # Preserve every VLocity stream and the four HCMT loops that can
+    # sound during an ordinary coast, including the original encoding.
+    if family == "vlocity" or (family == "hcmt" and key in ("idle", "track", "wind", "gear")):
+        return 5
+    return 10
+
+
+def vorbis(ffmpeg, pcm, quality=10):
     return subprocess.run([
         ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1",
         "-i", "pipe:0", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-map_metadata", "-1",
-        "-c:a", "libvorbis", "-q:a", "5", "-f", "ogg", "pipe:1",
+        "-c:a", "libvorbis", "-q:a", str(quality), "-f", "ogg", "pipe:1",
     ], input=np.asarray(pcm, dtype="<f4").tobytes(), stdout=subprocess.PIPE, check=True).stdout
 
 
@@ -117,8 +125,22 @@ def sound_cache(cache, ffmpeg):
     return folder
 
 
+def vehicle_preload(archive):
+    """Give the client an explicit work list without changing any car definitions."""
+    vehicles = [car for car in json.loads(archive.read(REGISTRY))["vehicles"]
+                if any(car["id"].startswith(prefix) for prefix in FAMILIES)]
+    folders = {model["modelResource"].split(":")[1].split("/", 1)[0]
+               for car in vehicles for model in car["models"]}
+    textures = [info for info in archive.infolist() if info.filename.startswith(PREFIX)
+                and info.filename.endswith(".png") and info.filename[len(PREFIX):].split("/")[0] in folders]
+    # Start the largest decodes first so they overlap with processing the models.
+    textures.sort(key=lambda info: (-info.file_size, info.filename))
+    return encode({"vehicles": [v["id"] for v in vehicles],
+                   "textures": ["mtr:" + t.filename[len(PREFIX):] for t in textures]})
+
+
 def build(source, target, ffmpeg, cache=None):
-    originals = [PACKS / f"MTR_VicTrains_RP{suffix}.zip" for suffix in ("", "-HCMT", "-Metro", "-Overhead")]
+    originals = [PACKS / f"MTR_VicTrains_RP{suffix}.zip" for suffix in ("", "-HCMT", "-Metro", "-Overhead", "-Junctions", "-Junctions-2", "-HCMT-Traction", "-Yard", "-Clarity")]
     if target.resolve() in [p.resolve() for p in [source, *originals]]:
         raise ValueError("Specify a new output ZIP")
     if hashlib.sha256(source.read_bytes()).hexdigest() != SOURCE_SHA:
@@ -135,7 +157,7 @@ def build(source, target, ffmpeg, cache=None):
                 data = before.read(name)
                 if name == "pack.mcmeta":
                     meta = json.loads(data)
-                    meta["pack"]["description"] = "MTR 4 • Victorian Trains\nJunctions • Five fleet sound sets"
+                    meta["pack"]["description"] = "MTR 4 • Victorian Trains\nBalance • Melbourne electric train sounds"
                     data = encode(meta)
                 elif name == REGISTRY:
                     data = assign(json.loads(data))
@@ -159,13 +181,14 @@ def build(source, target, ffmpeg, cache=None):
                         check_ogg(sound, name, key)
                     else:
                         pcm = samples(family, key)
-                        sound = vorbis(ffmpeg, pcm)
+                        sound = vorbis(ffmpeg, pcm, quality(family, key))
                         check_ogg(sound, name, key, len(pcm))
                         if cached:
                             cached.write_bytes(sound)
                     put(after, folder + key + ".ogg", sound)
                 print(f"{base}: {len(bank)} layers + {len(CUES)} one-shots", flush=True)
             put(after, SOUNDS, encode(events))
+            put(after, PREFIX + "vehicle_preload.json", vehicle_preload(before))
             put(after, "junctions-build.json", encode({"base": SOURCE_SHA, "profiles": FAMILIES, "sampleRate": RATE}))
         path.replace(target)
     print(target, hashlib.sha256(target.read_bytes()).hexdigest())
