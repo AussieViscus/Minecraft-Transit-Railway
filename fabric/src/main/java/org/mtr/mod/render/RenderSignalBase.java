@@ -14,6 +14,7 @@ import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.block.BlockSignalBase;
+import org.mtr.mod.block.BlockVictorianSignal;
 import org.mtr.mod.block.IBlock;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
@@ -54,6 +55,10 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 		final BlockState state = world.getBlockState(pos);
 		if (!(state.getBlock().data instanceof BlockSignalBase)) {
 			return;
+		}
+
+		if (entity instanceof BlockVictorianSignal.BlockEntity) {
+			RenderSignalMount.draw((BlockVictorianSignal.BlockEntity) entity, world, light);
 		}
 
 		final float angle = BlockSignalBase.getAngle(state);

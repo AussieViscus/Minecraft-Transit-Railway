@@ -12,6 +12,7 @@ public final class Items {
 
 	static {
 		// Brush and dashboards
+		VR_STRUCTURE_TOOL = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_structure_tool"), settings -> new Item(new ItemStructureTool(settings)), CreativeModeTabs.CORE, CreativeModeTabs.RAILWAY_FACILITIES);
 		OVERHEAD_CONNECTOR = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_overhead_connector"), settings -> new Item(new ItemOverheadConnector(settings)), CreativeModeTabs.CORE, CreativeModeTabs.RAILWAY_FACILITIES);
 		BRUSH = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "brush"), itemSettings -> new Item(new ItemBrush(itemSettings)), CreativeModeTabs.CORE);
 		RAILWAY_DASHBOARD = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "dashboard"), itemSettings -> new Item(new ItemDashboard(TransportMode.TRAIN, itemSettings)), CreativeModeTabs.CORE);
@@ -156,6 +157,7 @@ public final class Items {
 	}
 
 	public static final ItemRegistryObject OVERHEAD_CONNECTOR;
+	public static final ItemRegistryObject VR_STRUCTURE_TOOL;
 	public static final ItemRegistryObject BRUSH;
 	public static final ItemRegistryObject AIRPLANE_DASHBOARD;
 	public static final ItemRegistryObject APG_DOOR;

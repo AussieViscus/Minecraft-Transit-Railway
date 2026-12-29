@@ -56,10 +56,16 @@ public final class BlockOverheadSection extends BlockExtension {
 		return state.getBlock().data instanceof BlockOverheadSection && IBlock.getStatePropertySafe(state, PART) >= Section.CORNER;
 	}
 
-	/** Only move a signal's search down to the rail level when a continuous
-	 * stack of signal components actually touches a portal. This works from
-	 * above or below and preserves the usual lookup on a freestanding pole. */
+	/** Search at rail level on a face bracket, a wall or a continuous
+	 * vertical stack touching a portal. Keep the signal's own X/Z. */
 	static BlockPos signalOrigin(World world, BlockPos pos) {
+		if (world.getBlockState(pos).getBlock().data instanceof BlockVictorianSignal) {
+			final BlockEntity entity = world.getBlockEntity(pos);
+			if (entity != null && entity.data instanceof BlockVictorianSignal.BlockEntity) {
+				final SignalMount mount = ((BlockVictorianSignal.BlockEntity) entity.data).mount(world);
+				if (mount != null) return pos.up(mount.trackY - pos.getY());
+			}
+		}
 		for (int direction = 1; direction >= -1; direction -= 2) {
 			for (int distance = 1; distance <= OverheadSupport.LEGACY_BEAM; distance++) {
 				final BlockPos cell = pos.up(direction * distance);
@@ -133,6 +139,13 @@ public final class BlockOverheadSection extends BlockExtension {
 		final BlockPos root = root(view, pos);
 		if (root != null) return new ItemStack(new ItemConvertible(view.getBlockState(root).getBlock().data));
 		return super.getPickStack2(view, pos, state);
+	}
+
+	// Dynamic selection shapes can look across a chunk boundary. The light
+	// worker must never resolve a support or load a chunk to test opacity.
+	@Override
+	public boolean isTranslucent2(BlockState state, BlockView world, BlockPos pos) {
+		return true;
 	}
 
 	@Nonnull

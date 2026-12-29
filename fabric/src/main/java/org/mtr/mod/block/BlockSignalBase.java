@@ -67,7 +67,11 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 	@Override
 	public BlockState getPlacementState2(ItemPlacementContext ctx) {
-		final int quadrant = Angle.getQuadrant(ctx.getPlayerYaw(), true);
+		return placementFacing(ctx.getPlayerYaw());
+	}
+
+	protected final BlockState placementFacing(float yaw) {
+		final int quadrant = Angle.getQuadrant(yaw, true);
 		return getDefaultState2().with(new Property<>(FACING.data), Direction.fromHorizontal(quadrant / 4).data).with(new Property<>(IS_45.data), EnumBooleanInverted.fromBoolean(quadrant % 4 >= 2)).with(new Property<>(IS_22_5.data), EnumBooleanInverted.fromBoolean(quadrant % 2 == 1));
 	}
 

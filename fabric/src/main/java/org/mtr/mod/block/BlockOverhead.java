@@ -84,6 +84,13 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 		super.onStateReplaced2(state, world, pos, replacement, moved);
 	}
 
+	// Dynamic selection shapes can look across a chunk boundary. The light
+	// worker must never resolve a support or load a chunk to test opacity.
+	@Override
+	public boolean isTranslucent2(BlockState state, BlockView world, BlockPos pos) {
+		return true;
+	}
+
 	@Nonnull
 	@Override
 	public VoxelShape getOutlineShape2(BlockState state, BlockView view, BlockPos pos, ShapeContext context) {
@@ -95,6 +102,7 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 	@Override
 	public void addTooltips(ItemStack stack, @Nullable BlockView world, List<MutableText> tooltip, TooltipContext options) {
 		tooltip.add(TextHelper.translatable("tooltip.mtr." + kind.id).formatted(TextFormatting.GRAY));
+		if (kind.isGantry()) tooltip.add(TextHelper.translatable("tooltip.mtr.vr_signal_gantry").formatted(TextFormatting.GRAY));
 		tooltip.add(TextHelper.translatable(kind.isWired() ? "tooltip.mtr.vr_overhead_support" : "gui.mtr.overhead_unwired").formatted(TextFormatting.DARK_AQUA));
 	}
 

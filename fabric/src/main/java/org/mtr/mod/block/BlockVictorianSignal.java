@@ -1,6 +1,7 @@
 package org.mtr.mod.block;
 
 import org.mtr.mapping.holder.*;
+import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mapping.tool.HolderBase;
 import org.mtr.mod.BlockEntityTypes;
 import org.mtr.mod.Blocks;
@@ -17,6 +18,13 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	static final BooleanProperty SHORT_POLE = BooleanProperty.of("short_pole");
 	private static final BooleanProperty RESTORE_POLE = BooleanProperty.of("restore_pole");
 	private static final VoxelShape POLE_FOOTPRINT = BlockStationColorPole.getStationPoleShape();
+
+	@Override
+	public void addTooltips(ItemStack stack, @Nullable BlockView world, List<MutableText> tooltip, TooltipContext options) {
+		super.addTooltips(stack, world, tooltip, options);
+		tooltip.add(TextHelper.translatable("tooltip.mtr.vr_signal_mount").formatted(TextFormatting.GRAY));
+		tooltip.add(TextHelper.translatable("tooltip.mtr.vr_signal_direction").formatted(TextFormatting.DARK_AQUA));
+	}
 
 	public static float getHeadOffset(boolean extended, boolean upper, int rotationStep) {
 		return Variant.OFFSET.headOffset(extended, upper, rotationStep);
@@ -58,7 +66,10 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		final World world = context.getWorld();
 		final BlockView view = new BlockView(world.data);
 		final BlockPos pos = context.getBlockPos();
-		final BlockState root = super.getPlacementState2(context);
+		final Direction side = context.getSide();
+		final SignalMount mount = side == Direction.UP || side == Direction.DOWN ? null :
+				SignalMount.at(world, pos, pos.offset(side.getOpposite()), variant);
+		final BlockState root = mount == null ? super.getPlacementState2(context) : placementFacing(mount.yaw(context.getPlayerYaw()));
 		for (int i = 1; i <= variant.extensionCount(); i++) {
 			final BlockPos other = pos.offset(variant.extensionDirection(), i);
 			final BlockState existing = world.getBlockState(other);
@@ -237,6 +248,21 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	public static final class BlockEntity extends ConfigurableSignalEntity {
 
 		private boolean firstTick = true;
+		private long mountCheck = Long.MIN_VALUE;
+		@Nullable private SignalMount mount;
+
+		/** Only probe the surrounding blocks when the clock advances. The
+		 * renderer keeps a mesh for as long as the mounting stays the same. */
+		@Nullable
+		public SignalMount mount(World world) {
+			final long tick = world.getTime();
+			if (tick != mountCheck) {
+				mountCheck = tick;
+				final SignalMount current = SignalMount.find(world, getPos2(), getCachedState2());
+				if (current == null || !current.same(mount)) mount = current;
+			}
+			return mount;
+		}
 
 		public BlockEntity(Variant variant, BlockPos pos, BlockState state) {
 			super(BlockEntityTypes.VICTORIAN_SIGNALS.get(variant).get(), variant.doubleSided, variant.layout, pos, state);

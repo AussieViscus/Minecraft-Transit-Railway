@@ -1,6 +1,8 @@
 # Victorian trains resource pack
 
-Use **[VicTrains Balance](BALANCE.md)** for the updated HCMT, Siemens Nexas, Comeng and X'Trapolis 100 sounds. Enable `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` with the existing Yard mod. The [offline player](../../build/release/VicTrains-Balance/index.html) compares Balance with [Clarity](CLARITY.md), including the individual sound files and uncompressed sources.
+[**VicTrains Infrastructure**](INFRASTRUCTURE.md) adds VR platform edges and paving, automatic escalator landings, rail-following bridge and tunnel construction, and face-mounted signals. Use the matching Infrastructure mod with the Balance pack. The [illustrated field guide](../../build/release/VicTrains-Infrastructure/index.html) includes the release files and the River Junction example world.
+
+Use **[VicTrains Balance](BALANCE.md)** for the updated HCMT, Siemens Nexas, Comeng and X'Trapolis 100 sounds. Enable `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` with the Infrastructure or Yard mod. The [offline player](../../build/release/VicTrains-Balance/index.html) compares Balance with [Clarity](CLARITY.md), including the individual sound files and uncompressed sources.
 
 **[VicTrains Yard](YARD.md)** introduced faster loading for all five detailed fleets. The matching Fabric and Forge builds and the in-game performance comparison are in `build/release/VicTrains-Yard`.
 

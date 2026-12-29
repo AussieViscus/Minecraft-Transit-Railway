@@ -12,6 +12,8 @@ import org.mtr.mixin.signal.SimulatorAccessor;
 import org.mtr.mixin.signal.VehicleAccessor;
 import org.mtr.mixin.signal.VehicleSchemaAccessor;
 import org.mtr.mod.overhead.OverheadLayout;
+import org.mtr.mod.overhead.StructureSurvey;
+import org.mtr.mod.structure.StructureSettings;
 import org.mtr.mod.overhead.OverheadSupport;
 
 import javax.annotation.Nullable;
@@ -97,6 +99,10 @@ public final class SignalNetwork {
 
 	/** The simulation thread owns the rail graph. Only return a detached
 	 * placement plan to the server thread. */
+	public StructureSurvey.Plan planStructure(Position from, Position to, StructureSettings settings) {
+		return StructureSurvey.plan(simulator.positionsToRail, from, to, settings);
+	}
+
 	public OverheadLayout.Plan planOverhead(Position from, Position to, OverheadSupport.Mode mode, boolean right, float yaw) {
 		return OverheadLayout.select(simulator.positionsToRail, from, to, mode, right, yaw);
 	}

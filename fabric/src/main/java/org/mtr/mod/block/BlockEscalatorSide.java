@@ -50,11 +50,24 @@ public class BlockEscalatorSide extends BlockEscalatorBase {
 	@Nonnull
 	@Override
 	public VoxelShape getOutlineShape2(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-		final EnumEscalatorOrientation orientation = getOrientation(world, pos, state);
-		final boolean isBottom = orientation == EnumEscalatorOrientation.LANDING_BOTTOM;
-		final boolean isTop = orientation == EnumEscalatorOrientation.LANDING_TOP;
+		final EnumEscalatorOrientation orientation = IBlock.getStatePropertySafe(state, ORIENTATION);
+		final boolean isBottom = orientation.bottom();
+		final boolean isTop = orientation.top();
 		final boolean isRight = IBlock.getStatePropertySafe(state, SIDE) == EnumSide.RIGHT;
-		return IBlock.getVoxelShapeByDirection(isRight ? 12 : 0, 0, isTop ? 8 : 0, isRight ? 16 : 4, 16, isBottom ? 8 : 16, IBlock.getStatePropertySafe(state, FACING));
+		final Direction facing = IBlock.getStatePropertySafe(state, FACING);
+		final VoxelShape rail = IBlock.getVoxelShapeByDirection(isRight ? 12 : 0, 0, isTop ? 8 : 0, isRight ? 16 : 4, 16, isBottom ? 8 : 16, facing);
+		return orientation.raised() ? VoxelShapes.union(rail, orientation.landing(facing)) : rail;
+	}
+
+	@Override
+	public void onEntityCollision2(BlockState state, World world, BlockPos pos, Entity entity) {
+		final EnumEscalatorOrientation orientation = IBlock.getStatePropertySafe(state, ORIENTATION);
+		// A rider standing exactly on a full-height comb only touches
+		// the upper cell. Below that seam the step already moves them.
+		if ((orientation.bottom() || orientation.top()) && entity.getY() >= pos.getY() - 1E-6) {
+			final BlockState step = world.getBlockState(pos.down());
+			if (step.getBlock().data instanceof BlockEscalatorStep) BlockEscalatorStep.move(step, entity);
+		}
 	}
 
 	@Override

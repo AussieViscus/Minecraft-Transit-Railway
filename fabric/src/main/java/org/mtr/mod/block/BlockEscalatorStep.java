@@ -33,6 +33,7 @@ public class BlockEscalatorStep extends BlockEscalatorBase {
 	@Override
 	public VoxelShape getCollisionShape2(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
 		final EnumEscalatorOrientation orientation = IBlock.getStatePropertySafe(state, new Property<>(ORIENTATION.data));
+		if (orientation.lowered()) return orientation.landing(IBlock.getStatePropertySafe(state, FACING));
 		if (orientation == EnumEscalatorOrientation.FLAT || orientation == EnumEscalatorOrientation.TRANSITION_BOTTOM) {
 			return Block.createCuboidShape(0, 0, 0, 16, 15, 16);
 		} else {
@@ -43,6 +44,10 @@ public class BlockEscalatorStep extends BlockEscalatorBase {
 	@Override
 	public void onEntityCollision2(BlockState state, World world, BlockPos pos, Entity entity) {
 		super.onEntityCollision2(state, world, pos, entity);
+		if (!IBlock.getStatePropertySafe(state, ORIENTATION).raised()) move(state, entity);
+	}
+
+	static void move(BlockState state, Entity entity) {
 		final Direction facing = IBlock.getStatePropertySafe(state, FACING);
 		final boolean direction = IBlock.getStatePropertySafe(state, DIRECTION);
 		final float speed = 0.1F;

@@ -201,7 +201,7 @@ public final class OverheadLayout {
 	}
 
 	@Nullable
-	private static Position parallelNode(Map<Position, ? extends Map<Position, Rail>> graph, Position node, Vector t, int side) {
+	static Position parallelNode(Map<Position, ? extends Map<Position, Rail>> graph, Position node, Vector t, int side) {
 		final double x = -t.z * side * TRACK_CENTRES;
 		final double z = t.x * side * TRACK_CENTRES;
 		Position best = null;

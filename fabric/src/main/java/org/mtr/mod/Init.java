@@ -134,6 +134,7 @@ public final class Init implements Utilities {
 		REGISTRY.registerPacket(PacketSignalPathsResponse.class, PacketSignalPathsResponse::new);
 		REGISTRY.registerPacket(PacketSignalDiagnostics.class, PacketSignalDiagnostics::new);
 		REGISTRY.registerPacket(PacketSignalDiagnostics.Response.class, PacketSignalDiagnostics.Response::new);
+		REGISTRY.registerPacket(PacketStructureMode.class, PacketStructureMode::new);
 		REGISTRY.registerPacket(PacketOverheadMode.class, PacketOverheadMode::new);
 		REGISTRY.registerPacket(PacketSignalBrush.class, PacketSignalBrush::new);
 		REGISTRY.registerPacket(PacketSignalBrushResponse.class, PacketSignalBrushResponse::new);

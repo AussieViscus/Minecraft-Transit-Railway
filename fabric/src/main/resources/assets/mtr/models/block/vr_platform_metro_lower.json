@@ -1,0 +1,70 @@
+{
+	"parent": "block/block",
+	"textures": {
+		"particle": "mtr:block/vr_fascia",
+		"wall": "mtr:block/vr_fascia",
+		"deck": "mtr:block/vr_platform_metro",
+		"lip": "minecraft:block/light_gray_concrete"
+	},
+	"elements": [
+		{
+			"from": [
+				0,
+				0,
+				5
+			],
+			"to": [
+				16,
+				16,
+				16
+			],
+			"faces": {
+				"north": {
+					"texture": "#wall",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"east": {
+					"texture": "#wall",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"south": {
+					"texture": "#wall",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"west": {
+					"texture": "#wall",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"down": {
+					"texture": "#wall",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				}
+			}
+		}
+	]
+}

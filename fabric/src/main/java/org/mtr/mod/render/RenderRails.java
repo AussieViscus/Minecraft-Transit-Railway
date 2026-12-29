@@ -34,6 +34,7 @@ import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.item.ItemBlockClickingBase;
 import org.mtr.mod.item.ItemBrush;
 import org.mtr.mod.item.ItemOverheadConnector;
+import org.mtr.mod.item.ItemStructureTool;
 import org.mtr.mod.item.ItemNodeModifierBase;
 import org.mtr.mod.item.ItemRailModifier;
 import org.mtr.mod.model.ModelSmallCube;
@@ -248,7 +249,7 @@ public class RenderRails implements IGui {
 
 	public static boolean isHoldingRailRelated(ClientPlayerEntity clientPlayerEntity) {
 		return PlayerHelper.isHolding(new PlayerEntity(clientPlayerEntity.data),
-				item -> item.data instanceof ItemNodeModifierBase || item.data instanceof ItemBrush || item.data instanceof ItemOverheadConnector ||
+				item -> item.data instanceof ItemNodeModifierBase || item.data instanceof ItemBrush || item.data instanceof ItemOverheadConnector || item.data instanceof ItemStructureTool ||
 						Block.getBlockFromItem(item).data instanceof BlockSignalLightBase ||
 						Block.getBlockFromItem(item).data instanceof BlockNode ||
 						Block.getBlockFromItem(item).data instanceof BlockSignalSemaphoreBase ||

@@ -29,6 +29,7 @@ public final class Blocks {
 
 	public static final EnumMap<OverheadSupport.Kind, BlockRegistryObject> OVERHEADS = new EnumMap<>(OverheadSupport.Kind.class);
 	public static final BlockRegistryObject OVERHEAD_SECTION;
+	public static final BlockRegistryObject VR_STRUCTURE, VR_STRUCTURE_PART;
 	public static final EnumMap<BlockVictorianSignal.Variant, BlockRegistryObject> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
@@ -81,6 +82,9 @@ public final class Blocks {
 		ARRIVAL_PROJECTOR_1_LARGE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "arrival_projector_1_large"), () -> new Block(new BlockArrivalProjector1Large()), CreativeModeTabs.RAILWAY_FACILITIES);
 
 		// blocks
+		VR_PLATFORM = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_platform"), () -> new Block(new BlockVictorianPlatform()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
+		VR_PLATFORM_METRO = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_platform_metro"), () -> new Block(new BlockVictorianPlatform.Edge()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
+		VR_PLATFORM_REGIONAL = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_platform_regional"), () -> new Block(new BlockVictorianPlatform.Edge()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
 		PLATFORM = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "platform"), () -> new Block(new BlockPlatform(createDefaultBlockSettings(false), false)), CreativeModeTabs.STATION_BUILDING_BLOCKS);
 		PLATFORM_INDENTED = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "platform_indented"), () -> new Block(new BlockPlatform(createDefaultBlockSettings(false), true)), CreativeModeTabs.STATION_BUILDING_BLOCKS);
 		PLATFORM_SLAB = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "platform_slab"), () -> new Block(new BlockPlatformSlab(createDefaultBlockSettings(false))), CreativeModeTabs.STATION_BUILDING_BLOCKS);
@@ -136,6 +140,8 @@ public final class Blocks {
 		for (final OverheadSupport.Kind kind : OverheadSupport.Kind.values()) {
 			OVERHEADS.put(kind, registerBlockWithBlockItem(new Identifier(Init.MOD_ID, kind.id), () -> new Block(new BlockOverhead(kind)), CreativeModeTabs.RAILWAY_FACILITIES));
 		}
+		VR_STRUCTURE = registerBlock(new Identifier(Init.MOD_ID, "vr_structure"), () -> new Block(new BlockStructure()));
+		VR_STRUCTURE_PART = registerBlock(new Identifier(Init.MOD_ID, "vr_structure_part"), () -> new Block(new BlockStructurePart()));
 		OVERHEAD_SECTION = registerBlock(new Identifier(Init.MOD_ID, "vr_overhead_section"), () -> new Block(new BlockOverheadSection()));
 		SIGNAL_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_pole"), () -> new Block(new BlockStationColorPole(false)), CreativeModeTabs.RAILWAY_FACILITIES);
 		CURVE_SPEED_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign"), () -> new Block(new BlockCurveSpeedSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
@@ -328,6 +334,7 @@ public final class Blocks {
 	public static final BlockRegistryObject PIDS_4;
 	public static final BlockRegistryObject PIDS_POLE;
 	public static final BlockRegistryObject PIDS_SINGLE_ARRIVAL_1;
+	public static final BlockRegistryObject VR_PLATFORM, VR_PLATFORM_METRO, VR_PLATFORM_REGIONAL;
 	public static final BlockRegistryObject PLATFORM;
 	public static final BlockRegistryObject PLATFORM_INDENTED;
 	public static final BlockRegistryObject PLATFORM_SLAB;

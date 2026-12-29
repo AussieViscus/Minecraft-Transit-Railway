@@ -141,13 +141,23 @@ final class OverheadClearance {
 	}
 
 	private boolean clear(Vector foot, double height, boolean externalOnly) {
+		return clear(foot, height, externalOnly, false);
+	}
+
+	/** The structure only widens for its own train movements. A parallel
+	 * third road must never cause an excavation out to the next verge. */
+	boolean clearRunning(Vector foot) {
+		return clear(foot, 8, false, true);
+	}
+
+	private boolean clear(Vector foot, double height, boolean externalOnly, boolean runningOnly) {
 		final int x = cell(foot.x), z = cell(foot.z);
 		for (int i = x - 1; i <= x + 1; i++) {
 			for (int j = z - 1; j <= z + 1; j++) {
 				final List<Body> list = cells.get(key(i, j));
 				if (list == null) continue;
 				for (Body body : list) {
-					if ((!externalOnly || !body.nominal) && body.intersects(foot, height)) return false;
+					if ((!externalOnly || !body.nominal) && (!runningOnly || body.nominal) && body.intersects(foot, height)) return false;
 				}
 			}
 		}
