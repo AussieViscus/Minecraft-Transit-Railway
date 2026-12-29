@@ -1,9 +1,12 @@
 package org.mtr.mod.structure;
 
+import org.mtr.core.data.Position;
 import org.mtr.core.tool.Vector;
 import org.mtr.mod.structure.StructureSettings.Kind;
 import org.mtr.mod.structure.StructureSettings.Pier;
 import org.mtr.mod.structure.StructureSpan.Frame;
+
+import java.util.Set;
 
 import static org.mtr.mod.structure.StructureMesh.Material.*;
 import static org.mtr.mod.structure.StructureMesh.rectangle;
@@ -16,6 +19,26 @@ final class BridgeModel extends StructureModel {
 	BridgeModel(StructureSpan span, int detail) {
 		super(span, detail);
 		steel = settings.kind == Kind.STEEL;
+	}
+
+	// Cast the occupied portion of the bank up to just below the track
+	// bed. Use only the original solid cells, even on a skewed approach.
+	static void bank(StructureMesh mesh, Set<Position> cells) {
+		for (Position p : cells) {
+			final boolean covered = cells.contains(p.offset(0, 1, 0));
+			final double y = p.getY() + (covered ? 1 : 0.936);
+			final Vector a = new Vector(p.getX(), y, p.getZ()), b = a.add(0, 0, 1);
+			final Vector c = b.add(1, 0, 0), d = a.add(1, 0, 0);
+			if (!covered) mesh.quad(CONCRETE, a, b, c, d);
+			final double drop = p.getY() - y;
+			final Vector u = a.add(0, drop, 0), v = b.add(0, drop, 0);
+			final Vector w = c.add(0, drop, 0), x = d.add(0, drop, 0);
+			if (!cells.contains(p.offset(0, -1, 0))) mesh.quad(FORM, x, w, v, u);
+			if (!cells.contains(p.offset(-1, 0, 0))) mesh.quad(FORM, u, v, b, a);
+			if (!cells.contains(p.offset(0, 0, 1))) mesh.quad(FORM, v, w, c, b);
+			if (!cells.contains(p.offset(1, 0, 0))) mesh.quad(FORM, w, x, d, c);
+			if (!cells.contains(p.offset(0, 0, -1))) mesh.quad(FORM, x, u, a, d);
+		}
 	}
 
 	@Override
@@ -88,8 +111,20 @@ final class BridgeModel extends StructureModel {
 		if (span.last().s == span.length && span.length > 1) railPost(span.at(span.length - 0.12));
 		if (span.support >= 0 && span.foundations.length > 0) {
 			final Frame f = span.frames[span.support];
-			if (settings.pier == Pier.STEEL) trestle(f);
-			else crosshead(f);
+			if (!steel && settings.pier == Pier.CONCRETE) {
+				// Each concrete box has its own flared pier head. The two
+				// track levels can differ even at a shared survey station.
+				int i = 0;
+				for (int road : roads) concretePier(f, road, span.foundations[i++]);
+				return;
+			}
+			// Keep the whole crosshead level. Interpolating the height of
+			// the two outer corners across the beam leaves a gap over one
+			// column when the inside and outside tracks rise differently.
+			final Frame cap = f.rise == 0 ? f : new Frame(f.s, f.centre.add(0, -Math.abs(f.rise)/2, 0), f.nx, f.nz, f.half, 0, f.margin);
+			bearings(f, cap);
+			if (settings.pier == Pier.STEEL) trestle(cap);
+			else crosshead(cap);
 		}
 	}
 
@@ -105,18 +140,103 @@ final class BridgeModel extends StructureModel {
 		}
 	}
 
-	private void bearings(Frame f) {
+	private void bearings(Frame f, Frame cap) {
+		// A full-width seat for each box or pair of flanges. Its base
+		// overlaps the level cap. Both ends of its upper face run into
+		// the sloping girder, even at the most distant detail level.
 		for (int road : roads) {
-			for (int side : sides) {
-				final double x = f.half*road + side*1.17;
-				mesh.box(BEARING, f, x, -1.955, 0, 0.72, 0.234, 0.79);
-				if (detail > 0) mesh.box(PLATE, f, x, -2.031, 0, 0.81, 0.081, 0.913);
+			final double centre = f.half * road;
+			final double lift = f.point(centre, 0).y - cap.centre.y;
+			mesh.loft(settings.pier == Pier.STEEL ? STEEL : CONCRETE,
+					seatEnd(f, cap, road, lift, -1), seatEnd(f, cap, road, lift, 1), true, true);
+			if (detail > 0) for (int side : sides) {
+				final double x = centre + side*1.17;
+				mesh.box(BEARING, cap, x, -2.006, 0, 0.72, 0.092, 0.79);
+				mesh.box(PLATE, cap, x, -2.036, 0, 0.81, 0.055, 0.913);
 			}
 		}
 	}
 
+	private double grade(Frame f, int road, int side) {
+		final int adjacent = span.support + side;
+		// A support right at a span boundary has just one local tangent.
+		final Frame other = span.frames[adjacent < 0 || adjacent >= span.frames.length ? span.support - side : adjacent];
+		final Vector a = f.point(f.half*road, 0), b = other.point(other.half*road, 0);
+		final double run = (b.x-a.x)*f.nz - (b.z-a.z)*f.nx;
+		return Math.abs(run) < 1E-7 ? 0 : Math.max(-1, Math.min(1, (b.y-a.y)/run));
+	}
+
+	private Vector[] seatEnd(Frame f, Frame cap, int road, double lift, int side) {
+		final double along = side * 0.95;
+		final double top = Math.max(-1.99, lift + along*grade(f, road, side) - (steel ? 1.82 : 1.74));
+		return rectangle(cap, f.half*road, (top-2.08)/2, steel ? 2.88 : 2.97, top+2.08, along);
+	}
+
+	private void concretePier(Frame f, int road, int foundation) {
+		final Frame axis = new Frame(f.s, f.point(road*f.half, 0), f.nx, f.nz, 0, 0);
+		final double ground = foundation - axis.centre.y;
+		final double back = grade(f, road, -1), front = grade(f, road, 1);
+		final double neck = Math.min(-2.14 - Math.max(0, Math.max(back, -front))*1.5, Math.max(-4.22, ground));
+		Vector[] ring = pierRing(axis, neck, 1.097, 0.93, 0.19, 0, 0);
+		Vector[] shaft = ring;
+		for (double y = neck; y > ground + 1E-7;) {
+			y = Math.max(ground, y - (detail == 0 ? 12 : 3.5));
+			final Vector[] lower = pierRing(axis, y, 1.097, 0.93, 0.19, 0, 0);
+			join(CONCRETE, lower, shaft);
+			shaft = lower;
+		}
+		cap(CONCRETE, shaft, false);
+		// Ease into the flare from the straight shaft. The last section
+		// rolls in slightly at the edge, leaving a small bearing recess.
+		final int steps = detail == 0 ? 2 : 4;
+		for (int j = 1; j <= steps; j++) {
+			final double t = (double) j / steps;
+			final double flare = t*t*(2-t);
+			final Vector[] upper = pierRing(axis, neck + (-1.986-neck)*t, 1.097 + 0.535*flare,
+					0.93 + 0.54*flare, 0.19 + 0.14*flare, back*t, front*t);
+			join(TAPER, ring, upper);
+			ring = upper;
+		}
+		final Vector[] crown = pierRing(axis, -1.893, 1.581, 1.413, 0.31, back, front);
+		join(TAPER, ring, crown);
+		cap(TAPER, crown, true);
+		// The bearing is inset on every face. Its ends overlap both the
+		// head and the box, leaving only a thin line visible at the joint.
+		final Vector[] base = pierRing(axis, -1.953, 1.405, 1.255, 0.17, back, front);
+		final Vector[] top = pierRing(axis, -1.724, 1.405, 1.255, 0.17, back, front);
+		join(BEARING, base, top);
+		cap(BEARING, base, false);
+		cap(BEARING, top, true);
+		if (ground < -4.7) {
+			mesh.box(FOOTING, axis, 0, ground + 0.22, 0, 2.75, 0.53, 2.5);
+			mesh.box(FORM, axis, 0, ground + 0.526, 0, 2.51, 0.13, 2.23);
+		}
+	}
+
+	private static Vector[] pierRing(Frame axis, double y, double w, double d, double bevel, double back, double front) {
+		final double u = w-bevel, v = d-bevel;
+		return new Vector[]{
+				axis.local(-u, y-d*back, -d), axis.local(u, y-d*back, -d),
+				axis.local(w, y-v*back, -v), axis.local(w, y+v*front, v),
+				axis.local(u, y+d*front, d), axis.local(-u, y+d*front, d),
+				axis.local(-w, y+v*front, v), axis.local(-w, y-v*back, -v)
+		};
+	}
+
+	private void join(StructureMesh.Material m, Vector[] lower, Vector[] upper) {
+		for (int i = 0; i < 8; i++) {
+			final int j = (i+1)%8;
+			mesh.quad(m, lower[i], lower[j], upper[j], upper[i]);
+		}
+	}
+
+	private void cap(StructureMesh.Material m, Vector[] p, boolean top) {
+		mesh.strip(m, p[0], p[1], p[2], p[7], !top);
+		mesh.strip(m, p[7], p[2], p[3], p[6], !top);
+		mesh.strip(m, p[6], p[3], p[4], p[5], !top);
+	}
+
 	private void crosshead(Frame f) {
-		bearings(f);
 		final double width = 2*f.width() - 1.06;
 		mesh.box(FORM, f, 0, -2.233, 0, width, 0.374, 2.35);
 		int index = 0;
@@ -133,7 +253,7 @@ final class BridgeModel extends StructureModel {
 			back[3] = f.local(x-1.098, -2.42-h, 0.93);
 			mesh.loft(TAPER, front, back, true, true);
 			double top = -2.42 - h;
-			while (top > ground + 0.01) {
+			while (top > ground + 1E-7) {
 				final double bottom = Math.max(ground, top - 3.5);
 				mesh.box(CONCRETE, f, x, (top + bottom)/2, 0, 2.194, top-bottom, 1.86);
 				if (detail > 0 && bottom > ground) mesh.box(SEAM, f, x, bottom, 0, 2.20, 0.021, 1.865);
@@ -147,7 +267,6 @@ final class BridgeModel extends StructureModel {
 	}
 
 	private void trestle(Frame f) {
-		bearings(f);
 		final double leg = f.half + 1.85;
 		for (int sign : sides) {
 			mesh.box(STEEL, f, 0, -2.255, sign*1.12, leg*2+0.85, 0.49, 0.40);

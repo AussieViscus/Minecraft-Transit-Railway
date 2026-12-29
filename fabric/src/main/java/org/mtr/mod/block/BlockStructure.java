@@ -1,17 +1,22 @@
 package org.mtr.mod.block;
 
+import org.mtr.core.data.Position;
 import org.mtr.init.StructureBlockEntityBase;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.BlockEntityExtension;
 import org.mtr.mapping.mapper.BlockWithEntity;
 import org.mtr.mod.BlockEntityTypes;
 import org.mtr.mod.Init;
+import org.mtr.mod.structure.StructureSettings;
 import org.mtr.mod.structure.StructureSpan;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /** The centre deck block owns a span (at most eight metres), its original
  * terrain palette and the links for lifting a whole surveyed run. */
@@ -53,6 +58,23 @@ public final class BlockStructure extends BlockStructurePart implements BlockWit
 		@Nullable
 		public StructureSpan span() {
 			return span;
+		}
+
+		/** Reuse the saved terrain when compiling the ground approach.
+		 * Air beneath a raised span and water between piers stay open. */
+		public Set<Position> bankCells() {
+			if (span == null || span.settings.bridgeStart != StructureSettings.BridgeStart.GROUND) return Collections.emptySet();
+			final boolean[] solid = new boolean[palette.size()];
+			for (int i = 0; i < solid.length; i++) {
+				final BlockState state = palette.get(i);
+				solid[i] = !state.isAir() && !state.isOf(Blocks.getWaterMapped()) && !StructureConstruction.cover(state);
+			}
+			final Set<Position> result = new HashSet<>();
+			final BlockPos base = getPos2();
+			for (int cell : changes) {
+				if ((cell & 256) != 0 && solid[cell & 255]) result.add(Init.blockPosToPosition(unpack(base, cell)));
+			}
+			return result;
 		}
 
 		void install(StructureSpan span, long id, @Nullable BlockPos previous, @Nullable BlockPos next, int[] changes, List<BlockState> palette) {

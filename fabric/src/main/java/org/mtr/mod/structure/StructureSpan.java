@@ -17,6 +17,13 @@ public final class StructureSpan {
 	public static final int ARC = 6;
 	public static final int MAX_FRAMES = 65;
 	private static final int FIELDS = 9;
+	// Existing saves stored the tool word in the low 32 bits. Leave that
+	// part readable for older removal tools. The extra flags distinguish
+	// the excavation already present in a world from a newly cut bore.
+	private static final long COMPACT_SHELL = 1L << 32;
+	private static final long GROUND_START = 1L << 33;
+	private static final double FITTED_CROWN = 6;
+	private final boolean legacyBore;
 
 	public final StructureSettings settings;
 	public final Position anchor;
@@ -27,21 +34,22 @@ public final class StructureSpan {
 	public final int[] foundations;
 
 	public StructureSpan(StructureSettings settings, List<Frame> frames, double length, int support) {
-		this(settings, frames.toArray(new Frame[0]), length, support, new int[0]);
+		this(settings, frames.toArray(new Frame[0]), length, support, new int[0], false);
 	}
 
-	private StructureSpan(StructureSettings settings, Frame[] frames, double length, int support, int[] foundations) {
+	private StructureSpan(StructureSettings settings, Frame[] frames, double length, int support, int[] foundations, boolean legacyBore) {
 		this.settings = settings;
 		this.frames = frames;
 		this.length = length;
 		this.support = support;
 		this.foundations = foundations;
+		this.legacyBore = legacyBore;
 		final Frame mid = at((frames[0].s + last().s) / 2);
 		anchor = OverheadSupport.blockAt(mid.point(-mid.half, 0)).offset(0, -1, 0);
 	}
 
 	public StructureSpan supported(int[] bottoms) {
-		return new StructureSpan(settings, frames, length, support, bottoms);
+		return new StructureSpan(settings, frames, length, support, bottoms, legacyBore);
 	}
 
 	/** Two rows of braced steel legs or one concrete column per road. */
@@ -110,19 +118,31 @@ public final class StructureSpan {
 		switch (settings.clearance) {
 			case GANTRY: return 13;
 			case MASTS: return 10;
-			default: return settings.kind == Kind.CITY_LOOP ? 7 : 8;
+			default: return settings.fittedBore() && !legacyBore ? FITTED_CROWN : settings.kind == Kind.CITY_LOOP ? 7 : 8;
 		}
+	}
+
+	// The contact plane is shared with the open-air overhead. Lower only
+	// the lining in older fitted tunnels so the existing cut stays sealed.
+	public double soffit() {
+		return (settings.fittedBore() ? FITTED_CROWN : crown()) - LINING;
 	}
 
 	/** The open side of a platform section has a flat soffit above it.
 	 * Other sides retain the radiused tunnel shoulder. */
 	public double haunch(Frame frame, int side) {
+		return haunch(frame, side, false);
+	}
+
+	private double haunch(Frame frame, int side, boolean inside) {
 		if (settings.open(side)) return 0;
 		double d = Double.MAX_VALUE;
 		if (settings.start != End.CONTINUE) d = frame.s;
 		if (settings.end != End.CONTINUE) d = Math.min(d, length - frame.s);
 		final double u = Math.min(1, Math.max(0, (d - 2) / 4));
-		final double depth = settings.clearance != Clearance.BORE ? 2.15 : settings.kind == Kind.CITY_LOOP ? 3.55 : 4.35;
+		// Maintain the spring line and its service trays at their old levels.
+		final double depth = settings.clearance != Clearance.BORE ? 2.15 :
+				(inside ? soffit() + LINING : crown()) - (settings.kind == Kind.CITY_LOOP ? 3.45 : 3.65);
 		return depth * u * u * (3 - 2 * u);
 	}
 
@@ -133,14 +153,16 @@ public final class StructureSpan {
 		// The older lining has a flatter crown and steeper haunches.
 		final double drop = (1 - Math.cos(angle)) * (settings.kind == Kind.CITY_LOOP ? r : 1);
 		final double inset = inside ? LINING : 0;
-		return frame.point(side * (frame.half + (frame.margin - inset) * r), crown() - inset - haunch(frame, side) * drop);
+		return frame.point(side * (frame.half + (frame.margin - inset) * r), (inside ? soffit() : crown()) - haunch(frame, side, inside) * drop);
 	}
 
 	/** Store doubles relative to the anchor. No dependence on live rail
 	 * objects or their lifetime. Keep sub-pixel alignment at large X/Z. */
 	public long[] encode() {
 		final long[] values = new long[frames.length * FIELDS + 3];
-		values[0] = settings.encode();
+		values[0] = (settings.encode() & ~StructureSettings.GROUND_FLAG) |
+				(settings.fittedBore() && !legacyBore ? COMPACT_SHELL : 0) |
+				(settings.bridgeStart == BridgeStart.GROUND ? GROUND_START : 0);
 		values[1] = support;
 		values[2] = Double.doubleToLongBits(length);
 		int i = 3;
@@ -155,7 +177,8 @@ public final class StructureSpan {
 	@Nullable
 	public static StructureSpan decode(Position pos, long[] data, int[] foundations) {
 		if (data.length < 3 + FIELDS * 2 || data.length > 3 + FIELDS * MAX_FRAMES || (data.length - 3) % FIELDS != 0) return null;
-		final StructureSettings settings = StructureSettings.decode((int) data[0]);
+		if (data[0] >>> 34 != 0) return null;
+		final StructureSettings settings = StructureSettings.decode((int) data[0] | ((data[0] & GROUND_START) != 0 ? StructureSettings.GROUND_FLAG : 0));
 		final double length = Double.longBitsToDouble(data[2]);
 		final Frame[] frames = new Frame[(data.length - 3) / FIELDS];
 		if (settings == null || !(length > 0 && length <= 2048.01) || data[1] < -1 || data[1] >= frames.length) return null;
@@ -174,7 +197,8 @@ public final class StructureSpan {
 					i > 0 && v[0] <= frames[i - 1].s) return null;
 			frames[i] = new Frame(v[0], new Vector(pos.getX() + v[1], pos.getY() + v[2], pos.getZ() + v[3]), v[4], v[5], v[6], v[7], v[8]);
 		}
-		final StructureSpan span = new StructureSpan(settings, frames, length, (int) data[1], foundations);
+		if ((data[0] & COMPACT_SHELL) != 0 && !settings.fittedBore()) return null;
+		final StructureSpan span = new StructureSpan(settings, frames, length, (int) data[1], foundations, settings.fittedBore() && (data[0] & COMPACT_SHELL) == 0);
 		return pos.equals(span.anchor) && span.last().s - frames[0].s <= 9 ? span : null;
 	}
 

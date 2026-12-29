@@ -10,6 +10,8 @@ import org.mtr.mod.block.PlatformHelper;
 import org.mtr.mod.client.DoorwayChunk;
 import org.mtr.mod.resource.VehicleResourceCache;
 
+import java.util.function.IntFunction;
+
 public class RenderVehicleHelper {
 
 	public static final float HALF_PLAYER_WIDTH = 0.3F;
@@ -44,13 +46,41 @@ public class RenderVehicleHelper {
 	}
 
 	static void prepareDoorways(DoorwayCache cache, ClientWorld world, VehicleResourceCache resource, PositionAndRotation pose) {
-		final ClientChunkManager chunks = world.getChunkManager();
-		cache.prepare(resource.doorways, resource.doorways.size(), pose.position.x, pose.position.y, pose.position.z, pose.yaw, pose.pitch,
-				index -> getBounds(resource.doorways.get(index), pose),
-				(chunkX, chunkZ) -> {
-					final WorldChunk chunk = chunks.getWorldChunk(chunkX, chunkZ, false);
-					return chunk == null ? 0 : ((DoorwayChunk) chunk.data).mtr$getDoorwayRevision();
-				}, (x, y, z) -> classify(world, new BlockPos(x, y, z)));
+		final DoorwayScan scan = new DoorwayScan(world, resource, pose);
+		cache.prepare(resource.doorways, resource.doorways.size(), pose.position.x, pose.position.y, pose.position.z, pose.yaw, pose.pitch, scan, scan, scan);
+	}
+
+	// Share a single, short-lived context across all three lookups. The
+	// persistent cache must never retain a world, chunk or player reference.
+	static final class DoorwayScan implements IntFunction<DoorwayCache.Bounds>, DoorwayCache.ChunkRevision, DoorwayCache.BlockLookup {
+
+		private final ClientWorld world;
+		private final ClientChunkManager chunks;
+		private final VehicleResourceCache resource;
+		private final PositionAndRotation pose;
+
+		private DoorwayScan(ClientWorld world, VehicleResourceCache resource, PositionAndRotation pose) {
+			this.world = world;
+			chunks = world.getChunkManager();
+			this.resource = resource;
+			this.pose = pose;
+		}
+
+		@Override
+		public DoorwayCache.Bounds apply(int index) {
+			return getBounds(resource.doorways.get(index), pose);
+		}
+
+		@Override
+		public long get(int chunkX, int chunkZ) {
+			final WorldChunk chunk = chunks.getWorldChunk(chunkX, chunkZ, false);
+			return chunk == null ? 0 : ((DoorwayChunk) chunk.data).mtr$getDoorwayRevision();
+		}
+
+		@Override
+		public byte get(int x, int y, int z) {
+			return classify(world, new BlockPos(x, y, z));
+		}
 	}
 
 	static void updateGate(ClientWorld world, BlockPos pos, double value) {
@@ -70,10 +100,10 @@ public class RenderVehicleHelper {
 	}
 
 	private static DoorwayCache.Bounds getBounds(Box doorway, PositionAndRotation positionAndRotation) {
-		final Vector3d doorwayPosition1 = positionAndRotation.transformForwards(new Vector3d(doorway.getMinXMapped(), doorway.getMaxYMapped(), doorway.getMinZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
-		final Vector3d doorwayPosition2 = positionAndRotation.transformForwards(new Vector3d(doorway.getMaxXMapped(), doorway.getMaxYMapped(), doorway.getMinZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
-		final Vector3d doorwayPosition3 = positionAndRotation.transformForwards(new Vector3d(doorway.getMaxXMapped(), doorway.getMaxYMapped(), doorway.getMaxZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
-		final Vector3d doorwayPosition4 = positionAndRotation.transformForwards(new Vector3d(doorway.getMinXMapped(), doorway.getMaxYMapped(), doorway.getMaxZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
+		final Vector3d doorwayPosition1 = positionAndRotation.transformForwards(new Vector3d(doorway.getMinXMapped(), doorway.getMaxYMapped(), doorway.getMinZMapped()));
+		final Vector3d doorwayPosition2 = positionAndRotation.transformForwards(new Vector3d(doorway.getMaxXMapped(), doorway.getMaxYMapped(), doorway.getMinZMapped()));
+		final Vector3d doorwayPosition3 = positionAndRotation.transformForwards(new Vector3d(doorway.getMaxXMapped(), doorway.getMaxYMapped(), doorway.getMaxZMapped()));
+		final Vector3d doorwayPosition4 = positionAndRotation.transformForwards(new Vector3d(doorway.getMinXMapped(), doorway.getMaxYMapped(), doorway.getMaxZMapped()));
 		final double minX = Math.min(Math.min(doorwayPosition1.getXMapped(), doorwayPosition2.getXMapped()), Math.min(doorwayPosition3.getXMapped(), doorwayPosition4.getXMapped()));
 		final double maxX = Math.max(Math.max(doorwayPosition1.getXMapped(), doorwayPosition2.getXMapped()), Math.max(doorwayPosition3.getXMapped(), doorwayPosition4.getXMapped()));
 		final double minY = Math.min(Math.min(doorwayPosition1.getYMapped(), doorwayPosition2.getYMapped()), Math.min(doorwayPosition3.getYMapped(), doorwayPosition4.getYMapped()));
@@ -96,10 +126,10 @@ public class RenderVehicleHelper {
 	public static void renderFloorOrDoorway(Box floorOrDoorway, int color, Vector3d playerPosition, PositionAndRotation positionAndRotation, boolean useOffset) {
 		final ClientPlayerEntity clientPlayerEntity = MinecraftClient.getInstance().getPlayerMapped();
 		if (clientPlayerEntity != null && clientPlayerEntity.isHolding(Items.BRUSH.get())) {
-			final Vector3d corner1 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMinXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMinZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
-			final Vector3d corner2 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMaxXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMinZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
-			final Vector3d corner3 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMaxXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMaxZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
-			final Vector3d corner4 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMinXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMaxZMapped()), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
+			final Vector3d corner1 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMinXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMinZMapped()));
+			final Vector3d corner2 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMaxXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMinZMapped()));
+			final Vector3d corner3 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMaxXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMaxZMapped()));
+			final Vector3d corner4 = positionAndRotation.transformForwards(new Vector3d(floorOrDoorway.getMinXMapped(), floorOrDoorway.getMaxYMapped(), floorOrDoorway.getMaxZMapped()));
 			final int newColor = boxContains(floorOrDoorway,
 					playerPosition.getXMapped() - HALF_PLAYER_WIDTH,
 					playerPosition.getYMapped(),

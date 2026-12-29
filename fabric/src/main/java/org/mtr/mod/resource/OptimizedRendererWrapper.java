@@ -4,6 +4,7 @@ import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.OptimizedModel;
 import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mod.data.IGui;
+import org.mtr.mod.render.FrameBatches;
 
 import javax.annotation.Nullable;
 
@@ -57,6 +58,12 @@ public final class OptimizedRendererWrapper implements IGui {
 	public void render(boolean renderTranslucent) {
 		if (optimizedRenderer != null) {
 			optimizedRenderer.render(renderTranslucent);
+		}
+	}
+
+	public void finishFrame(boolean renderTranslucent) {
+		if ((Object) optimizedRenderer instanceof FrameBatches) {
+			((FrameBatches) (Object) optimizedRenderer).mtr$finishFrame(renderTranslucent);
 		}
 	}
 }

@@ -44,17 +44,25 @@ public final class OptimizedModelWrapper {
 	 * order. Moving doors and cab controls get independent snapshots above.
 	 */
 	static OptimizedModelWrapper fromVehicleParts(ObjectArrayList<ObjModelWrapper> parts) {
-		if (!VehiclePreloader.isBaking()) {
+		if (!VehiclePreloader.shareStaticParts()) {
 			return fromObjModels(parts);
 		}
 		final OptimizedModel[] uploaded = new OptimizedModel[parts.size()];
 		for (int i = 0; i < parts.size(); i++) {
 			final ObjModelWrapper part = parts.get(i);
 			if (part.uploaded == null) {
-				part.uploaded = VehiclePreloader.trackUpload(OptimizedModel.fromObjModels(Collections.singletonList(part.objModel)));
+				part.uploaded = upload(part);
 			}
 			uploaded[i] = part.uploaded;
 		}
+		return combine(uploaded);
+	}
+
+	static OptimizedModel upload(ObjModelWrapper part) {
+		return VehiclePreloader.trackUpload(OptimizedModel.fromObjModels(Collections.singletonList(part.objModel)));
+	}
+
+	static OptimizedModelWrapper combine(OptimizedModel[] uploaded) {
 		return new OptimizedModelWrapper(new OptimizedModel(uploaded));
 	}
 

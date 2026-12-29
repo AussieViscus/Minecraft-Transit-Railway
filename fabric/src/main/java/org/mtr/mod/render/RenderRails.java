@@ -193,7 +193,7 @@ public class RenderRails implements IGui {
 			});
 		}
 
-		if (!OptimizedRenderer.renderingShadows()) {
+		if (!cullingTasks.isEmpty() && !MainRenderer.renderingShadows()) {
 			MainRenderer.WORKER_THREAD.scheduleMTRRails(occlusionCullingInstance -> {
 				final ObjectArrayList<Runnable> tasks = new ObjectArrayList<>();
 				cullingTasks.forEach(occlusionCullingInstanceRunnableFunction -> tasks.add(occlusionCullingInstanceRunnableFunction.apply(occlusionCullingInstance)));
@@ -317,8 +317,7 @@ public class RenderRails implements IGui {
 			MainRenderer.scheduleRender(texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> visible.forEach(segment -> {
 				final float textureOffset = (((int) (segment.x1 + segment.z1)) % 4) * 0.25F;
 				final int light = renderState.hasColor ? GraphicsHolder.getDefaultLight() : pass.getLight(segment.lightPosition());
-				IDrawing.drawTexture(graphicsHolder, segment.x1, segment.y1 + yOffset, segment.z1, segment.x2, segment.y1 + yOffset + SMALL_OFFSET, segment.z2, segment.x3, segment.y2 + yOffset, segment.z3, segment.x4, segment.y2 + yOffset + SMALL_OFFSET, segment.z4, offset, u1 < 0 ? 0 : u1, v1 < 0 ? 0.1875F + textureOffset : v1, u2 < 0 ? 1 : u2, v2 < 0 ? 0.3125F + textureOffset : v2, Direction.UP, color, light);
-				IDrawing.drawTexture(graphicsHolder, segment.x2, segment.y1 + yOffset + SMALL_OFFSET, segment.z2, segment.x1, segment.y1 + yOffset, segment.z1, segment.x4, segment.y2 + yOffset + SMALL_OFFSET, segment.z4, segment.x3, segment.y2 + yOffset, segment.z3, offset, u1 < 0 ? 0 : u1, v1 < 0 ? 0.1875F + textureOffset : v1, u2 < 0 ? 1 : u2, v2 < 0 ? 0.3125F + textureOffset : v2, Direction.UP, color, light);
+				segment.draw(graphicsHolder, offset, yOffset, u1 < 0 ? 0 : u1, v1 < 0 ? 0.1875F + textureOffset : v1, u2 < 0 ? 1 : u2, v2 < 0 ? 0.3125F + textureOffset : v2, color, light, false);
 			}));
 		}
 	}
@@ -353,8 +352,7 @@ public class RenderRails implements IGui {
 			}
 			MainRenderer.scheduleRender(WOOL_TEXTURE, false, shouldFlash ? QueuedRenderLayer.EXTERIOR : QueuedRenderLayer.LIGHT, (graphicsHolder, offset) -> visible.forEach(segment -> {
 				final int light = shouldFlash ? GraphicsHolder.getDefaultLight() : pass.getLight(segment.lightPosition());
-				IDrawing.drawTexture(graphicsHolder, segment.x1, segment.y1 + 0.125, segment.z1, segment.x2, segment.y1 + 0.125 + SMALL_OFFSET, segment.z2, segment.x3, segment.y2 + 0.125, segment.z3, segment.x4, segment.y2 + 0.125 + SMALL_OFFSET, segment.z4, offset, u1, 0, u2, 1, Direction.UP, color, light);
-				IDrawing.drawTexture(graphicsHolder, segment.x4, segment.y2 + 0.125 + SMALL_OFFSET, segment.z4, segment.x3, segment.y2 + 0.125, segment.z3, segment.x2, segment.y1 + 0.125 + SMALL_OFFSET, segment.z2, segment.x1, segment.y1 + 0.125, segment.z1, offset, u1, 0, u2, 1, Direction.UP, color, light);
+				segment.draw(graphicsHolder, offset, 0.125, u1, 0, u2, 1, color, light, true);
 			}));
 		}
 	}

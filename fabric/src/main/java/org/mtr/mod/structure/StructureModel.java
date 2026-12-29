@@ -6,6 +6,9 @@ import org.mtr.mod.structure.StructureMesh.Material;
 import org.mtr.mod.structure.StructureSettings.Bed;
 import org.mtr.mod.structure.StructureSpan.Frame;
 
+import java.util.Collections;
+import java.util.Set;
+
 import static org.mtr.mod.structure.StructureMesh.Material.*;
 import static org.mtr.mod.structure.StructureMesh.rectangle;
 
@@ -30,6 +33,10 @@ public abstract class StructureModel {
 	}
 
 	public static StructureMesh build(StructureSpan span, int detail) {
+		return build(span, detail, Collections.emptySet());
+	}
+
+	public static StructureMesh build(StructureSpan span, int detail, Set<Position> bankCells) {
 		final StructureModel model = span.settings.tunnel() ? new TunnelModel(span, detail) : new BridgeModel(span, detail);
 		for (int i = 1; i < span.frames.length; i++) {
 			model.a = span.frames[i-1];
@@ -42,6 +49,9 @@ public abstract class StructureModel {
 		}
 		model.mesh.shade(1);
 		model.fittings();
+		if (!bankCells.isEmpty() && span.settings.bridgeStart == StructureSettings.BridgeStart.GROUND) {
+			BridgeModel.bank(model.mesh, bankCells);
+		}
 		return model.mesh.finish();
 	}
 

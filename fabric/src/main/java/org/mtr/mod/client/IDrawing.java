@@ -13,6 +13,10 @@ import javax.annotation.Nullable;
 
 public interface IDrawing {
 
+	// This immutable style holds only the font identifier. The current
+	// setting, glyphs and text metrics are still read for every draw.
+	Style MTR_FONT_STYLE = Style.getEmptyMapped().withFont(new Identifier(Init.MOD_ID, "mtr"));
+
 	static void drawStringWithFont(GraphicsHolder graphicsHolder, String text, float x, float y, int light) {
 		drawStringWithFont(graphicsHolder, text, IGui.HorizontalAlignment.CENTER, IGui.VerticalAlignment.CENTER, x, y, -1, -1, 1, IGui.ARGB_WHITE, true, light, null);
 	}
@@ -26,7 +30,7 @@ public interface IDrawing {
 	}
 
 	static void drawStringWithFont(GraphicsHolder graphicsHolder, String text, IGui.HorizontalAlignment horizontalAlignment, IGui.VerticalAlignment verticalAlignment, IGui.HorizontalAlignment xAlignment, float x, float y, float maxWidth, float maxHeight, float scale, int textColorCjk, int textColor, float fontSizeRatio, boolean shadow, int light, @Nullable DrawingCallback drawingCallback) {
-		final Style style = Config.getClient().getUseMTRFont() ? Style.getEmptyMapped().withFont(new Identifier(Init.MOD_ID, "mtr")) : Style.getEmptyMapped();
+		final Style style = Config.getClient().getUseMTRFont() ? MTR_FONT_STYLE : Style.getEmptyMapped();
 
 		while (text.contains("||")) {
 			text = text.replace("||", "|");
@@ -205,7 +209,7 @@ public interface IDrawing {
 	}
 
 	static MutableText withMTRFont(MutableText text) {
-		return Config.getClient().getUseMTRFont() ? TextHelper.setStyle(text, Style.getEmptyMapped().withFont(new Identifier(Init.MOD_ID, "mtr"))) : text;
+		return Config.getClient().getUseMTRFont() ? TextHelper.setStyle(text, MTR_FONT_STYLE) : text;
 	}
 
 	@FunctionalInterface

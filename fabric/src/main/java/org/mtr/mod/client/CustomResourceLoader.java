@@ -47,6 +47,7 @@ public class CustomResourceLoader {
 	public static final String DEFAULT_RAIL_3D_ID = "default_3d";
 	public static final String DEFAULT_RAIL_3D_SIDING_ID = "default_3d_siding";
 	public static final String DEFAULT_LIFT_TRANSPARENT_ID = "default_transparent";
+	private static long resourceGeneration;
 
 	private static final Object2ObjectAVLTreeMap<String, String> RESOURCE_CACHE = new Object2ObjectAVLTreeMap<>();
 	private static final Object2ObjectAVLTreeMap<TransportMode, ObjectArrayList<VehicleResource>> VEHICLES = new Object2ObjectAVLTreeMap<>();
@@ -71,7 +72,16 @@ public class CustomResourceLoader {
 		}
 	}
 
+	public static long getResourceGeneration() {
+		return resourceGeneration;
+	}
+
+	public static boolean isPackProvider(ResourceProvider provider) {
+		return provider == RESOURCE_PROVIDER;
+	}
+
 	public static void reload() {
+		resourceGeneration++;
 		VehiclePreloader.clear();
 		CachedResource.clearAll();
 		MinecraftClientData.getInstance().railWrapperList.values().forEach(wrapper -> wrapper.geometry.clear());

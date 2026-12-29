@@ -2,8 +2,12 @@ package org.mtr.mod.render;
 
 import org.mtr.core.data.RailMath;
 import org.mtr.mapping.holder.BlockPos;
+import org.mtr.mapping.holder.Direction;
 import org.mtr.mapping.holder.MathHelper;
+import org.mtr.mapping.holder.Vector3d;
+import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
+import org.mtr.mod.data.IGui;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -161,6 +165,32 @@ public final class RailRenderGeometry {
 			}
 			return lightPosition;
 		}
+
+		void draw(GraphicsHolder graphics, Vector3d offset, double height, float u1, float v1, float u2, float v2, int color, int light, boolean signal) {
+			// Subtract the camera in double precision before converting to floats.
+			final float ax = (float) (x1 - offset.getXMapped());
+			final float bx = (float) (x2 - offset.getXMapped());
+			final float cx = (float) (x3 - offset.getXMapped());
+			final float dx = (float) (x4 - offset.getXMapped());
+			final float ay = (float) (y1 + height - offset.getYMapped());
+			final float by = (float) (y1 + height + IGui.SMALL_OFFSET - offset.getYMapped());
+			final float cy = (float) (y2 + height - offset.getYMapped());
+			final float dy = (float) (y2 + height + IGui.SMALL_OFFSET - offset.getYMapped());
+			final float az = (float) (z1 - offset.getZMapped());
+			final float bz = (float) (z2 - offset.getZMapped());
+			final float cz = (float) (z3 - offset.getZMapped());
+			final float dz = (float) (z4 - offset.getZMapped());
+			if ((Object) graphics instanceof RailQuadBuffer && ((RailQuadBuffer) (Object) graphics).mtr$drawRail(
+					ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, u1, v1, u2, v2, color, light, signal)) {
+				return;
+			}
+			graphics.drawTextureInWorld(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, u1, v1, u2, v2, Direction.UP, color, light);
+			if (signal) {
+				graphics.drawTextureInWorld(dx, dy, dz, cx, cy, cz, bx, by, bz, ax, ay, az, u1, v1, u2, v2, Direction.UP, color, light);
+			} else {
+				graphics.drawTextureInWorld(bx, by, bz, ax, ay, az, dx, dy, dz, cx, cy, cz, u1, v1, u2, v2, Direction.UP, color, light);
+			}
+		}
 	}
 
 	private static final class ModelPlacements {
@@ -187,8 +217,12 @@ public final class RailRenderGeometry {
 				final float rotateZ = (float) ((segment.x1 * segment.z1) % 10) / 100;
 				transform = new StoredMatrixTransformations((segment.x1 + segment.x3) / 2, (segment.y1 + segment.y2) / 2 + yOffset, (segment.z1 + segment.z3) / 2);
 				transform.add(graphics -> {
-					graphics.rotateYRadians(rotateY);
-					graphics.rotateXRadians(rotateX);
+					if ((Object) graphics instanceof RailQuadBuffer) {
+						((RailQuadBuffer) (Object) graphics).mtr$rotateRail(rotateY, rotateX);
+					} else {
+						graphics.rotateYRadians(rotateY);
+						graphics.rotateXRadians(rotateX);
+					}
 					graphics.rotateZDegrees(rotateZ);
 				});
 				if (transforms.length > 0) {

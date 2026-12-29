@@ -67,6 +67,20 @@ public final class PositionAndRotation {
 		return rotateX.apply(rotateY.apply(translate.apply(initialValue, -position.x, -position.y, -position.z), (float) -yaw), (float) -pitch);
 	}
 
+	// Direct paths for the corners of doors, floors and gangways. Keep the
+	// same float angles and order as the generic transforms above.
+	Vector3d transformForwards(Vector3d value) {
+		return value.rotateX((float) pitch).rotateY((float) yaw).add(position.x, position.y, position.z);
+	}
+
+	Vector transformForwards(Vector value) {
+		return value.rotateX((float) pitch).rotateY((float) yaw).add(position.x, position.y, position.z);
+	}
+
+	Vector3d transformBackwards(Vector3d value) {
+		return value.add(-position.x, -position.y, -position.z).rotateY((float) -yaw).rotateX((float) -pitch);
+	}
+
 	private static int getLight(Vector position) {
 		final ClientWorld clientWorld = MinecraftClient.getInstance().getWorldMapped();
 		if (clientWorld == null) {

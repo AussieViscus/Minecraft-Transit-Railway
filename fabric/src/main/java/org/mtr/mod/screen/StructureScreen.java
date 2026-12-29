@@ -32,6 +32,7 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 	private int interval;
 	private End start, end;
 	private Clearance clearance;
+	private BridgeStart bridgeStart;
 	private int left, top, split, right, control;
 
 	public static void open(boolean offHand, StructureSettings settings) {
@@ -49,10 +50,11 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 		start = settings.start;
 		end = settings.end;
 		clearance = settings.clearance;
+		bridgeStart = settings.bridgeStart;
 	}
 
 	private StructureSettings value() {
-		return new StructureSettings(kind, tracks, bed, open, pier, interval, start, end, clearance);
+		return new StructureSettings(kind, tracks, bed, open, pier, interval, start, end, clearance, bridgeStart);
 	}
 
 	@Override
@@ -79,7 +81,6 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 		final boolean tunnel = value().tunnel();
 		for (int i = 0; i < buttons.length; i++) {
 			buttons[i].setMessage2(new Text(label(i).data));
-			buttons[i].setVisibleMapped(tunnel || i != 6);
 			buttons[i].setActiveMapped(tunnel || i != 5 || pier != Pier.NONE);
 		}
 	}
@@ -92,7 +93,7 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 			case 3: return title(open);
 			case 4: return value().tunnel() ? title(start) : title(pier);
 			case 5: return value().tunnel() ? title(end) : text("metres", interval);
-			default: return title(clearance);
+			default: return value().tunnel() ? title(clearance) : title(bridgeStart);
 		}
 	}
 
@@ -123,7 +124,10 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 					interval = INTERVALS[i % INTERVALS.length];
 				}
 				break;
-			case 6: clearance = next(clearance); break;
+			case 6:
+				if (value().tunnel()) clearance = next(clearance);
+				else bridgeStart = next(bridgeStart);
+				break;
 		}
 		update();
 	}
@@ -143,13 +147,14 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 		d.finishDrawingRectangle();
 		super.render(g, mouseX, mouseY, delta);
 		g.drawCenteredText(text("title"), width / 2, top + 10, ARGB_WHITE);
-		final String[] labels = {"type", "tracks", "surface", "platform", v.tunnel() ? "start" : "pier", v.tunnel() ? "end" : "interval", "clearance"};
-		for (int i = 0; i < (v.tunnel() ? 7 : 6); i++) {
+		final String[] labels = {"type", "tracks", "surface", "platform", v.tunnel() ? "start" : "pier", v.tunnel() ? "end" : "interval", v.tunnel() ? "clearance" : "bridge_start"};
+		for (int i = 0; i < labels.length; i++) {
 			SignalPathText.line(g, text(labels[i]).getString(), (left + control) / 2, top + 35 + 23 * i, control - left - 9, LABEL);
 		}
 		line(g, "selected", middle - 3, 128, GOLD);
 		line(g, v.pair() ? "spacing" : "single_hint", middle - 3, 152, ARGB_WHITE);
-		line(g, v.tunnel() ? clearance == Clearance.BORE ? "compact_hint" : clearance == Clearance.MASTS ? "mast_hint" : "gantry_hint" : "bridge_hint", middle - 3, 166, AQUA);
+		line(g, v.tunnel() ? clearance == Clearance.BORE ? "compact_hint" : clearance == Clearance.MASTS ? "mast_hint" : "gantry_hint" :
+				bridgeStart == BridgeStart.GROUND ? "ground_hint" : "bridge_hint", middle - 3, 166, AQUA);
 		SignalPathText.line(g, text("direction").getString(), (left + split) / 2, top + 198, split - left - 14, LABEL);
 	}
 
@@ -170,6 +175,10 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 			d.drawRectangle(cx-8, y-27, cx+9, y-7, hue);
 			d.drawRectangle(cx-6, y-24, cx+7, y-16, INK);
 			d.drawRectangle(cx-1, y-24, cx+2, y-16, hue);
+			if (v.fittedBore()) {
+				d.drawRectangle(cx-1, y-32, cx+1, y-29, steel);
+				d.drawRectangle(cx-3, y-30, cx+3, y-29, GOLD);
+			}
 			if (!v.tunnel()) {
 				for (int s : new int[]{-1, 1}) d.drawRectangle(cx+7*s-2, y+5, cx+7*s+2, y+12, main);
 				if (v.pier != Pier.NONE) {
@@ -189,8 +198,8 @@ public final class StructureScreen extends MTRScreenBase implements IGui {
 				d.drawRectangle(x+s*(w-7)-8, y-9, x+s*(w-7)+8, y-7, GOLD);
 			}
 			if (v.tunnel()) {
-				final int h = v.clearance == Clearance.BORE ? 43 : v.clearance == Clearance.MASTS ? 52 : 64;
-				final int arch = v.open(s) ? 0 : v.clearance == Clearance.BORE ? 22 : 11;
+				final int h = v.clearance == Clearance.BORE ? 36 : v.clearance == Clearance.MASTS ? 52 : 64;
+				final int arch = v.open(s) ? 0 : v.clearance == Clearance.BORE ? 15 : 11;
 				for (int j = 0; j <= 27; j++) {
 					final int rise = (int) Math.round(arch * (1 - Math.sqrt(1 - Math.pow(j/27.0, 2))));
 					final int px = x + s*(half+j);

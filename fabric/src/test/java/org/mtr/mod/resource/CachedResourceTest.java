@@ -43,6 +43,131 @@ class CachedResourceTest {
 	}
 
 	@Test
+	void preparedWorkNeitherStealsNorRestoresTheTickBudget() {
+		final AtomicInteger work = new AtomicInteger();
+		final CachedResource<Integer> first = new CachedResource<>(work::incrementAndGet, 60000);
+		final CachedResource<Integer> second = new CachedResource<>(work::incrementAndGet, 60000);
+		final CachedResource<Integer> ordinary = new CachedResource<>(work::incrementAndGet, 60000);
+		final CachedResource<Integer> other = new CachedResource<>(work::incrementAndGet, 60000);
+		CachedResource.tick();
+		assertEquals(1, first.getWithinFrameBudget());
+		assertEquals(2, ordinary.getData(false));
+		assertEquals(3, second.getWithinFrameBudget());
+		assertEquals(3, second.getData(false));
+		assertNull(other.getData(false));
+		CachedResource.tick();
+		assertEquals(4, other.getData(false));
+	}
+
+	@Test
+	void aFrameBudgetDoesNotForceNestedWorkOrKeepFailedResources() {
+		final AtomicInteger releases = new AtomicInteger();
+		final CachedResource<String> source = new CachedResource<>(() -> "model", 60000);
+		final CachedResource<String> prepared = CachedResource.dependent(force -> {
+			assertFalse(force);
+			CachedResource.onRelease(releases::incrementAndGet);
+			return source.getData(force);
+		}, 60000);
+		CachedResource.tick();
+		assertTrue(CachedResource.takeBudget(false));
+		assertNull(prepared.getWithinFrameBudget());
+		assertEquals(1, releases.get());
+		CachedResource.tick();
+		assertEquals("model", prepared.getWithinFrameBudget());
+		assertFalse(CachedResource.canFetch(false));
+		CachedResource.clearAll();
+		assertEquals(2, releases.get());
+	}
+
+	@Test
+	void partialUploadIsReleasedWithTheCarEvenBeforeTheLastStep() {
+		final AtomicInteger releases = new AtomicInteger();
+		final CachedResource<CachedResource.Loader<Boolean>> car = new CachedResource<>(() -> CachedResource.defer(force -> {
+			CachedResource.onRelease(releases::incrementAndGet);
+			return force;
+		}), -1);
+		final CachedResource.Loader<Boolean> pending = car.getData(true);
+		assertNotNull(pending);
+		assertFalse(pending.load(false));
+		assertEquals(0, releases.get());
+		CachedResource.tick();
+		assertEquals(1, releases.get());
+		assertNull(car.getIfPresent());
+		final CachedResource.Loader<Boolean> replacement = car.getData(true);
+		assertNotNull(replacement);
+		assertFalse(replacement.load(false));
+		assertTrue(replacement.load(true));
+		CachedResource.clearAll();
+		assertEquals(3, releases.get());
+	}
+
+	@Test
+	void nestedUploadsHaveIndependentLifetimesAndCloseOnlyOnce() {
+		final AtomicInteger carReleases = new AtomicInteger();
+		final AtomicInteger bogieReleases = new AtomicInteger();
+		final CachedResource<String> bogie = new CachedResource<>(() -> {
+			CachedResource.onRelease(bogieReleases::incrementAndGet);
+			return "bogie";
+		}, 60000);
+		final CachedResource<String> car = new CachedResource<>(() -> {
+			CachedResource.onRelease(carReleases::incrementAndGet);
+			assertNotNull(bogie.getData(true));
+			CachedResource.onRelease(carReleases::incrementAndGet);
+			return "car";
+		}, -1);
+		assertNotNull(car.getData(true));
+		CachedResource.tick();
+		assertEquals(2, carReleases.get());
+		assertEquals(0, bogieReleases.get());
+		assertEquals("bogie", bogie.getIfPresent());
+		CachedResource.clearAll();
+		CachedResource.clearAll();
+		assertEquals(2, carReleases.get());
+		assertEquals(1, bogieReleases.get());
+	}
+
+	@Test
+	void failedAndReplacedUploadsDoNotLeakOrCloseTheNextValue() {
+		final AtomicInteger attempts = new AtomicInteger();
+		final AtomicInteger releases = new AtomicInteger();
+		final CachedResource<Integer> resource = new CachedResource<>(() -> {
+			CachedResource.onRelease(releases::incrementAndGet);
+			final int attempt = attempts.incrementAndGet();
+			if (attempt == 1) {
+				throw new IllegalStateException();
+			}
+			return attempt == 2 ? null : attempt;
+		}, -1);
+		assertThrows(IllegalStateException.class, () -> resource.getData(true));
+		assertEquals(1, releases.get());
+		assertNull(resource.getData(true));
+		assertEquals(2, releases.get());
+		assertEquals(3, resource.getData(true));
+		assertEquals(4, resource.getData(true));
+		assertEquals(3, releases.get());
+		resource.retainUntilReload();
+		CachedResource.tick();
+		assertEquals(3, releases.get());
+		assertEquals(4, resource.getData(false));
+		CachedResource.clearAll();
+		assertEquals(4, releases.get());
+	}
+
+	@Test
+	void aForcedRequestCompletesPendingDependenciesEvenWithinTheSameTick() {
+		final AtomicInteger attempts = new AtomicInteger();
+		final CachedResource<String> model = new CachedResource<>(() -> attempts.incrementAndGet() == 1 ? null : "ready", 60000);
+		final CachedResource<String> car = CachedResource.dependent(model::getData, 60000);
+		CachedResource.tick();
+		assertNull(car.getData(false));
+		assertNull(car.getData(false));
+		assertEquals(1, attempts.get());
+		assertEquals("ready", car.getData(true));
+		assertEquals("ready", car.getData(false));
+		assertEquals(2, attempts.get());
+	}
+
+	@Test
 	void retainedCarSurvivesExpiryWithoutTakingTheNextTickAndReleasesOnReload() {
 		final AtomicInteger releases = new AtomicInteger();
 		final CachedResource<Object> car = new CachedResource<>(Object::new, -1, releases::incrementAndGet);

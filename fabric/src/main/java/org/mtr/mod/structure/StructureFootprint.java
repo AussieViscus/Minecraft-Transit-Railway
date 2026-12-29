@@ -27,10 +27,32 @@ public final class StructureFootprint {
 				result.ring(i, span, span.frames[j - 1], span.frames[j]);
 			}
 		}
+		final double groundEnd = groundEnd(spans);
 		for (Column c : result.columns) {
 			c.endpoint = c.distance < EPS || c.distance + EPS >= spans.get(c.owner).length;
+			if (c.distance < groundEnd) {
+				final Frame start = spans.get(0).frames[0];
+				final double level = start.point(c.side() * start.half, 0).y;
+				if (c.rail >= level - EPS) c.bank = (int) Math.floor(level + EPS) - 1;
+			}
 		}
 		return result.columns;
+	}
+
+	// Follow the actual surveyed grade, including an arbitrarily long
+	// level lead-in. Once the underside has risen clear of the first bank,
+	// a later dip or hill must not turn back into an excavation permit.
+	private static double groundEnd(List<StructureSpan> spans) {
+		if (spans.isEmpty() || spans.get(0).settings.bridgeStart != StructureSettings.BridgeStart.GROUND) return 0;
+		final Frame first = spans.get(0).frames[0];
+		for (StructureSpan span : spans) {
+			for (Frame frame : span.frames) {
+				final double rise = frame.centre.y - first.centre.y;
+				final double difference = Math.abs(frame.rise - first.rise) / 2;
+				if (rise - difference >= 2 - EPS || rise + difference < -EPS) return frame.s;
+			}
+		}
+		return Double.POSITIVE_INFINITY;
 	}
 
 	public static final class Column {
@@ -41,6 +63,7 @@ public final class StructureFootprint {
 		public double rail, across, width, distance;
 		private double roadDistance;
 		private boolean endpoint;
+		private int bank = Integer.MIN_VALUE;
 		private double score = Double.POSITIVE_INFINITY;
 
 		@Nullable private final Column previous;
@@ -81,6 +104,10 @@ public final class StructureFootprint {
 
 		public int side() {
 			return across < 0 ? -1 : 1;
+		}
+
+		public boolean seatsInBank(int y) {
+			return y <= bank && y <= deck();
 		}
 
 		public boolean edge() {

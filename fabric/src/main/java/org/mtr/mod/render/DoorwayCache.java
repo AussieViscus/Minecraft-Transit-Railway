@@ -4,6 +4,7 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2LongMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectIterator;
 
 import java.util.function.IntFunction;
 
@@ -12,12 +13,21 @@ public final class DoorwayCache {
 
 	static final byte OTHER = 1, PLATFORM = 2, GATE = 3;
 	private static final int[] NO_GATES = new int[0];
+	private static final Match[] NO_MATCHES = new Match[0];
 	// A large custom doorway must still be searched in full. Limit only the temporary overlap table.
 	private static final int MAX_SHARED_CELLS = 4096;
-	private final Long2LongOpenHashMap chunkRevisions = new Long2LongOpenHashMap();
+	private static final ThreadLocal<Long2ByteOpenHashMap> SHARED_CELLS = new ThreadLocal<>();
+	private final Long2LongOpenHashMap chunkRevisions = new Long2LongOpenHashMap(4);
 	private Object model;
 	private double x, y, z, yaw, pitch;
-	private Match[] matches = new Match[0];
+	private Match[] matches = NO_MATCHES;
+
+	/** Allocate the bounded scratch table while loading a fleet, before the first platform scan. */
+	static void prepareScratch() {
+		if (SHARED_CELLS.get() == null) {
+			SHARED_CELLS.set(new Long2ByteOpenHashMap(512));
+		}
+	}
 
 	void prepare(Object model, int count, double x, double y, double z, double yaw, double pitch,
 			IntFunction<Bounds> boundsAt, ChunkRevision revisions, BlockLookup blocks) {
@@ -40,16 +50,23 @@ public final class DoorwayCache {
 		this.pitch = pitch;
 		chunkRevisions.clear();
 		// Minecraft packs block positions into longs. Retain classifications only during this discovery pass.
-		final Long2ByteOpenHashMap sharedCells = new Long2ByteOpenHashMap();
-		for (int i = 0; i < count; i++) {
-			final Match previous = matches[i];
-			final Bounds bounds = samePose ? previous.bounds : boundsAt.apply(i);
-			bounds.recordChunks(chunkRevisions, revisions);
-			if (!valid || !bounds.sameCells(previous.bounds)) {
-				matches[i] = bounds.findMatches(blocks, sharedCells);
+		prepareScratch();
+		final Long2ByteOpenHashMap sharedCells = SHARED_CELLS.get();
+		SHARED_CELLS.set(null); // A nested scan must have its own table.
+		try {
+			for (int i = 0; i < count; i++) {
+				final Match previous = matches[i];
+				final Bounds bounds = samePose ? previous.bounds : boundsAt.apply(i);
+				bounds.recordChunks(chunkRevisions, revisions);
+				if (!valid || !bounds.sameCells(previous.bounds)) {
+					matches[i] = bounds.findMatches(blocks, sharedCells);
+				}
 			}
+			this.model = model;
+		} finally {
+			sharedCells.clear();
+			SHARED_CELLS.set(sharedCells);
 		}
-		this.model = model;
 	}
 
 	boolean apply(int index, double opening, GateUpdater updater) {
@@ -61,7 +78,9 @@ public final class DoorwayCache {
 	}
 
 	private boolean currentRevisionsMatch(ChunkRevision revisions) {
-		for (Long2LongMap.Entry entry : chunkRevisions.long2LongEntrySet()) {
+		final ObjectIterator<Long2LongMap.Entry> iterator = chunkRevisions.long2LongEntrySet().fastIterator();
+		while (iterator.hasNext()) {
+			final Long2LongMap.Entry entry = iterator.next();
 			final long key = entry.getLongKey();
 			if (revisions.get((int) (key >> 32), (int) key) != entry.getLongValue()) {
 				return false;

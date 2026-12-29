@@ -14,9 +14,10 @@ import static org.mtr.mod.structure.StructureSpan.LINING;
  * All interior fittings are inside the volume used for excavation. */
 final class TunnelModel extends StructureModel {
 	private static final double CONTACT = OverheadSupport.CONTACT;
+	private static final double MESSENGER = CONTACT + 0.155;
 	private final boolean metro, compact;
 	private final Material lining;
-	private final double crown;
+	private final double crown, soffit;
 
 	TunnelModel(StructureSpan span, int detail) {
 		super(span, detail);
@@ -24,6 +25,7 @@ final class TunnelModel extends StructureModel {
 		compact = settings.clearance == Clearance.BORE;
 		lining = metro ? METRO : LOOP;
 		crown = span.crown();
+		soffit = span.soffit();
 	}
 
 	@Override
@@ -41,9 +43,9 @@ final class TunnelModel extends StructureModel {
 	void section() {
 		if (settings.pair()) {
 			mesh.strip(FORM, a.point(-a.half, crown), a.point(a.half, crown), b.point(b.half, crown), b.point(-b.half, crown), false);
-			mesh.strip(lining, a.point(-a.half, crown-LINING), a.point(a.half, crown-LINING),
-					b.point(b.half, crown-LINING), b.point(-b.half, crown-LINING), true);
-			band(metro ? CONCRETE : RIB, 0, 0, crown-0.52, 0.8, 0.3);
+			mesh.strip(lining, a.point(-a.half, soffit), a.point(a.half, soffit),
+					b.point(b.half, soffit), b.point(-b.half, soffit), true);
+			band(metro ? CONCRETE : RIB, 0, 0, soffit-0.14, 0.8, 0.3);
 			if (start) centreCap(a, false);
 			if (end) centreCap(b, true);
 		}
@@ -62,7 +64,7 @@ final class TunnelModel extends StructureModel {
 				final Vector p = span.roof(a, side, ARC, false), q = span.roof(a, side, ARC, true);
 				final Vector r = span.roof(b, side, ARC, true), s = span.roof(b, side, ARC, false);
 				mesh.strip(KERB, p, q, r, s, side < 0);
-				edge(metro ? BLUE : BAND, side, 0.2, crown-0.41, 0.382, 0.118);
+				edge(metro ? BLUE : BAND, side, 0.2, soffit-0.03, 0.382, 0.118);
 				continue;
 			}
 			wall(side);
@@ -74,7 +76,7 @@ final class TunnelModel extends StructureModel {
 				if (metro) {
 					band(ZINC, x, y, CONTACT+0.116, 0.124, 0.137);
 					band(CLAMP, x, y, CONTACT+0.18, 0.17, 0.029);
-				} else band(CABLE, x, y, CONTACT+0.56, 0.034, 0.034);
+				} else band(CABLE, x, y, MESSENGER, 0.034, 0.034);
 				band(RAIL, x, y, CONTACT+0.021, 0.042, 0.042);
 			}
 		}
@@ -82,7 +84,7 @@ final class TunnelModel extends StructureModel {
 
 	private void centreCap(Frame f, boolean exit) {
 		mesh.strip(FORM, f.point(-f.half, crown), f.point(f.half, crown),
-				f.point(f.half, crown-LINING), f.point(-f.half, crown-LINING), !exit);
+				f.point(f.half, soffit), f.point(-f.half, soffit), !exit);
 	}
 
 	private void wall(int side) {
@@ -166,8 +168,14 @@ final class TunnelModel extends StructureModel {
 					f.local(board, 2.535, -side*0.412), f.local(board, 2.535, side*0.412));
 			mesh.box(metro ? RED : RUST, f, x, 1.12, 0, 0.23, 0.53, 0.43);
 		});
-		if (span.frames[0].s == 0 && settings.start != End.CONTINUE) finish(false, settings.start);
-		if (span.last().s == span.length && settings.end != End.CONTINUE) finish(true, settings.end);
+		if (span.frames[0].s == 0) {
+			TunnelApron.build(mesh, span.frames[0], false, settings.start);
+			if (settings.start != End.CONTINUE) finish(false, settings.start);
+		}
+		if (span.last().s == span.length) {
+			TunnelApron.build(mesh, span.last(), true, settings.end);
+			if (settings.end != End.CONTINUE) finish(true, settings.end);
+		}
 	}
 
 	private Vector shoulder(Frame f, int side) {
@@ -219,15 +227,16 @@ final class TunnelModel extends StructureModel {
 
 	private void hanger(Frame f) {
 		for (int road : roads) {
-			final double x = road*f.half, top = crown-LINING;
-			final double low = CONTACT + (metro ? 0.174 : 0.56);
-			mesh.box(PLATE, f, x, top-0.043, 0, 1.16, 0.09, 0.285);
-			mesh.box(TRUSS, f, x, (top+low)/2, 0, 0.079, top-low, 0.082);
-			if (!metro) mesh.box(RAIL, f, x, CONTACT+0.30, 0, 0.028, 0.54, 0.028);
-			mesh.box(CLAMP, f, x, low+0.034, 0, 0.279, 0.096, 0.15);
+			final double x = road*f.half;
+			final double low = metro ? CONTACT + 0.185 : MESSENGER;
+			final double base = low + 0.032, top = soffit - 0.036;
+			mesh.box(PLATE, f, x, soffit-0.009, 0, 0.426, 0.062, 0.19);
+			mesh.box(TRUSS, f, x, (top+base)/2, 0, 0.067, top-base, 0.07);
+			if (!metro) mesh.box(RAIL, f, x, CONTACT+0.094, 0, 0.028, 0.13, 0.028);
+			mesh.box(CLAMP, f, x, low+0.012, 0, 0.243, 0.06, 0.13);
 			if (detail > 0) {
-				for (int i = 0; i < 5; i++) mesh.box(DARK, f, x, low+0.177+0.072*i, 0, 0.18, 0.044, 0.184);
-				for (int side : sides) mesh.rod(ZINC, f.point(x+0.47*side, top-0.08), f.point(x, top-0.52), 0.048);
+				for (int i = 1; i <= 2; i++) mesh.box(DARK, f, x, base+(top-base)*i/3, 0, 0.125, 0.018, 0.129);
+				for (int side : sides) mesh.rod(ZINC, f.point(x+0.16*side, top), f.point(x, base+0.024), 0.028);
 			}
 		}
 	}
@@ -239,12 +248,12 @@ final class TunnelModel extends StructureModel {
 		final boolean portal = type == End.ENTRANCE;
 		final double d = Math.min(portal ? 0.64 : 0.38, span.length/3);
 		final Frame f = span.at(exit ? span.length - d/2 : d/2);
-		final double height = portal ? 0.937 : 0.617;
+		final double height = compact ? crown - soffit : portal ? 0.937 : 0.617;
 		final double width = 2*f.width()-0.012;
 		final Material face = portal ? (metro ? HOOD : WEATHER) : (metro ? COPING : FORM);
 		mesh.box(face, f, 0, crown-height/2-0.009, 0, width, height, d);
 		mesh.box(metro ? BLUE : BAND, f, 0, crown-height+0.058, -sign*(d/2 + 0.004), width-0.041, 0.117, 0.018);
-		mesh.box(portal ? SHADOW : LAMP_CASE, f, 0, crown-height-0.053, sign*d*0.26, width-0.85, 0.102, d*0.21);
+		mesh.box(portal ? SHADOW : LAMP_CASE, f, 0, crown-height-(compact ? 0.024 : 0.053), sign*d*0.26, width-0.85, compact ? 0.043 : 0.102, d*0.21);
 		for (int side : sides) {
 			if (settings.open(side)) continue;
 			final double x = side*(f.width() - 0.347);
@@ -256,12 +265,14 @@ final class TunnelModel extends StructureModel {
 			final double x = road*f.half;
 			if (portal) {
 				final double z = -sign*(d/2 + 0.023);
-				mesh.box(LAMP_CASE, f, x, crown-0.443, -sign*(d/2 + 0.007), 2.326, 0.536, 0.023);
-				mesh.quad(metro ? METRO_SIGN : LOOP_SIGN, f.local(x-1.14*sign, crown-0.695, z),
-						f.local(x+1.14*sign, crown-0.695, z), f.local(x+1.14*sign, crown-0.191, z), f.local(x-1.14*sign, crown-0.191, z));
-				for (int side : sides) mesh.box(LAMP_CASE, f, x + 1.72*side, crown-0.536, 0, 0.265, 0.22, d+0.012);
+				final double scale = Math.min(1, height / 0.75);
+				final double half = 1.14*sign*scale, bottom = crown-0.695*scale, top = crown-0.191*scale;
+				mesh.box(LAMP_CASE, f, x, crown-0.443*scale, -sign*(d/2 + 0.007), 2.326*scale, 0.536*scale, 0.023);
+				mesh.quad(metro ? METRO_SIGN : LOOP_SIGN, f.local(x-half, bottom, z), f.local(x+half, bottom, z),
+						f.local(x+half, top, z), f.local(x-half, top, z));
+				for (int side : sides) mesh.box(LAMP_CASE, f, x + 1.72*side, crown-0.536*scale, 0, 0.265, 0.22*scale, d+0.012);
 			} else {
-				mesh.box(LIGHT, f, x, crown-height-0.058, 0, 2.42, 0.093, 0.135);
+				mesh.box(LIGHT, f, x, crown-height-(compact ? 0.027 : 0.058), 0, 2.42, compact ? 0.046 : 0.093, 0.135);
 			}
 		}
 	}

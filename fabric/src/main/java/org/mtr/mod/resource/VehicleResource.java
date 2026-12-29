@@ -8,8 +8,10 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.*;
 import org.mtr.mapping.holder.Box;
 import org.mtr.mapping.holder.MutableText;
+import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mod.Init;
+import org.mtr.mod.Keys;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.data.VehicleExtension;
@@ -26,6 +28,9 @@ import org.mtr.mod.sound.VehicleSoundBase;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -205,33 +210,29 @@ public final class VehicleResource extends VehicleResourceSchema {
 		}
 		final long key = getModelKey(carNumber, totalCars);
 		final CachedResource<VehicleModels> cache = cachedVehicleResource.get(key);
-		final VehicleModels data1;
+		final VehicleModels vehicleModels;
 		if (cache == null) {
-			if (!CachedResource.canFetch(force)) {
+			// A fixed car's first cache only collects its existing model
+			// references. Let independent OBJ sources start reading without
+			// waiting a whole client tick for each car in front of them.
+			final boolean enqueue = !force && hasFixedModels() && VehiclePreloader.canStartRead(models);
+			if (!enqueue && !CachedResource.canFetch(force)) {
 				return null;
 			}
-			final CachedResource<VehicleModels> newCache = cachedVehicleResourceInitializer(carNumber, totalCars, force, key);
-			data1 = newCache.getData(force);
+			final CachedResource<VehicleModels> newCache = cachedVehicleResourceInitializer(carNumber, totalCars, key);
+			vehicleModels = enqueue ? newCache.getWithinFrameBudget() : newCache.getData(force);
 			cachedVehicleResource.put(key, newCache);
 		} else {
-			data1 = cache.getData(force);
+			vehicleModels = cache.getData(force);
 		}
-		if (data1 != null) {
-			final CachedResource<VehicleResourceCacheHolder> data2 = data1.cache.getData(force);
-			if (data2 != null) {
-				final VehicleResourceCacheHolder data3 = data2.getData(force);
-				if (data3 != null) {
-					final Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModels = data3.optimizedModels.getData(force);
-					final Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModelsDoorsClosed = data3.optimizedModelsDoorsClosed.getData(force);
-					final Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModelsBogie1 = data3.optimizedModelsBogie1.getData(force);
-					final Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModelsBogie2 = data3.optimizedModelsBogie2.getData(force);
-					if (optimizedModels != null && optimizedModelsDoorsClosed != null && optimizedModelsBogie1 != null && optimizedModelsBogie2 != null) {
-						return new VehicleResourceCache(data3.floors, data3.doorways, optimizedModels, optimizedModelsDoorsClosed, optimizedModelsBogie1, optimizedModelsBogie2);
-					}
-				}
-			}
+		if (vehicleModels == null) {
+			return null;
 		}
-		return null;
+		if (!force && vehicleModels.cache.getIfPresent() == null && hasFixedModels() && !VehiclePreloader.readAhead(vehicleModels.modelsToInitialize)) {
+			return null;
+		}
+		final VehicleResourceCacheHolder holder = vehicleModels.cache.getData(force);
+		return holder == null ? null : holder.getData(force);
 	}
 
 	public void queue(StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int carNumber, int totalCars, int light, boolean noOpenDoorways) {
@@ -385,12 +386,22 @@ public final class VehicleResource extends VehicleResourceSchema {
 		return extraModelsSupplier == null;
 	}
 
+	boolean hasFixedObjIn(String folder) {
+		return hasFixedModels() && models.stream().anyMatch(model -> model.isObjIn(folder));
+	}
+
 	void forEachFixedModel(Consumer<VehicleModel> consumer) {
 		if (hasFixedModels()) {
 			models.forEach(consumer);
 			bogie1Models.forEach(consumer);
 			bogie2Models.forEach(consumer);
 		}
+	}
+
+	void prepareModels(Executor executor, @Nullable Map<List<String>, VehicleModel> bogies) {
+		models.forEach(model -> model.prepareObj(executor));
+		bogie1Models.forEach(model -> model.prepareBogie(executor, bogies));
+		bogie2Models.forEach(model -> model.prepareBogie(executor, bogies));
 	}
 
 	// Only fixed vehicles can share a baked result across all formations.
@@ -461,7 +472,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 		});
 	}
 
-	private CachedResource<VehicleModels> cachedVehicleResourceInitializer(int carNumber, int totalCars, boolean force, long key) {
+	private CachedResource<VehicleModels> cachedVehicleResourceInitializer(int carNumber, int totalCars, long key) {
 		final int modelLifespan = shouldPreload ? Integer.MAX_VALUE : VehicleModel.MODEL_LIFESPAN;
 		return new CachedResource<>(() -> {
 			final ObjectArrayList<VehicleModel> allModelsList = new ObjectArrayList<>(models);
@@ -480,9 +491,9 @@ public final class VehicleResource extends VehicleResourceSchema {
 			modelsToInitialize.addAll(bogie1Models);
 			modelsToInitialize.addAll(bogie2Models);
 
-			return new VehicleModels(allModelsList, new CachedResource<>(() -> {
+			return new VehicleModels(allModelsList, modelsToInitialize, CachedResource.dependent(force -> {
 				for (final VehicleModel vehicleModel : modelsToInitialize) {
-					final DynamicVehicleModel dynamicVehicleModel = vehicleModel.cachedModel.getData(force);
+					final DynamicVehicleModel dynamicVehicleModel = vehicleModel.getModel(force);
 					if (dynamicVehicleModel == null) {
 						return null;
 					}
@@ -518,15 +529,17 @@ public final class VehicleResource extends VehicleResourceSchema {
 				forEachNonNull(bogie1Models, dynamicVehicleModel -> dynamicVehicleModel.writeFloorsAndDoorways(new ObjectArrayList<>(), new ObjectArrayList<>(), new Object2ObjectOpenHashMap<>(), materialGroupsBogie1Model, new Object2ObjectOpenHashMap<>(), objModelsBogie1Model), force);
 				forEachNonNull(bogie2Models, dynamicVehicleModel -> dynamicVehicleModel.writeFloorsAndDoorways(new ObjectArrayList<>(), new ObjectArrayList<>(), new Object2ObjectOpenHashMap<>(), materialGroupsBogie2Model, new Object2ObjectOpenHashMap<>(), objModelsBogie2Model), force);
 
-				return new CachedResource<>(() -> {
-					final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModels = writeToOptimizedModels(materialGroupsModel, objModelsModel, modelLifespan);
-					final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsDoorsClosed = writeToOptimizedModels(materialGroupsModelDoorsClosed, objModelsModelDoorsClosed, modelLifespan);
-					final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsBogie1 = writeToOptimizedModels(materialGroupsBogie1Model, objModelsBogie1Model, modelLifespan);
-					final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsBogie2 = writeToOptimizedModels(materialGroupsBogie2Model, objModelsBogie2Model, modelLifespan);
-					return new VehicleResourceCacheHolder(new ObjectImmutableList<>(floors), new ObjectImmutableList<>(doorways), optimizedModels, optimizedModelsDoorsClosed, optimizedModelsBogie1, optimizedModelsBogie2);
-				}, modelLifespan);
+				final boolean incremental = hasFixedModels() && CustomResourceLoader.isPackProvider(resourceProvider) && OptimizedRenderer.hasOptimizedRendering() && !Keys.DEBUG;
+				return new VehicleResourceCacheHolder(new ObjectImmutableList<>(floors), new ObjectImmutableList<>(doorways),
+						new VehicleModelUpload(materialGroupsModel, objModelsModel, incremental),
+						new VehicleModelUpload(materialGroupsModelDoorsClosed, objModelsModelDoorsClosed, incremental),
+						new VehicleModelUpload(materialGroupsBogie1Model, objModelsBogie1Model, incremental),
+						new VehicleModelUpload(materialGroupsBogie2Model, objModelsBogie2Model, incremental));
 			}, modelLifespan));
-		}, modelLifespan, () -> cachedVehicleResource.remove(key));
+		}, modelLifespan, () -> {
+			cachedVehicleResource.remove(key);
+			forEachFixedModel(VehicleModel::clearPreparedObj);
+		});
 	}
 
 	private Supplier<VehicleSoundBase> createVehicleSoundBaseInitializer() {
@@ -551,7 +564,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 		for (int i = 0; i < models.size(); i++) {
 			final VehicleModel vehicleModel = models.get(i);
 			if (vehicleModel != null) {
-				final DynamicVehicleModel dynamicVehicleModel = vehicleModel.cachedModel.getData(false);
+				final DynamicVehicleModel dynamicVehicleModel = vehicleModel.getModel(false);
 				if (dynamicVehicleModel != null) {
 					modelConsumer.accept(i, dynamicVehicleModel);
 				}
@@ -581,45 +594,25 @@ public final class VehicleResource extends VehicleResourceSchema {
 	}
 
 	private static void queue(Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModels, StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle, int carNumber, int light, boolean noOpenDoorways) {
-		optimizedModels.forEach((partCondition, optimizedModel) -> {
-			if (matchesCondition(vehicle, partCondition, noOpenDoorways, carNumber)) {
+		final ObjectIterator<Object2ObjectMap.Entry<PartCondition, OptimizedModelWrapper>> entries = optimizedModels.object2ObjectEntrySet().fastIterator();
+		while (entries.hasNext()) {
+			final Object2ObjectMap.Entry<PartCondition, OptimizedModelWrapper> entry = entries.next();
+			final OptimizedModelWrapper optimizedModel = entry.getValue();
+			// The cache also has entries for absent conditions. Preserve the
+			// iteration order of real meshes without queuing empty matrix work.
+			if (optimizedModel.optimizedModel != null && matchesCondition(vehicle, entry.getKey(), noOpenDoorways, carNumber)) {
 				MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> {
 					storedMatrixTransformations.transform(graphicsHolder, offset);
 					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(optimizedModel, graphicsHolder, light);
 					graphicsHolder.pop();
 				});
 			}
-		});
-	}
-
-	private static CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> writeToOptimizedModels(
-			Object2ObjectOpenHashMap<PartCondition, ObjectArrayList<OptimizedModelWrapper.MaterialGroupWrapper>> materialGroupsModel,
-			Object2ObjectOpenHashMap<PartCondition, ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper>> objModelsModel,
-			int modelLifespan
-	) {
-		return new CachedResource<>(() -> {
-			CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.beginReload();
-			final Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper> optimizedModels = new Object2ObjectOpenHashMap<>();
-
-			for (final PartCondition partCondition : PartCondition.values()) {
-				final OptimizedModelWrapper optimizedModel1;
-				final ObjectArrayList<OptimizedModelWrapper.MaterialGroupWrapper> materialGroups = materialGroupsModel.get(partCondition);
-				optimizedModel1 = materialGroups == null ? null : OptimizedModelWrapper.fromMaterialGroups(materialGroups);
-
-				final OptimizedModelWrapper optimizedModel2;
-				final ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper> objModels = objModelsModel.get(partCondition);
-				optimizedModel2 = objModels == null ? null : OptimizedModelWrapper.fromVehicleParts(objModels);
-				optimizedModels.put(partCondition, new OptimizedModelWrapper(optimizedModel1, optimizedModel2));
-			}
-
-			CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.finishReload();
-			return optimizedModels;
-		}, modelLifespan);
+		}
 	}
 
 	private static void forEachNonNull(ObjectArrayList<VehicleModel> models, Consumer<DynamicVehicleModel> consumer, boolean force) {
 		models.forEach(vehicleModel -> {
-			final DynamicVehicleModel dynamicVehicleModel = vehicleModel.cachedModel.getData(force);
+			final DynamicVehicleModel dynamicVehicleModel = vehicleModel.getModel(force);
 			if (dynamicVehicleModel != null) {
 				consumer.accept(dynamicVehicleModel);
 			}
@@ -629,36 +622,45 @@ public final class VehicleResource extends VehicleResourceSchema {
 	private static final class VehicleModels {
 
 		private final ObjectArrayList<VehicleModel> allModels;
-		private final CachedResource<CachedResource<VehicleResourceCacheHolder>> cache;
+		private final ObjectArrayList<VehicleModel> modelsToInitialize;
+		private final CachedResource<VehicleResourceCacheHolder> cache;
 
-		private VehicleModels(ObjectArrayList<VehicleModel> allModels, CachedResource<CachedResource<VehicleResourceCacheHolder>> cache) {
+		private VehicleModels(ObjectArrayList<VehicleModel> allModels, ObjectArrayList<VehicleModel> modelsToInitialize, CachedResource<VehicleResourceCacheHolder> cache) {
 			this.allModels = allModels;
+			this.modelsToInitialize = modelsToInitialize;
 			this.cache = cache;
 		}
 	}
 
-	private static class VehicleResourceCacheHolder {
+	private static final class VehicleResourceCacheHolder {
 
-		private final ObjectImmutableList<Box> floors;
-		private final ObjectImmutableList<Box> doorways;
-		private final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModels;
-		private final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsDoorsClosed;
-		private final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsBogie1;
-		private final CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsBogie2;
+		@Nullable
+		private CachedResource.Loader<VehicleResourceCache> pending;
+		@Nullable
+		private VehicleResourceCache ready;
 
 		private VehicleResourceCacheHolder(
 				ObjectImmutableList<Box> floors, ObjectImmutableList<Box> doorways,
-				CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModels,
-				CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsDoorsClosed,
-				CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsBogie1,
-				CachedResource<Object2ObjectOpenHashMap<PartCondition, OptimizedModelWrapper>> optimizedModelsBogie2
+				VehicleModelUpload open, VehicleModelUpload closed, VehicleModelUpload bogie1, VehicleModelUpload bogie2
 		) {
-			this.floors = floors;
-			this.doorways = doorways;
-			this.optimizedModels = optimizedModels;
-			this.optimizedModelsDoorsClosed = optimizedModelsDoorsClosed;
-			this.optimizedModelsBogie1 = optimizedModelsBogie1;
-			this.optimizedModelsBogie2 = optimizedModelsBogie2;
+			pending = CachedResource.defer(force -> {
+				if (!open.advance(force) || !closed.advance(force) || !bogie1.advance(force) || !bogie2.advance(force)) {
+					return null;
+				}
+				return new VehicleResourceCache(floors, doorways, open.models, closed.models, bogie1.models, bogie2.models);
+			});
+		}
+
+		@Nullable
+		private VehicleResourceCache getData(boolean force) {
+			if (pending != null) {
+				ready = pending.load(force);
+				if (ready != null) {
+					// The drawing lists no longer need their source OBJ meshes.
+					pending = null;
+				}
+			}
+			return ready;
 		}
 	}
 

@@ -10,6 +10,8 @@ import org.mtr.mapping.mapper.OptimizedModel;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -25,19 +27,30 @@ public final class ModelResourceLoader {
 			boolean flipTextureV,
 			ResourceProvider resourceProvider
 	) {
+		return loadWithTextures(modelResource, textureId, flipTextureV, resourceProvider, ignored -> {});
+	}
+
+	static Object2ObjectAVLTreeMap<String, OptimizedModel.ObjModel> loadWithTextures(
+			String modelResource, Identifier textureId, boolean flipTextureV, ResourceProvider resourceProvider, Consumer<Identifier> onTexture
+	) {
+		final Function<String, Identifier> resolveTexture = textureString -> {
+			final Identifier id = StringUtils.isEmpty(textureString) ? OptimizedModelWrapper.WHITE_TEXTURE : StringUtils.equals(textureString, "default.png") ? textureId : CustomResourceTools.getResourceFromSamePath(modelResource, textureString, "png");
+			onTexture.accept(id);
+			return id;
+		};
 		if (modelResource.endsWith(".mqo") || modelResource.endsWith(".mqoz")) {
 			final MqoModelConverter.ConvertedModel convertedModel = MqoModelConverter.convert(getMqoContent(modelResource, resourceProvider));
 			return new Object2ObjectAVLTreeMap<>(OptimizedModel.ObjModel.loadModel(
 					convertedModel.getObjContent(),
 					mtlString -> convertedModel.getMtlContent(),
-					textureString -> StringUtils.isEmpty(textureString) ? OptimizedModelWrapper.WHITE_TEXTURE : StringUtils.equals(textureString, "default.png") ? textureId : CustomResourceTools.getResourceFromSamePath(modelResource, textureString, "png"),
+					resolveTexture,
 					null, true, flipTextureV
 			));
 		} else {
 			return new Object2ObjectAVLTreeMap<>(OptimizedModel.ObjModel.loadModel(
 					resourceProvider.get(CustomResourceTools.formatIdentifierWithDefault(modelResource, "obj")),
 					mtlString -> resourceProvider.get(CustomResourceTools.getResourceFromSamePath(modelResource, mtlString, "mtl")),
-					textureString -> StringUtils.isEmpty(textureString) ? OptimizedModelWrapper.WHITE_TEXTURE : StringUtils.equals(textureString, "default.png") ? textureId : CustomResourceTools.getResourceFromSamePath(modelResource, textureString, "png"),
+					resolveTexture,
 					null, true, flipTextureV
 			));
 		}

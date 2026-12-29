@@ -1,12 +1,11 @@
 package org.mtr.mod.client;
 
-import org.mtr.core.servlet.MessageQueue;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2LongArrayMap;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2LongMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectIterator;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.mtr.mapping.holder.*;
-import org.mtr.mapping.mapper.ResourceManagerHelper;
 import org.mtr.mod.Init;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.config.LanguageDisplay;
@@ -25,16 +24,20 @@ import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferByte;
 import java.text.AttributedString;
 import java.util.Arrays;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class DynamicTextureCache implements IGui {
 
-	private Font font;
-	private Font fontCjk;
+	private volatile DisplayFonts fonts = new DisplayFonts();
+	private volatile long generation;
 
 	private final Object2ObjectLinkedOpenHashMap<String, DynamicResource> dynamicResources = new Object2ObjectLinkedOpenHashMap<>();
 	private final ObjectOpenHashSet<String> generatingResources = new ObjectOpenHashSet<>();
-	private final MessageQueue<Runnable> resourceRegistryQueue = new MessageQueue<>();
+	private final Queue<Runnable> resourceRegistryQueue = new ConcurrentLinkedQueue<>();
 	private final Object2LongArrayMap<Identifier> deletedResources = new Object2LongArrayMap<>();
 
 	public static DynamicTextureCache instance = new DynamicTextureCache();
@@ -50,44 +53,50 @@ public class DynamicTextureCache implements IGui {
 	 * Clear all asset-related cache and mark all dynamic textures to be drawn.
 	 */
 	public void reload() {
-		font = null;
-		fontCjk = null;
+		fonts = new DisplayFonts();
 		refresh();
+	}
+
+	public void prepareFonts(Executor executor) {
+		RouteMapGenerator.setConstants();
+		executor.execute(fonts::prepare);
 	}
 
 	/**
 	 * Mark all dynamic textures to be redrawn.
 	 */
 	public void refresh() {
+		generation++;
 		Init.LOGGER.debug("Refreshing dynamic resources; {} textures in memory; {} textures queued to be destroyed", dynamicResources.size(), deletedResources.size());
 		dynamicResources.values().forEach(dynamicResource -> dynamicResource.needsRefresh = true);
 		generatingResources.clear();
 	}
 
 	public void tick() {
-		final ObjectArrayList<String> keysToRemove = new ObjectArrayList<>();
+		processRegistrations();
 		final long currentTimeMillis = System.currentTimeMillis();
-		dynamicResources.forEach((checkKey, checkDynamicResource) -> {
+		final ObjectIterator<DynamicResource> resources = dynamicResources.values().iterator();
+		while (resources.hasNext()) {
+			final DynamicResource checkDynamicResource = resources.next();
 			if (checkDynamicResource.expiryTime < currentTimeMillis) {
 				checkDynamicResource.remove();
 				deletedResources.put(checkDynamicResource.identifier, currentTimeMillis + COOLDOWN_TIME);
-				keysToRemove.add(checkKey);
+				resources.remove();
 			}
-		});
-		keysToRemove.forEach(dynamicResources::remove);
+		}
 
-		final ObjectArrayList<Identifier> deletedResourcesToRemove = new ObjectArrayList<>();
-		deletedResources.forEach((identifier, expiryTime) -> {
-			if (expiryTime < currentTimeMillis) {
-				MinecraftClient.getInstance().getTextureManager().destroyTexture(identifier);
-				deletedResourcesToRemove.add(identifier);
+		final ObjectIterator<Object2LongMap.Entry<Identifier>> deleted = deletedResources.object2LongEntrySet().fastIterator();
+		while (deleted.hasNext()) {
+			final Object2LongMap.Entry<Identifier> entry = deleted.next();
+			if (entry.getLongValue() < currentTimeMillis) {
+				MinecraftClient.getInstance().getTextureManager().destroyTexture(entry.getKey());
+				deleted.remove();
 			}
-		});
-		deletedResourcesToRemove.forEach(deletedResources::removeLong);
+		}
 	}
 
 	public DynamicResource getMetroDisplay(MetroDisplay.Page page) {
-		return getPanel(page.key, () -> MetroDisplayTexture.paint(page, font, fontCjk));
+		return getPanel(page.key, loaded -> MetroDisplayTexture.paint(page, loaded.latin, loaded.cjk));
 	}
 
 	/** Prepare both sides of a platform transition. Keep the normal trip available
@@ -106,27 +115,38 @@ public class DynamicTextureCache implements IGui {
 	}
 
 	private DynamicResource getHcmtDisplay(HcmtTrip.Page page) {
-		return getPanel(page.key, () -> HcmtTripTexture.paint(page, font, fontCjk));
+		return getPanel(page.key, loaded -> HcmtTripTexture.paint(page, loaded.latin, loaded.cjk));
 	}
 
-	private DynamicResource getPanel(String key, Supplier<BufferedImage> painter) {
-		return getResource(key, () -> {
-			final BufferedImage panel = painter.get();
-			final int width = panel.getWidth();
-			final int height = panel.getHeight();
-			final NativeImage image = new NativeImage(NativeImageFormat.getAbgrMapped(), width, height, false);
-			for (int y = 0; y < height; y++) {
-				for (int x = 0; x < width; x++) {
-					final int rgb = panel.getRGB(x, y);
-					image.setPixelColor(x, y, 0xFF000000 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
-				}
+	private DynamicResource getPanel(String key, Function<DisplayFonts, BufferedImage> painter) {
+		return getResource(key, () -> copyPanel(painter.apply(fonts.load())), DefaultRenderingColor.TRANSPARENT);
+	}
+
+	private static NativeImage copyPanel(BufferedImage panel) {
+		final int width = panel.getWidth();
+		final int height = panel.getHeight();
+		final NativeImage image = new NativeImage(NativeImageFormat.getAbgrMapped(), width, height, false);
+		final int[] row = new int[width];
+		for (int y = 0; y < height; y++) {
+			// Both PID painters create opaque TYPE_INT_RGB canvases. Reading
+			// a packed row avoids a colour conversion per pixel and respects
+			// the raster's stride and origin even for subimages.
+			if (panel.getType() == BufferedImage.TYPE_INT_RGB) {
+				panel.getRaster().getDataElements(0, y, width, 1, row);
+			} else {
+				panel.getRGB(0, y, width, 1, row, 0, width);
 			}
-			return image;
-		}, DefaultRenderingColor.TRANSPARENT);
+			for (int x = 0; x < width; x++) {
+				final int rgb = row[x];
+				image.setPixelColor(x, y, 0xFF000000 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF));
+			}
+		}
+		return image;
 	}
 
 	public DynamicResource getPixelatedText(String text, int textColor, int maxWidth, double cjkSizeRatio, boolean fullPixel) {
-		return getResource(String.format("pixelated_text_%s_%s_%s_%s_%s", text, textColor, maxWidth, cjkSizeRatio, fullPixel), () -> RouteMapGenerator.generatePixelatedText(text, textColor, maxWidth, cjkSizeRatio, fullPixel), DefaultRenderingColor.TRANSPARENT);
+		final String key = new StringBuilder("pixelated_text_").append(text).append('_').append(textColor).append('_').append(maxWidth).append('_').append(cjkSizeRatio).append('_').append(fullPixel).toString();
+		return getResource(key, () -> RouteMapGenerator.generatePixelatedText(text, textColor, maxWidth, cjkSizeRatio, fullPixel), DefaultRenderingColor.TRANSPARENT);
 	}
 
 	public DynamicResource getColorStrip(long platformId) {
@@ -184,13 +204,16 @@ public class DynamicTextureCache implements IGui {
 			return new byte[0];
 		}
 
+		final DisplayFonts loaded = fonts.load();
+		final Font font = loaded.latin;
+		final Font fontCjk = loaded.cjk;
 		final boolean oneRow = horizontalAlignment == null;
 		final String[] defaultTextSplit = IGui.textOrUntitled(text).split("\\|");
 		final String[] textSplit;
 		if (Config.getClient().getLanguageDisplay() == LanguageDisplay.NORMAL) {
 			textSplit = defaultTextSplit;
 		} else {
-			final String[] tempTextSplit = Arrays.stream(IGui.textOrUntitled(text).split("\\|")).filter(textPart -> IGui.isCjk(textPart) == (Config.getClient().getLanguageDisplay() == LanguageDisplay.CJK_ONLY)).toArray(String[]::new);
+			final String[] tempTextSplit = Arrays.stream(defaultTextSplit).filter(textPart -> IGui.isCjk(textPart) == (Config.getClient().getLanguageDisplay() == LanguageDisplay.CJK_ONLY)).toArray(String[]::new);
 			textSplit = tempTextSplit.length == 0 ? defaultTextSplit : tempTextSplit;
 		}
 		final AttributedString[] attributedStrings = new AttributedString[textSplit.length];
@@ -271,8 +294,15 @@ public class DynamicTextureCache implements IGui {
 		return pixels;
 	}
 
+	private void processRegistrations() {
+		Runnable task;
+		while ((task = resourceRegistryQueue.poll()) != null) {
+			task.run();
+		}
+	}
+
 	private DynamicResource getResource(String key, Supplier<NativeImage> supplier, DefaultRenderingColor defaultRenderingColor) {
-		resourceRegistryQueue.process(Runnable::run);
+		processRegistrations();
 		final DynamicResource dynamicResource = dynamicResources.get(key);
 
 		if (dynamicResource != null && !dynamicResource.needsRefresh) {
@@ -284,47 +314,52 @@ public class DynamicTextureCache implements IGui {
 			return defaultRenderingColor.dynamicResource;
 		}
 
+		RouteMapGenerator.setConstants();
+		generatingResources.add(key);
+		final long requestedGeneration = generation;
 		MainRenderer.WORKER_THREAD.scheduleDynamicTextures(() -> {
-			while (font == null) {
-				ResourceManagerHelper.readResource(new Identifier(Init.MOD_ID, "font/noto-sans-semibold.ttf"), inputStream -> {
-					try {
-						font = Font.createFont(Font.TRUETYPE_FONT, inputStream);
-					} catch (Exception e) {
-						Init.LOGGER.error("", e);
+			if (requestedGeneration != generation) {
+				return;
+			}
+			final NativeImage nativeImage;
+			try {
+				nativeImage = supplier.get();
+			} catch (Exception e) {
+				// A transient failure must not suppress this key until F3+T.
+				resourceRegistryQueue.add(() -> {
+					if (requestedGeneration == generation) {
+						generatingResources.remove(key);
+						if (dynamicResource != null) {
+							dynamicResource.needsRefresh = true;
+						}
 					}
 				});
+				throw e;
 			}
-
-			while (fontCjk == null) {
-				ResourceManagerHelper.readResource(new Identifier(Init.MOD_ID, "font/noto-serif-cjk-tc-semibold.ttf"), inputStream -> {
-					try {
-						fontCjk = Font.createFont(Font.TRUETYPE_FONT, inputStream);
-					} catch (Exception e) {
-						Init.LOGGER.error("", e);
+			resourceRegistryQueue.add(() -> {
+				// Reloads and data refreshes can request the same key again.
+				// Only publish the current result and retire its own request.
+				if (requestedGeneration != generation) {
+					if (nativeImage != null) {
+						nativeImage.close();
 					}
-				});
-			}
-
-			final NativeImage nativeImage = supplier.get();
-
-			resourceRegistryQueue.put(() -> {
-				final DynamicResource staticTextureProviderOld = dynamicResources.get(key);
-				if (staticTextureProviderOld != null) {
-					staticTextureProviderOld.remove();
-					deletedResources.put(staticTextureProviderOld.identifier, System.currentTimeMillis() + COOLDOWN_TIME);
+					return;
 				}
-
-				final DynamicResource dynamicResourceNew;
+				generatingResources.remove(key);
+				final DynamicResource previous;
 				if (nativeImage != null) {
 					final NativeImage newNativeImage;
 					final int newMaxImageSize = MAX_IMAGE_SIZE * (int) Math.pow(2, Config.getClient().getDynamicTextureResolution());
 					if (nativeImage.getWidth() > newMaxImageSize || nativeImage.getHeight() > newMaxImageSize) {
-						newNativeImage = new NativeImage(NativeImageFormat.getAbgrMapped(), Math.min(newMaxImageSize, nativeImage.getWidth()), Math.min(newMaxImageSize, nativeImage.getHeight()), false);
-						for (int x = 0; x < Math.min(newMaxImageSize, nativeImage.getWidth()); x++) {
-							for (int y = 0; y < Math.min(newMaxImageSize, nativeImage.getHeight()); y++) {
+						final int width = Math.min(newMaxImageSize, nativeImage.getWidth());
+						final int height = Math.min(newMaxImageSize, nativeImage.getHeight());
+						newNativeImage = new NativeImage(NativeImageFormat.getAbgrMapped(), width, height, false);
+						for (int y = 0; y < height; y++) {
+							for (int x = 0; x < width; x++) {
 								newNativeImage.setPixelColor(x, y, nativeImage.getColor(x, y));
 							}
 						}
+						nativeImage.close();
 					} else {
 						newNativeImage = nativeImage;
 					}
@@ -332,15 +367,16 @@ public class DynamicTextureCache implements IGui {
 					final NativeImageBackedTexture nativeImageBackedTexture = new NativeImageBackedTexture(newNativeImage);
 					final Identifier identifier = new Identifier(Init.MOD_ID, "id_" + Init.randomString());
 					MinecraftClient.getInstance().getTextureManager().registerTexture(identifier, new AbstractTexture(nativeImageBackedTexture.data));
-					dynamicResourceNew = new DynamicResource(identifier, nativeImageBackedTexture);
-					dynamicResources.put(key, dynamicResourceNew);
+					previous = dynamicResources.put(key, new DynamicResource(identifier, nativeImageBackedTexture));
+				} else {
+					previous = dynamicResources.remove(key);
 				}
-
-				generatingResources.remove(key);
+				if (previous != null) {
+					previous.remove();
+					deletedResources.put(previous.identifier, System.currentTimeMillis() + COOLDOWN_TIME);
+				}
 			});
 		});
-		RouteMapGenerator.setConstants();
-		generatingResources.add(key);
 
 		if (dynamicResource == null) {
 			return defaultRenderingColor.dynamicResource;
@@ -361,6 +397,7 @@ public class DynamicTextureCache implements IGui {
 
 		private DynamicResource(Identifier identifier, @Nullable NativeImageBackedTexture nativeImageBackedTexture) {
 			this.identifier = identifier;
+			expiryTime = System.currentTimeMillis() + COOLDOWN_TIME;
 			if (nativeImageBackedTexture != null) {
 				final NativeImage nativeImage = nativeImageBackedTexture.getImage();
 				if (nativeImage != null) {

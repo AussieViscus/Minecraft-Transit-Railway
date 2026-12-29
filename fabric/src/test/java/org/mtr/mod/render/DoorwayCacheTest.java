@@ -12,6 +12,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class DoorwayCacheTest {
 
 	@Test
+	void scratchCellsNeverLeakBetweenCarsOrAfterAFailedScan() {
+		final DoorwayCache first = new DoorwayCache();
+		final DoorwayCache second = new DoorwayCache();
+		final DoorwayCache.Bounds bounds = new DoorwayCache.Bounds(0, 1, 64, 64, 0, 0);
+		assertThrows(IllegalStateException.class, () -> first.prepare(this, 1, 0, 0, 0, 0, 0, i -> bounds, (x, z) -> 1, (x, y, z) -> {
+			if (x == 1) throw new IllegalStateException();
+			return DoorwayCache.GATE;
+		}));
+		first.prepare(this, 1, 0, 0, 0, 0, 0, i -> bounds, (x, z) -> 1, (x, y, z) -> {
+			if (x == 1) {
+				second.prepare(this, 1, 0, 0, 0, 0, 0, j -> bounds, (cx, cz) -> 1, (bx, by, bz) -> bx == 0 ? DoorwayCache.PLATFORM : DoorwayCache.OTHER);
+			}
+			return DoorwayCache.OTHER;
+		});
+		assertFalse(first.apply(0, 0, (x, y, z, opening) -> fail()));
+		assertTrue(second.apply(0, 0, (x, y, z, opening) -> fail()));
+	}
+
+	@Test
 	void overlappingDoorwaysShareDiscoveryAndKeepEveryLiveGateWriteInOrder() {
 		final DoorwayCache cache = new DoorwayCache();
 		final DoorwayCache.Bounds[] doorways = {

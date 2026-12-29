@@ -9,6 +9,7 @@ import org.mtr.mapping.mapper.EntityModelExtension;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.ModelPartExtension;
 import org.mtr.mapping.mapper.OptimizedModel;
+import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mod.Init;
 import org.mtr.mod.MutableBox;
 import org.mtr.mod.ObjectHolder;
@@ -24,6 +25,8 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 
 	public final ModelProperties modelProperties;
 	private final Identifier texture;
+	private final ObjectArrayList<ModelPropertiesPart> renderParts = new ObjectArrayList<>();
+	private boolean sharedBogie;
 	private final ObjectArraySet<Box> floors = new ObjectArraySet<>();
 	private final ObjectArraySet<Box> doorways = new ObjectArraySet<>();
 	private final Object2ObjectOpenHashMap<PartCondition, Object2ObjectOpenHashMap<RenderStage, OptimizedModelWrapper.MaterialGroupWrapper>> materialGroupsForPartConditionAndRenderStage = new Object2ObjectOpenHashMap<>();
@@ -67,6 +70,7 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 		this.texture = texture;
 		this.modelProperties = modelProperties;
 		modelProperties.iterateParts(modelPropertiesPart -> modelPropertiesPart.writeCache(texture, nameToPart, nameToDisplayParts, positionDefinitions, floors, doorways, materialGroupsForPartConditionAndRenderStage, materialGroupsForPartConditionAndRenderStageDoorsClosed));
+		collectRenderParts();
 		testDoors(id);
 	}
 
@@ -81,10 +85,21 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 		modelProperties.addPartsIfEmpty(nameToObjModels.keySet());
 		this.texture = texture;
 		this.modelProperties = modelProperties;
-		// The mappings append each baked instance to the source group. Give each
-		// control its own source so repeated names or static parts cannot leak in.
-		modelProperties.iterateParts(part -> part.writeCache(part.isCabControl() ? loadObjModels.get() : nameToObjModels, positionDefinitions, objModelsForPartConditionAndRenderStage, objModelsForPartConditionAndRenderStageDoorsClosed, modelProperties.getModelYOffset()));
+		modelProperties.writeObjParts(
+				part -> part.writeCache(nameToObjModels, positionDefinitions, objModelsForPartConditionAndRenderStage, objModelsForPartConditionAndRenderStageDoorsClosed, modelProperties.getModelYOffset()),
+				part -> part.writeCache(loadObjModels.get(), positionDefinitions, objModelsForPartConditionAndRenderStage, objModelsForPartConditionAndRenderStageDoorsClosed, modelProperties.getModelYOffset())
+		);
+		collectRenderParts();
 		testDoors(id);
+	}
+
+	private void collectRenderParts() {
+		final boolean optimized = OptimizedRenderer.hasOptimizedRendering();
+		modelProperties.iterateParts(part -> {
+			if (part.needsRenderPass(optimized)) {
+				renderParts.add(part);
+			}
+		});
 	}
 
 	@Override
@@ -96,7 +111,9 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 	}
 
 	public void render(StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, int carNumber, int[] scrollingDisplayIndexTracker, int light, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, boolean fromResourcePackCreator) {
-		modelProperties.iterateParts(modelPropertiesPart -> modelPropertiesPart.render(texture, storedMatrixTransformations, vehicle, carNumber, scrollingDisplayIndexTracker, light, openDoorways, fromResourcePackCreator));
+		for (int i = 0; i < renderParts.size(); i++) {
+			renderParts.get(i).render(texture, storedMatrixTransformations, vehicle, carNumber, scrollingDisplayIndexTracker, light, openDoorways, fromResourcePackCreator);
+		}
 	}
 
 	public void writeFloorsAndDoorways(
@@ -115,6 +132,19 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 		objModelsForPartConditionAndRenderStage.forEach((partCondition, objModelsForRenderStage) -> Data.put(objModelsForPartCondition, partCondition, flattenCollection(objModelsForRenderStage.values()), ObjectArrayList::new));
 		objModelsForPartConditionAndRenderStageDoorsClosed.forEach((partCondition, objModelsForRenderStage) -> Data.put(objModelsForPartConditionDoorsClosed, partCondition, flattenCollection(objModelsForRenderStage.values()), ObjectArrayList::new));
 
+		if (!sharedBogie) {
+			releaseBakingData();
+		}
+	}
+
+	// Reusing the same ObjModelWrappers also reuses their uploaded buffers.
+	// All consumers still get separate lists and queue their own transforms.
+	public void shareBogieDuringBake() {
+		sharedBogie = true;
+	}
+
+	public void releaseBakingData() {
+		sharedBogie = false;
 		materialGroupsForPartConditionAndRenderStage.clear();
 		materialGroupsForPartConditionAndRenderStageDoorsClosed.clear();
 		objModelsForPartConditionAndRenderStage.clear();

@@ -35,12 +35,15 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 
 	private static final int FLASHING_INTERVAL = 1000;
 	private static final int TOTAL_RENDER_STAGES = 2;
+	private static final Identifier NO_TEXTURE = new Identifier("");
+	private static final QueuedRenderLayer[] LAYERS = QueuedRenderLayer.values();
+	private static final ThreadLocal<Boolean> SHADOW_PASS = new ThreadLocal<>();
 	private static final ObjectArrayList<ObjectArrayList<Object2ObjectArrayMap<Identifier, ObjectArrayList<BiConsumer<GraphicsHolder, Vector3d>>>>> RENDERS = new ObjectArrayList<>(TOTAL_RENDER_STAGES);
 	private static final ObjectArrayList<ObjectArrayList<Object2ObjectArrayMap<Identifier, ObjectArrayList<BiConsumer<GraphicsHolder, Vector3d>>>>> CURRENT_RENDERS = new ObjectArrayList<>(TOTAL_RENDER_STAGES);
 
 	static {
 		for (int i = 0; i < TOTAL_RENDER_STAGES; i++) {
-			final int renderStageCount = QueuedRenderLayer.values().length;
+			final int renderStageCount = LAYERS.length;
 			final ObjectArrayList<Object2ObjectArrayMap<Identifier, ObjectArrayList<BiConsumer<GraphicsHolder, Vector3d>>>> rendersList = new ObjectArrayList<>(renderStageCount);
 			final ObjectArrayList<Object2ObjectArrayMap<Identifier, ObjectArrayList<BiConsumer<GraphicsHolder, Vector3d>>>> currentRendersList = new ObjectArrayList<>(renderStageCount);
 
@@ -71,7 +74,14 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 	@Nonnull
 	@Override
 	public Identifier getTexture2(EntityRendering entityRendering) {
-		return new Identifier("");
+		return NO_TEXTURE;
+	}
+
+	// The bundled shader detector walks the Java stack. The three renderers
+	// share a pass, but can also be called directly by other mods.
+	static boolean renderingShadows() {
+		final Boolean pass = SHADOW_PASS.get();
+		return pass == null ? OptimizedRenderer.renderingShadows() : pass;
 	}
 
 	public static void render(GraphicsHolder graphicsHolder, Vector3d offset) {
@@ -84,7 +94,8 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 		}
 
 		final long millisElapsed;
-		if (OptimizedRenderer.renderingShadows()) {
+		final boolean shadows = OptimizedRenderer.renderingShadows();
+		if (shadows) {
 			if (Config.getClient().getDisableShadowsForShaders()) {
 				return;
 			}
@@ -111,22 +122,34 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 		}
 
 		final Vector3d cameraShakeOffset = clientPlayerEntity.getPos().subtract(offset);
-		RenderVehicles.render(millisElapsed, cameraShakeOffset);
-		RenderLifts.render(millisElapsed, cameraShakeOffset);
-		RenderRails.render();
+		final Boolean previousPass = SHADOW_PASS.get();
+		SHADOW_PASS.set(shadows);
+		try {
+			VehiclePreloader.beginFrame();
+			try {
+				RenderVehicles.render(millisElapsed, cameraShakeOffset);
+			} finally {
+				VehiclePreloader.endFrame();
+			}
+			RenderLifts.render(millisElapsed, cameraShakeOffset);
+			RenderRails.render();
+		} finally {
+			SHADOW_PASS.set(previousPass);
+		}
 
+		// A draw callback may submit more work. Swap the complete queues so
+		// those submissions still go to the next pass, in insertion order.
 		for (int i = 0; i < TOTAL_RENDER_STAGES; i++) {
-			for (int j = 0; j < QueuedRenderLayer.values().length; j++) {
-				CURRENT_RENDERS.get(i).get(j).clear();
-				CURRENT_RENDERS.get(i).get(j).putAll(RENDERS.get(i).get(j));
-				RENDERS.get(i).get(j).clear();
+			for (int j = 0; j < LAYERS.length; j++) {
+				final Object2ObjectArrayMap<Identifier, ObjectArrayList<BiConsumer<GraphicsHolder, Vector3d>>> previous = CURRENT_RENDERS.get(i).set(j, RENDERS.get(i).get(j));
+				previous.clear();
+				RENDERS.get(i).set(j, previous);
 			}
 		}
 
 		for (int i = 0; i < TOTAL_RENDER_STAGES; i++) {
-			for (int j = 0; j < QueuedRenderLayer.values().length; j++) {
-				final QueuedRenderLayer queuedRenderLayer = QueuedRenderLayer.values()[j];
-				CURRENT_RENDERS.get(i).get(j).forEach((key, value) -> {
+			for (final QueuedRenderLayer queuedRenderLayer : LAYERS) {
+				CURRENT_RENDERS.get(i).get(queuedRenderLayer.ordinal()).forEach((key, value) -> {
 					final RenderLayer renderLayer;
 					switch (queuedRenderLayer) {
 						case LIGHT:
@@ -165,7 +188,9 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 			}
 		}
 
-		CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.render(!Config.getClient().getHideTranslucentParts());
+		final boolean renderTranslucent = !Config.getClient().getHideTranslucentParts();
+		CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.render(renderTranslucent);
+		CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.finishFrame(renderTranslucent);
 	}
 
 	public static void scheduleRender(@Nullable Identifier identifier, boolean priority, QueuedRenderLayer queuedRenderLayer, BiConsumer<GraphicsHolder, Vector3d> callback) {
@@ -175,7 +200,7 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 	}
 
 	public static void scheduleRender(QueuedRenderLayer queuedRenderLayer, BiConsumer<GraphicsHolder, Vector3d> callback) {
-		scheduleRender(new Identifier(""), false, queuedRenderLayer, callback);
+		scheduleRender(NO_TEXTURE, false, queuedRenderLayer, callback);
 	}
 
 	public static void cancelRender(Identifier identifier) {

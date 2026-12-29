@@ -3,6 +3,7 @@ package org.mtr.mod.block;
 import org.mtr.core.tool.Vector;
 import org.mtr.init.StructureBlockEntityBase;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntArrayList;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.mtr.mapping.holder.*;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockStructure.BlockEntity;
@@ -27,6 +28,10 @@ public final class StructureConstruction {
 	// Send clients every change, suppress shape cascades, drops, falling
 	// gravel and fluid ticks on the untouched side of a tunnel lining.
 	private static final int FLAGS = 2 | 16 | 32;
+	private static final Set<String> COVER = new HashSet<>(Arrays.asList(
+			"minecraft:grass", "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern",
+			"minecraft:snow", "minecraft:moss_carpet"
+	));
 	private static final Set<String> TERRAIN = new HashSet<>(Arrays.asList(
 			"grass_block", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "mud", "clay", "gravel", "sand", "red_sand",
 			"stone", "granite", "diorite", "andesite", "deepslate", "tuff", "calcite", "dripstone_block", "sandstone", "red_sandstone",
@@ -40,6 +45,7 @@ public final class StructureConstruction {
 	private final PlayerEntity player;
 	private final List<Piece> pieces = new ArrayList<>();
 	private final Map<Long, Integer> anchors = new HashMap<>();
+	private final Long2ObjectOpenHashMap<Frame> pierStarts = new Long2ObjectOpenHashMap<>();
 	private final List<Change> edits = new ArrayList<>();
 	private final Map<Object, Boolean> soils = new IdentityHashMap<>();
 	private final BlockState air = Blocks.getAirMapped().getDefaultState();
@@ -65,6 +71,10 @@ public final class StructureConstruction {
 		return name.startsWith("minecraft:") && TERRAIN.contains(name.substring(10));
 	}
 
+	static boolean cover(BlockState state) {
+		return !state.isAir() && COVER.contains(StructureBlockEntityBase.key(state));
+	}
+
 	private boolean allowed(BlockPos p) {
 		conflict = p;
 		return player.isCreative() && !player.isSpectator() && world.canPlayerModifyAt(player, p);
@@ -76,6 +86,12 @@ public final class StructureConstruction {
 			final Piece piece = new Piece(span);
 			if (anchors.put(piece.root.asLong(), pieces.size()) != null) return Result.INVALID;
 			pieces.add(piece);
+			if (span.support >= 0) {
+				for (Vector foot : span.feet()) {
+					final long key = pierStart(foot).asLong();
+					if (pierStarts.put(key, span.frames[span.support]) != null) return Result.OVERLAP;
+				}
+			}
 			// A connecting run's anchor may be unloaded after a restart.
 			// Resolve it once per end, before preparing any of the edits.
 			if (span.touchesEnd()) {
@@ -119,18 +135,28 @@ public final class StructureConstruction {
 		final boolean joint = c.distance < 1.5 || c.distance > span.length - 1.5;
 		final double offset = Math.abs(c.across) - frame.half;
 		final boolean girder = Math.abs(offset) <= (settings.kind == StructureSettings.Kind.STEEL ? 1.48 : 1.85);
-		// The rail node itself may stand on temporary dirt. Seat a bridge
-		// into the bank only at its ends and below actual nodes. Keep the
-		// rest of the span clear of existing builds and intervening hills.
+		// Elevated bridges retain their original end and node seats.
+		// The ground option also allows natural material under the first
+		// approach. Both go through the normal permission and palette checks.
 		final boolean seat = !tunnel && (joint || Math.abs(offset) < 0.85 &&
 				world.getBlockState(new BlockPos(c.x, deck + 1, c.z)).getBlock().data instanceof BlockNode);
 		final int bottom = tunnel ? c.low : girder ? deck - 1 : deck;
 		final int top = tunnel ? c.high : wall ? deck + 1 : deck;
-		for (int y = bottom; y <= top; y++) {
+		// A grass tuft or snow layer above the bank must not obstruct the
+		// first parapet or stick up through a flush deck. Only those thin
+		// layers may be removed above grade, never a solid block.
+		final boolean approach = !tunnel && c.seatsInBank(deck - 1);
+		final int limit = approach ? Math.max(top, deck + 2) : top;
+		for (int y = bottom; y <= limit; y++) {
 			final BlockPos p = new BlockPos(c.x, y, c.z);
 			final Integer anchor = anchors.get(p.asLong());
+			final boolean bank = approach && c.seatsInBank(y);
+			final boolean surface = approach && !bank && c.seatsInBank(y - 2) && cover(world.getBlockState(p));
+			if (y > top && !surface) continue;
 			final int part;
-			if (anchor != null || y == deck) {
+			if (y > top) {
+				part = -1;
+			} else if (anchor != null || y == deck) {
 				final boolean walkway = tunnel && settings.clearance == StructureSettings.Clearance.BORE && !open &&
 						side == (settings.kind == StructureSettings.Kind.METRO ? -1 : 1) && offset > 2.48 && offset < 3.65;
 				part = Math.min(16, c.sixteenths() - 16 + (walkway ? 10 : 0));
@@ -147,10 +173,21 @@ public final class StructureConstruction {
 				part = -1;
 			}
 			final Piece owner = anchor == null ? piece : pieces.get(anchor);
-			final Result problem = prepare(owner, p, part, out, anchor != null, joint, tunnel || seat && y <= deck);
+			final Result problem = prepare(owner, p, part, out, anchor != null, joint, tunnel || seat && y <= deck || bank || surface);
 			if (problem != null) return problem;
+			// On a graded bend a trestle leg may round down into the girder
+			// at the low side of its own crosshead. That voxel already has a
+			// checked edit and a restoration record. Exclude unrelated levels.
+			if (part == GIRDER) {
+				final Frame support = pierStarts.get(p.asLong());
+				if (support != null && Math.abs(support.s - c.distance) < 4) pierStarts.remove(p.asLong());
+			}
 		}
 		return null;
+	}
+
+	private static BlockPos pierStart(Vector foot) {
+		return Init.positionToBlockPos(OverheadSupport.blockAt(foot)).down(3);
 	}
 
 	@Nullable
@@ -158,8 +195,8 @@ public final class StructureConstruction {
 		final Vector[] feet = piece.span.feet();
 		final int[] bases = new int[feet.length];
 		for (int i = 0; i < feet.length; i++) {
-			final BlockPos start = Init.positionToBlockPos(OverheadSupport.blockAt(feet[i])).down(3);
-			BlockPos cursor = start;
+			final BlockPos start = pierStart(feet[i]);
+			BlockPos cursor = pierStarts.containsKey(start.asLong()) ? start : start.down();
 			while (true) {
 				conflict = cursor;
 				final BlockState state = world.getBlockState(cursor);

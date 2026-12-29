@@ -146,7 +146,12 @@ public final class ItemStructureTool extends ItemExtension {
 					message(player, "invalid");
 				} else {
 					final StructureConstruction works = new StructureConstruction(world, player);
-					report(player, works, works.build(plan.spans, footprint));
+					final StructureConstruction.Result result = works.build(plan.spans, footprint);
+					if (result == StructureConstruction.Result.OBSTRUCTED && !settings.tunnel() && settings.bridgeStart == StructureSettings.BridgeStart.ELEVATED) {
+						message(player, "bridge_obstruction", works.conflict());
+					} else {
+						report(player, works, result);
+					}
 				}
 			});
 		});
@@ -167,6 +172,7 @@ public final class ItemStructureTool extends ItemExtension {
 			tooltip.add(text("ends", title(value.start).data, title(value.end).data, title(value.clearance).data).formatted(TextFormatting.GRAY));
 		} else {
 			tooltip.add(text("supports", title(value.pier).data, value.interval).formatted(TextFormatting.GRAY));
+			tooltip.add(text("bridge_origin", title(value.bridgeStart).data).formatted(TextFormatting.GRAY));
 		}
 		if (value.open != StructureSettings.Open.CLOSED) tooltip.add(title(value.open).formatted(TextFormatting.YELLOW));
 		if (tag != null && tag.contains(FIRST)) tooltip.add(text("first", BlockPos.fromLong(tag.getLong(FIRST)).toShortString()).formatted(TextFormatting.GOLD));

@@ -2,6 +2,7 @@ package org.mtr.mod.resource;
 
 import org.mtr.core.serializer.ReaderBase;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectSet;
 import org.mtr.mapping.holder.Identifier;
 import org.mtr.mod.generated.resource.ModelPropertiesSchema;
@@ -133,6 +134,15 @@ public final class ModelProperties extends ModelPropertiesSchema {
 
 	public void iterateParts(Consumer<ModelPropertiesPart> consumer) {
 		parts.forEach(consumer);
+	}
+
+	/** Each OBJ group has its own mutable transform list. Only a control
+	 * sharing a group name with another part needs a fresh source model. */
+	public void writeObjParts(Consumer<ModelPropertiesPart> ordinary, Consumer<ModelPropertiesPart> isolated) {
+		final ObjectOpenHashSet<String> used = new ObjectOpenHashSet<>();
+		final ObjectOpenHashSet<String> repeated = new ObjectOpenHashSet<>();
+		parts.forEach(part -> part.countGroups(used, repeated));
+		parts.forEach(part -> (part.needsSeparateGroups(repeated) ? isolated : ordinary).accept(part));
 	}
 
 	public double getModelYOffset() {

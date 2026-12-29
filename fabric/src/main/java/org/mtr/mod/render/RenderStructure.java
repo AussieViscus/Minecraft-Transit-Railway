@@ -46,7 +46,7 @@ public final class RenderStructure extends BlockEntityRenderer<BlockStructure.Bl
 		final double d = x*x + y*y + z*z;
 		final int level = d < 48*48 ? 2 : d < 104*104 ? 1 : 0;
 		final StructureMesh[] meshes = cached.computeIfAbsent(span, key -> new StructureMesh[3]);
-		if (meshes[level] == null) meshes[level] = StructureModel.build(span, level);
+		if (meshes[level] == null) meshes[level] = StructureModel.build(span, level, entity.bankCells());
 		// These spans render outside their anchor block. Avoid sending the
 		// entire line behind the driver to the vertex buffers every frame.
 		final double diagonal = Math.hypot(1 / RenderSystem.getProjectionMatrix().m00(), 1 / RenderSystem.getProjectionMatrix().m11());

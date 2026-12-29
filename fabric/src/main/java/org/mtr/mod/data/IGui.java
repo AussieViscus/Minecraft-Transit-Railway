@@ -242,9 +242,14 @@ public interface IGui {
 	}
 
 	static boolean isCjk(String text) {
-		return text.codePoints().anyMatch(codePoint -> {
+		for (int offset = 0; offset < text.length(); ) {
+			final int codePoint = text.codePointAt(offset);
+			offset += Character.charCount(codePoint);
+			if (codePoint < 128) {
+				continue;
+			}
 			final Character.UnicodeBlock unicodeBlock = Character.UnicodeBlock.of(codePoint);
-			return Character.isIdeographic(codePoint) ||
+			if (Character.isIdeographic(codePoint) ||
 					unicodeBlock == Character.UnicodeBlock.CJK_COMPATIBILITY ||
 					unicodeBlock == Character.UnicodeBlock.CJK_COMPATIBILITY_FORMS ||
 					unicodeBlock == Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS ||
@@ -272,8 +277,11 @@ public interface IGui {
 					unicodeBlock == Character.UnicodeBlock.HANGUL_COMPATIBILITY_JAMO ||
 					unicodeBlock == Character.UnicodeBlock.KANGXI_RADICALS ||
 					unicodeBlock == Character.UnicodeBlock.TAI_XUAN_JING_SYMBOLS ||
-					unicodeBlock == Character.UnicodeBlock.IDEOGRAPHIC_DESCRIPTION_CHARACTERS;
-		});
+					unicodeBlock == Character.UnicodeBlock.IDEOGRAPHIC_DESCRIPTION_CHARACTERS) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static void drawTexture(GuiDrawing guiDrawing, int x, int y, int u, int v, int width, int height) {

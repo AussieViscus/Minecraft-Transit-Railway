@@ -15,6 +15,7 @@ import org.mtr.mod.render.QueuedRenderLayer;
 import org.mtr.mod.render.StoredMatrixTransformations;
 
 import javax.annotation.Nullable;
+import java.util.ArrayDeque;
 
 public final class RailResource extends RailResourceSchema implements StoredModelResourceBase {
 
@@ -22,6 +23,8 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 	private final CachedResource<ObjectObjectImmutablePair<OptimizedModelWrapper, DynamicVehicleModel>> cachedRailResource;
 	@Nullable
 	private Placements activePlacements;
+	private final ArrayDeque<OptimizedPlacements> availablePlacements = new ArrayDeque<>(4);
+	private int retainedCapacity;
 
 	public RailResource(ReaderBase readerBase, ResourceProvider resourceProvider) {
 		super(readerBase, resourceProvider);
@@ -79,17 +82,34 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 	}
 
 	public Placements newPlacements() {
+		// The caller owns the returned collection, including its lifetime.
 		return OptimizedRenderer.hasOptimizedRendering() ? new OptimizedPlacements() : this::render;
 	}
 
 	/** Collect the final transforms after any add-on has adjusted the individual model submissions. */
 	public void batchPlacements(Runnable submit) {
 		final Placements previous = activePlacements;
+		final OptimizedPlacements batch;
+		if (!OptimizedRenderer.hasOptimizedRendering()) {
+			batch = null;
+		} else if (availablePlacements.isEmpty()) {
+			batch = new OptimizedPlacements();
+		} else {
+			batch = availablePlacements.removeFirst();
+			retainedCapacity -= batch.lights.elements().length;
+		}
 		try {
-			activePlacements = OptimizedRenderer.hasOptimizedRendering() ? new OptimizedPlacements() : null;
+			activePlacements = batch;
 			submit.run();
 		} finally {
 			activePlacements = previous;
+			if (batch != null) {
+				if (batch.hasModel) {
+					batch.submitted = true;
+				} else {
+					batch.release();
+				}
+			}
 		}
 	}
 
@@ -114,6 +134,23 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 		private final IntArrayList lights = new IntArrayList();
 		private boolean requestedModel;
 		private boolean hasModel;
+		private boolean submitted;
+
+		// A scheduled callback still owns its transforms and lights until it
+		// has queued the last model. Reuse only empty, bounded lists from
+		// batchPlacements. Never keep a world, transform or light across draws.
+		private void release() {
+			transforms.clear();
+			lights.clear();
+			requestedModel = false;
+			hasModel = false;
+			submitted = false;
+			final int capacity = lights.elements().length;
+			if (availablePlacements.size() < 64 && capacity <= 4096 - retainedCapacity) {
+				retainedCapacity += capacity;
+				availablePlacements.addLast(this);
+			}
+		}
 
 		@Override
 		public void render(StoredMatrixTransformations placement, int light) {
@@ -127,6 +164,9 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 							transforms.get(i).transform(graphics, offset);
 							CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(model, graphics, lights.getInt(i));
 							graphics.pop();
+						}
+						if (submitted) {
+							release();
 						}
 					});
 				}

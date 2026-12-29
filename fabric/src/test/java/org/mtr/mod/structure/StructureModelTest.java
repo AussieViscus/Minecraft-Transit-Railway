@@ -49,7 +49,8 @@ class StructureModelTest {
 					final double z = vertices[i+j+2] + s.anchor.getZ() - 0.5;
 					assertTrue(Double.isFinite(x+y+z));
 					assertTrue(Math.abs(x) <= s.frames[0].width()+0.12);
-					assertTrue(z > -8.2 && z < 0.2);
+					if (s.settings.tunnel() && m == CONCRETE && y < 0) assertTrue(z >= -8.5 && z <= 0.5);
+					else assertTrue(z > -8.2 && z < 0.2);
 					assertTrue(y >= (s.settings.tunnel() ? -1.00001 : -23) && y < (s.settings.tunnel() ? s.crown()+0.1 : 1.5));
 				}
 			});
@@ -90,7 +91,7 @@ class StructureModelTest {
 					for (End end : End.values()) {
 						for (Clearance clearance : Clearance.values()) {
 							final StructureSpan s = span(style(kind, tracks, Bed.SLAB, Open.CLOSED, Pier.NONE, start, end, clearance));
-							assertEquals(clearance == Clearance.GANTRY ? 13 : clearance == Clearance.MASTS ? 10 : kind == Kind.METRO ? 8 : 7, s.crown());
+							assertEquals(clearance == Clearance.GANTRY ? 13 : clearance == Clearance.MASTS ? 10 : 6, s.crown());
 							final int portals = (start == End.ENTRANCE ? 1 : 0) + (end == End.ENTRANCE ? 1 : 0);
 							final Map<Material, Integer> m = inspect(s, 2);
 							assertTrue(m.containsKey(kind == Kind.METRO ? METRO : LOOP));

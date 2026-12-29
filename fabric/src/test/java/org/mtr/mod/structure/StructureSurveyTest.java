@@ -82,10 +82,13 @@ class StructureSurveyTest {
 					assertEquals(64, c.low);
 					assertEquals(64, c.deck());
 					assertEquals(16, c.sixteenths());
-					final int top = kind == Kind.METRO ? 72 : 71;
+					final int top = 70;
 					assertTrue(c.high <= top);
 					if (c.x == 0) assertEquals(top, c.high);
-					if (c.x == -4 || c.x == maxX) assertTrue(c.high < top);
+					if (c.x == -4 || c.x == maxX) {
+						final StructureSpan s = run.get(c.owner);
+						assertEquals(kind == Kind.METRO ? 68.65 : 68.45, s.roof(s.at(c.distance), c.side(), StructureSpan.ARC, false).y, 1E-6);
+					}
 					assertEquals(c.x == -4 || c.x == maxX, c.edge());
 				}
 			}
@@ -149,7 +152,7 @@ class StructureSurveyTest {
 		for (StructureFootprint.Column column : StructureFootprint.survey(run)) {
 			result.add(new Position(column.x, -30, column.z));
 			assertEquals(-31, column.low);
-			assertTrue(column.high >= -27 && column.high <= -23);
+			assertTrue(column.high >= -27 && column.high <= -25);
 		}
 		// (x-z, x+z) maps each unit voxel to a diamond of radius one.
 		// Its centre's L1 distance from the rectangle must be strictly
@@ -221,7 +224,7 @@ class StructureSurveyTest {
 			for (StructureFootprint.Column c : StructureFootprint.survey(Arrays.asList(bottom, top))) {
 				if (c.x == 0 && c.z == 0) {
 					assertEquals(count == 0 ? 49 : y-1, c.low);
-					assertEquals(count == 0 ? 57 : y+7, c.high);
+					assertEquals(count == 0 ? 55 : y+5, c.high);
 					assertEquals(count == 1 && y == 55, c.overlaps());
 					count++;
 				}

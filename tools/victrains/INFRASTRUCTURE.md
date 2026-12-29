@@ -1,5 +1,7 @@
 # VicTrains Infrastructure
 
+> This guide describes the Infrastructure release. The [Fabric 1.20.1 performance update](PERFORMANCE.md) adds a ground start for bridges, reshapes the concrete pier heads and lowers new fitted bores to six blocks. The measurements below apply to the older release.
+
 [Open the illustrated field guide](../../build/release/VicTrains-Infrastructure/index.html) · [River Junction example world](../../build/release/VicTrains-Infrastructure/VicTrains-River-Junction-1.20.1.zip) · [Test results](../../build/release/VicTrains-Infrastructure/VERIFICATION.md)
 
 ## Install

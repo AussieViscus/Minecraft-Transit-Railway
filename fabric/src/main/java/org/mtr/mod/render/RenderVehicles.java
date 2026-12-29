@@ -6,6 +6,7 @@ import org.mtr.core.data.VehicleCar;
 import org.mtr.core.tool.Utilities;
 import org.mtr.core.tool.Vector;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntObjectImmutablePair;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectBooleanImmutablePair;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectDoubleImmutablePair;
@@ -17,12 +18,19 @@ import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mod.Init;
 import org.mtr.mod.client.*;
 import org.mtr.mod.config.Config;
+import org.mtr.mod.data.CabDisplayState;
+import org.mtr.mod.data.HcmtTrip;
 import org.mtr.mod.data.IGui;
+import org.mtr.mod.data.MetroDisplay;
+import org.mtr.mod.data.PersistentVehicleData;
+import org.mtr.mod.data.VLineDisplayState;
+import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.item.ItemDriverKey;
 import org.mtr.mod.resource.Interpolation;
 import org.mtr.mod.resource.VehicleResource;
 import org.mtr.mod.resource.VehicleResourceCache;
 import org.mtr.mod.servlet.ResourcePackCreatorOperationServlet;
+import org.mtr.mod.sound.VehicleLoopingSoundInstance;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -33,17 +41,33 @@ public class RenderVehicles implements IGui {
 
 	public static final ObjectArrayList<RidingPlayerInterpolation> RIDING_PLAYER_INTERPOLATIONS = new ObjectArrayList<>();
 
+	// With mod loaders, defining these classes and their superclasses on the
+	// first visible frame can be more expensive than actually drawing a train.
+	// Class literals resolve the types without constructing a vehicle, running
+	// its simulation, querying the world or starting any sounds.
+	public static void prepareForFleet() {
+		DoorwayCache.prepareScratch();
+		final Class<?>[] types = {
+				PositionAndRotation.class, PreviousConnectionPositions.class, PreviousGangwayMovementPositions.class, GangwayMovementPositions.class,
+				RenderVehicleHelper.class, RenderVehicleHelper.DoorwayScan.class, DoorwayCache.Bounds.class, DoorwayCache.GateUpdater.class, Long2LongOpenHashMap.class,
+				VehicleExtension.class, PersistentVehicleData.class, VehicleResource.ModelConsumer.class, ObjectDoubleImmutablePair.class,
+				VehicleLoopingSoundInstance.class, ScrollingText.class, VLineDisplayState.class,
+				MetroDisplay.class, MetroDisplay.Layout.class, MetroDisplay.Page.class, MetroDisplay.Draw.class, HcmtTrip.class, HcmtTrip.Layout.class, HcmtTrip.Page.class,
+				CabDisplayState.Frame.class, NativeImage.class, Style.class,
+				IGui.HorizontalAlignment.class, IGui.VerticalAlignment.class
+		};
+		Init.LOGGER.debug("Resolved {} vehicle rendering types", types.length);
+	}
+
 	public static void render(long millisElapsed, Vector3d cameraShakeOffset) {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
 		final ClientWorld clientWorld = minecraftClient.getWorldMapped();
 		final ClientPlayerEntity clientPlayerEntity = minecraftClient.getPlayerMapped();
-		if (clientWorld == null || clientPlayerEntity == null) {
+		if (clientWorld == null || clientPlayerEntity == null || MinecraftClientData.getInstance().vehicles.isEmpty()) {
 			return;
 		}
 
-		// The shadow check walks the Java stack. Its result is constant
-		// for every car in this render pass.
-		final boolean renderingShadows = OptimizedRenderer.renderingShadows();
+		final boolean renderingShadows = MainRenderer.renderingShadows();
 		final ObjectArrayList<Function<OcclusionCullingInstance, Runnable>> cullingTasks = new ObjectArrayList<>();
 		final Vector3d cameraPosition = minecraftClient.getGameRendererMapped().getCamera().getPos();
 		final Vec3d camera = new Vec3d(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped());
@@ -61,16 +85,15 @@ public class RenderVehicles implements IGui {
 			final PreviousGangwayMovementPositions previousGangwayMovementPositions = new PreviousGangwayMovementPositions();
 
 			// Calculating vehicle transformations in advance
-			final ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectObjectImmutablePair<ObjectArrayList<PositionAndRotation>, PositionAndRotation>>> vehiclePropertiesList = vehicle.getSmoothedVehicleCarsAndPositions(millisElapsed)
-					.stream()
-					.map(vehicleCarAndPosition -> {
-						final ObjectArrayList<PositionAndRotation> bogiePositions = vehicleCarAndPosition.right()
-								.stream()
-								.map(bogiePositionPair -> new PositionAndRotation(bogiePositionPair.left(), bogiePositionPair.right(), true))
-								.collect(Collectors.toCollection(ObjectArrayList::new));
-						return new ObjectObjectImmutablePair<>(vehicleCarAndPosition.left(), new ObjectObjectImmutablePair<>(bogiePositions, new PositionAndRotation(bogiePositions, vehicleCarAndPosition.left(), vehicle.getTransportMode().hasPitchAscending || vehicle.getTransportMode().hasPitchDescending)));
-					})
-					.collect(Collectors.toCollection(ObjectArrayList::new));
+			final ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars = vehicle.getSmoothedVehicleCarsAndPositions(millisElapsed);
+			final ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectObjectImmutablePair<ObjectArrayList<PositionAndRotation>, PositionAndRotation>>> vehiclePropertiesList = new ObjectArrayList<>(cars.size());
+			final boolean hasPitch = vehicle.getTransportMode().hasPitchAscending || vehicle.getTransportMode().hasPitchDescending;
+			cars.forEach(car -> {
+				final ObjectArrayList<PositionAndRotation> bogiePositions = new ObjectArrayList<>(car.right().size());
+				car.right().forEach(pair -> bogiePositions.add(new PositionAndRotation(pair.left(), pair.right(), true)));
+				final PositionAndRotation carPosition = new PositionAndRotation(bogiePositions, car.left(), hasPitch);
+				vehiclePropertiesList.add(new ObjectObjectImmutablePair<>(car.left(), new ObjectObjectImmutablePair<>(bogiePositions, carPosition)));
+			});
 
 			// Riding offset
 			final IntObjectImmutablePair<ObjectObjectImmutablePair<Vector3d, Double>> ridingVehicleCarNumberAndOffset = VehicleRidingMovement.getRidingVehicleCarNumberAndOffset(vehicle.getId());
@@ -129,7 +152,7 @@ public class RenderVehicles implements IGui {
 						});
 
 						// Player position relative to the car
-						final Vector3d playerPosition = absoluteVehicleCarPositionAndRotation.transformBackwards(clientPlayerEntity.getPos(), Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
+						final Vector3d playerPosition = absoluteVehicleCarPositionAndRotation.transformBackwards(clientPlayerEntity.getPos());
 						// A temporary list to store all floors and doorways for player movement
 						final ObjectArrayList<ObjectBooleanImmutablePair<Box>> floorsAndDoorways = new ObjectArrayList<>();
 						// Extra floors to be used to define where the gangways are
@@ -183,14 +206,15 @@ public class RenderVehicles implements IGui {
 						if (canRide) {
 							final ObjectArrayList<Box> openFloorsAndDoorways = new ObjectArrayList<>();
 
-							if (vehicleResourceCache != null) {
+							if (vehicleResourceCache != null && !vehicleResourceCache.floors.isEmpty()) {
+								// A car can have many floor boxes. Check the current player's
+								// hands once for this car, before testing any of its floors.
+								final ItemDriverKey driverKey = VehicleRidingMovement.isRiding(vehicle.getId()) ? null : VehicleRidingMovement.getValidHoldingKey(vehicle.vehicleExtraData.getDepotId());
+								final boolean canBoard = driverKey != null && (driverKey.canBoardAnyVehicle || vehicle.vehicleExtraData.getIsManualAllowed());
 								vehicleResourceCache.floors.forEach(floor -> {
 									floorsAndDoorways.add(new ObjectBooleanImmutablePair<>(floor, true));
-									if (!VehicleRidingMovement.isRiding(vehicle.getId())) {
-										final ItemDriverKey driverKey = VehicleRidingMovement.getValidHoldingKey(vehicle.vehicleExtraData.getDepotId());
-										if (driverKey != null && (driverKey.canBoardAnyVehicle || vehicle.vehicleExtraData.getIsManualAllowed())) {
-											openFloorsAndDoorways.add(floor);
-										}
+									if (canBoard) {
+										openFloorsAndDoorways.add(floor);
 									}
 									RenderVehicleHelper.renderFloorOrDoorway(floor, ARGB_WHITE, playerPosition, vehicleCarRenderingPositionAndRotation, offsetVector == null);
 									// Find the floors with the lowest and highest Z values to be used to define where the gangways are
@@ -352,7 +376,7 @@ public class RenderVehicles implements IGui {
 			});
 		});
 
-		if (!renderingShadows) {
+		if (!cullingTasks.isEmpty() && !renderingShadows) {
 			MainRenderer.WORKER_THREAD.scheduleVehicles(occlusionCullingInstance -> {
 				final ObjectArrayList<Runnable> tasks = new ObjectArrayList<>();
 				cullingTasks.forEach(occlusionCullingInstanceRunnableFunction -> tasks.add(occlusionCullingInstanceRunnableFunction.apply(occlusionCullingInstance)));
@@ -520,11 +544,13 @@ public class RenderVehicles implements IGui {
 		final double halfLength = vehicleLength / 2;
 		final double newOscillationAmount = -Math.toRadians(oscillationAmount);
 
-		if (shouldRender1 && previousConnectionPositions.isValid()) {
-			final Vector position1 = positionAndRotation.transformForwards(new Vector(-width / 2, yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
-			final Vector position2 = positionAndRotation.transformForwards(new Vector(-width / 2, height + yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
-			final Vector position3 = positionAndRotation.transformForwards(new Vector(width / 2, height + yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
-			final Vector position4 = positionAndRotation.transformForwards(new Vector(width / 2, yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
+		// A car can still supply the far end of the next connection even
+		// when none of its own six faces have a texture.
+		if (shouldRender1 && previousConnectionPositions.isValid() && (innerSideTexture != null || innerTopTexture != null || innerBottomTexture != null || outerSideTexture != null || outerTopTexture != null || outerBottomTexture != null)) {
+			final Vector position1 = positionAndRotation.transformForwards(new Vector(-width / 2, yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount));
+			final Vector position2 = positionAndRotation.transformForwards(new Vector(-width / 2, height + yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount));
+			final Vector position3 = positionAndRotation.transformForwards(new Vector(width / 2, height + yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount));
+			final Vector position4 = positionAndRotation.transformForwards(new Vector(width / 2, yOffset + SMALL_OFFSET, zOffset - halfLength).rotateZ(newOscillationAmount));
 
 			final Vector position5 = previousConnectionPositions.position1;
 			final Vector position6 = previousConnectionPositions.position2;
@@ -533,52 +559,49 @@ public class RenderVehicles implements IGui {
 
 			final BlockPos blockPosConnection = Init.newBlockPos(position1.x, position1.y + 1, position1.z);
 			final int lightConnection = LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPosConnection), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPosConnection));
-			final Vector3d zeroVector = Vector3d.getZeroMapped();
-
-			MainRenderer.scheduleRender(outerSideTexture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-				// Sides
-				drawTexture(graphicsHolder, position2, position7, position8, position1, useOffset ? offset : zeroVector, lightConnection);
-				drawTexture(graphicsHolder, position6, position3, position4, position5, useOffset ? offset : zeroVector, lightConnection);
-			});
-
-			MainRenderer.scheduleRender(outerTopTexture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-				// Top
-				drawTexture(graphicsHolder, position3, position6, position7, position2, useOffset ? offset : zeroVector, lightConnection);
-			});
-
-			MainRenderer.scheduleRender(outerBottomTexture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-				// Bottom
-				drawTexture(graphicsHolder, position1, position8, position5, position4, useOffset ? offset : zeroVector, lightConnection);
-			});
-
-			MainRenderer.scheduleRender(innerSideTexture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-				// Sides
-				drawTexture(graphicsHolder, position7, position2, position1, position8, useOffset ? offset : zeroVector, canHaveLight && isOnRoute ? GraphicsHolder.getDefaultLight() : lightConnection);
-				drawTexture(graphicsHolder, position3, position6, position5, position4, useOffset ? offset : zeroVector, canHaveLight && isOnRoute ? GraphicsHolder.getDefaultLight() : lightConnection);
-			});
-
-			MainRenderer.scheduleRender(innerTopTexture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-				// Top
-				drawTexture(graphicsHolder, position6, position3, position2, position7, useOffset ? offset : zeroVector, canHaveLight && isOnRoute ? GraphicsHolder.getDefaultLight() : lightConnection);
-			});
-
-			MainRenderer.scheduleRender(innerBottomTexture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> {
-				// Bottom
-				drawTexture(graphicsHolder, position8, position1, position4, position5, useOffset ? offset : zeroVector, canHaveLight && isOnRoute ? GraphicsHolder.getDefaultLight() : lightConnection);
-			});
+			final Vector3d fixedOffset = useOffset ? null : Vector3d.getZeroMapped();
+			queueConnection(outerSideTexture, outerTopTexture, outerBottomTexture, fixedOffset, lightConnection,
+					position1, position2, position3, position4, position5, position6, position7, position8);
+			// The inner surface has the reverse winding, with the same UVs.
+			queueConnection(innerSideTexture, innerTopTexture, innerBottomTexture, fixedOffset, canHaveLight && isOnRoute ? GraphicsHolder.getDefaultLight() : lightConnection,
+					position8, position7, position6, position5, position4, position3, position2, position1);
 		}
 
 		if (shouldRender2) {
-			previousConnectionPositions.position1 = positionAndRotation.transformForwards(new Vector(width / 2, yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
-			previousConnectionPositions.position2 = positionAndRotation.transformForwards(new Vector(width / 2, height + yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
-			previousConnectionPositions.position3 = positionAndRotation.transformForwards(new Vector(-width / 2, height + yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
-			previousConnectionPositions.position4 = positionAndRotation.transformForwards(new Vector(-width / 2, yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount), Vector::rotateX, Vector::rotateY, Vector::add);
+			previousConnectionPositions.position1 = positionAndRotation.transformForwards(new Vector(width / 2, yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount));
+			previousConnectionPositions.position2 = positionAndRotation.transformForwards(new Vector(width / 2, height + yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount));
+			previousConnectionPositions.position3 = positionAndRotation.transformForwards(new Vector(-width / 2, height + yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount));
+			previousConnectionPositions.position4 = positionAndRotation.transformForwards(new Vector(-width / 2, yOffset + SMALL_OFFSET, -zOffset + halfLength).rotateZ(newOscillationAmount));
 		} else {
 			previousConnectionPositions.position1 = null;
 			previousConnectionPositions.position2 = null;
 			previousConnectionPositions.position3 = null;
 			previousConnectionPositions.position4 = null;
 		}
+	}
+
+	private static void queueConnection(
+			@Nullable Identifier side, @Nullable Identifier top, @Nullable Identifier bottom, @Nullable Vector3d fixedOffset, int light,
+			Vector p1, Vector p2, Vector p3, Vector p4, Vector p5, Vector p6, Vector p7, Vector p8
+	) {
+		if (side != null) {
+			MainRenderer.scheduleRender(side, false, QueuedRenderLayer.EXTERIOR, (graphics, offset) -> {
+				final Vector3d origin = fixedOffset == null ? offset : fixedOffset;
+				drawTexture(graphics, p2, p7, p8, p1, origin, light);
+				drawTexture(graphics, p6, p3, p4, p5, origin, light);
+			});
+		}
+		if (top != null) {
+			queueConnectionFace(top, fixedOffset, light, p3, p6, p7, p2);
+		}
+		if (bottom != null) {
+			queueConnectionFace(bottom, fixedOffset, light, p1, p8, p5, p4);
+		}
+	}
+
+	private static void queueConnectionFace(Identifier texture, @Nullable Vector3d fixedOffset, int light, Vector p1, Vector p2, Vector p3, Vector p4) {
+		MainRenderer.scheduleRender(texture, false, QueuedRenderLayer.EXTERIOR, (graphics, offset) ->
+				drawTexture(graphics, p1, p2, p3, p4, fixedOffset == null ? offset : fixedOffset, light));
 	}
 
 	private static void drawTexture(GraphicsHolder graphicsHolder, Vector position1, Vector position2, Vector position3, Vector position4, Vector3d offset, int light) {

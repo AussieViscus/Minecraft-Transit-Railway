@@ -16,6 +16,7 @@ import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MetroDisplayTexture;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.client.ScrollingText;
+import org.mtr.mod.config.Config;
 import org.mtr.mod.data.CabDisplayState;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.data.HcmtTrip;
@@ -27,6 +28,7 @@ import org.mtr.mod.render.QueuedRenderLayer;
 import org.mtr.mod.render.StoredMatrixTransformations;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -40,6 +42,8 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 
 	@Nullable
 	private final MetroDisplay.Stock metroStock;
+	@Nullable
+	private TextLines lastLines;
 
 	private static final int LINE_PADDING = 2;
 
@@ -136,7 +140,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	) {
 		final ObjectArrayList<ModelPartExtension> modelParts = new ObjectArrayList<>();
 		final MutableBox mutableBox = new MutableBox();
-		final ObjectArrayList<ObjectArrayList<ModelDisplayPart>> modelDisplayParts = new ObjectArrayList<>();
+		final ObjectArrayList<ModelDisplayPart> modelDisplayParts = new ObjectArrayList<>();
 		final OptimizedModelWrapper optimizedModel;
 
 		names.forEach(name -> {
@@ -148,7 +152,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 
 			final ObjectArrayList<ModelDisplayPart> displayParts = nameToDisplayParts.get(name);
 			if (displayParts != null) {
-				modelDisplayParts.add(displayParts);
+				modelDisplayParts.addAll(displayParts);
 			}
 		});
 
@@ -244,14 +248,16 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			switch (type) {
 				case NORMAL:
 					final boolean optimized = OptimizedRenderer.hasOptimizedRendering();
-					if (optimized && openDoorways.isEmpty() && !isCabControl()) {
-						return; // The baked car mesh already includes the closed doors.
+					if (optimized && !isCabControl() && (openDoorways.isEmpty() || !isDoor())) {
+						return; // Static geometry is baked in both meshes. Only opening doors move separately.
 					}
-					final ObjectIntImmutablePair<QueuedRenderLayer> renderProperties = getRenderProperties(renderStage, light, vehicle);
 					if (optimized) {
-						MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, carNumber, renderProperties, openDoorways, light, graphicsHolder, offset));
+						// The uploaded material handles its own lighting and render layer.
+						MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, carNumber, openDoorways, light, graphicsHolder, offset));
 					} else {
-						MainRenderer.scheduleRender(texture, false, renderProperties.left(), (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, carNumber, renderProperties, openDoorways, light, graphicsHolder, offset));
+						final ObjectIntImmutablePair<QueuedRenderLayer> renderProperties = getRenderProperties(renderStage, light, vehicle);
+						final int partLight = renderProperties.rightInt();
+						MainRenderer.scheduleRender(texture, false, renderProperties.left(), (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, carNumber, openDoorways, partLight, graphicsHolder, offset));
 					}
 					break;
 				case DISPLAY:
@@ -358,15 +364,33 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		return type == PartType.NORMAL && cabControl != CabControl.NONE;
 	}
 
+	/** Floors and door bounds participate in movement, never in the draw list. */
+	public boolean needsRenderPass(boolean optimized) {
+		return type == PartType.DISPLAY || type == PartType.CAB_DISPLAY || type == PartType.NORMAL && (!optimized || isDoor() || isCabControl());
+	}
+
+	void countGroups(ObjectSet<String> used, ObjectSet<String> repeated) {
+		for (final String name : names) {
+			if (!used.add(name)) {
+				repeated.add(name);
+			}
+		}
+	}
+
+	boolean needsSeparateGroups(ObjectSet<String> repeated) {
+		return isCabControl() && names.stream().anyMatch(repeated::contains);
+	}
+
 	private boolean isDoor() {
 		return !isCabControl() && (doorXMultiplier != 0 || doorZMultiplier != 0);
 	}
 
-	private void renderNormal(StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, int carNumber, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, int light, GraphicsHolder graphicsHolder, Vector3d offset) {
+	private void renderNormal(StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, int carNumber, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, int light, GraphicsHolder graphicsHolder, Vector3d offset) {
 		storedMatrixTransformations.transform(graphicsHolder, offset);
 		if (isCabControl()) {
 			final int notch = vehicle != null && vehicle.getIsOnRoute() && carNumber == (vehicle.getReversed() ? vehicle.vehicleExtraData.immutableVehicleCars.size() - 1 : 0) ? vehicle.vehicleExtraData.getPowerLevel() : 0;
-			partDetailsList.forEach(part -> {
+			for (int i = 0; i < partDetailsList.size(); i++) {
+				final PartDetails part = partDetailsList.get(i);
 				graphicsHolder.push();
 				graphicsHolder.translate(part.x / 16, part.y / 16, part.z / 16);
 				if (part.flipped) {
@@ -376,15 +400,16 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				if (OptimizedRenderer.hasOptimizedRendering()) {
 					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(part.optimizedModel, graphicsHolder, light);
 				} else {
-					part.modelParts.forEach(model -> model.render(graphicsHolder, 0, 0, 0, 0, renderProperties.rightInt(), OverlayTexture.getDefaultUvMapped()));
+					part.modelParts.forEach(model -> model.render(graphicsHolder, 0, 0, 0, 0, light, OverlayTexture.getDefaultUvMapped()));
 				}
 				graphicsHolder.pop();
-			});
+			}
 			graphicsHolder.pop();
 			return;
 		}
 		final boolean flashOn = flashOnTime + flashOffTime == 0 || (System.currentTimeMillis() % (flashOnTime + flashOffTime)) > flashOffTime;
-		partDetailsList.forEach(partDetails -> {
+		for (int i = 0; i < partDetailsList.size(); i++) {
+			final PartDetails partDetails = partDetailsList.get(i);
 			final float x;
 			final float y = flashOn ? (float) partDetails.y : Integer.MAX_VALUE;
 			final float z;
@@ -395,7 +420,8 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			} else {
 				double doorOverrideValue = 0;
 				boolean canOpen = false;
-				for (final ObjectDoubleImmutablePair<Box> openDoorway : openDoorways) {
+				for (int j = 0; j < openDoorways.size(); j++) {
+					final ObjectDoubleImmutablePair<Box> openDoorway = openDoorways.get(j);
 					if (openDoorway.left().equals(partDetails.doorway)) {
 						doorOverrideValue = openDoorway.rightDouble();
 						canOpen = true;
@@ -430,9 +456,9 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 					graphicsHolder.pop();
 				}
 			} else {
-				partDetails.modelParts.forEach(modelPart -> modelPart.render(graphicsHolder, x, y, z, partDetails.flipped ? (float) Math.PI : 0, renderProperties.rightInt(), OverlayTexture.getDefaultUvMapped()));
+				partDetails.modelParts.forEach(modelPart -> modelPart.render(graphicsHolder, x, y, z, partDetails.flipped ? (float) Math.PI : 0, light, OverlayTexture.getDefaultUvMapped()));
 			}
-		});
+		}
 		graphicsHolder.pop();
 	}
 
@@ -447,12 +473,12 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		MainRenderer.scheduleRender(new Identifier(Init.MOD_ID, String.format("textures/block/%s.png", displayType == DisplayType.ROUTE_COLOR ? "white" : "sign/circle")), true, QueuedRenderLayer.LIGHT_2, (graphicsHolder, offset) -> {
 			storedMatrixTransformations.transform(graphicsHolder, offset);
 
-			displayPartDetailsList.forEach(displayPartDetails -> {
+			for (final DisplayPartDetails displayPartDetails : displayPartDetailsList) {
 				graphicsHolder.push();
 				graphicsHolder.translate(displayPartDetails.x, displayPartDetails.y, displayPartDetails.z);
 				graphicsHolder.rotateYDegrees(displayPartDetails.flipped ? 180 : 0);
 
-				displayPartDetails.modelDisplayParts.forEach(displayParts -> displayParts.forEach(displayPart -> {
+				for (final ModelDisplayPart displayPart : displayPartDetails.modelDisplayParts) {
 					displayPart.storedMatrixTransformations.transform(graphicsHolder, Vector3d.getZeroMapped());
 					graphicsHolder.translate(displayXPadding / 16, displayYPadding / 16, -SMALL_OFFSET);
 					IDrawing.drawTexture(
@@ -465,10 +491,10 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 							color, GraphicsHolder.getDefaultLight()
 					);
 					graphicsHolder.pop();
-				}));
+				}
 
 				graphicsHolder.pop();
-			});
+			}
 
 			graphicsHolder.pop();
 		});
@@ -535,20 +561,20 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	private void renderMetroSlice(StoredMatrixTransformations transformations, Identifier texture, float left, float span, float u1, float v1, float u2, float v2) {
 		MainRenderer.scheduleRender(texture, true, QueuedRenderLayer.LIGHT_2, (graphicsHolder, offset) -> {
 			transformations.transform(graphicsHolder, offset);
-			displayPartDetailsList.forEach(details -> {
+			for (final DisplayPartDetails details : displayPartDetailsList) {
 				graphicsHolder.push();
 				graphicsHolder.translate(details.x, details.y, details.z);
 				graphicsHolder.rotateYDegrees(details.flipped ? 180 : 0);
-				details.modelDisplayParts.forEach(parts -> parts.forEach(part -> {
+				for (final ModelDisplayPart part : details.modelDisplayParts) {
 					part.storedMatrixTransformations.transform(graphicsHolder, Vector3d.getZeroMapped());
 					graphicsHolder.translate(displayXPadding / 16, displayYPadding / 16, -SMALL_OFFSET);
 					final float width = (part.width - (float) displayXPadding * 2) / 16;
 					IDrawing.drawTexture(graphicsHolder, left * width, 0, span * width, (part.height - (float) displayYPadding * 2) / 16,
 							u1, v1, u2, v2, Direction.UP, ARGB_WHITE, GraphicsHolder.getDefaultLight());
 					graphicsHolder.pop();
-				}));
+				}
 				graphicsHolder.pop();
-			});
+			}
 			graphicsHolder.pop();
 		});
 	}
@@ -560,12 +586,12 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		MainRenderer.scheduleRender(new Identifier(Init.MOD_ID, "textures/overlay/seven_segment.png"), true, QueuedRenderLayer.LIGHT_2, (graphicsHolder, offset) -> {
 			storedMatrixTransformations.transform(graphicsHolder, offset);
 
-			displayPartDetailsList.forEach(displayPartDetails -> {
+			for (final DisplayPartDetails displayPartDetails : displayPartDetailsList) {
 				graphicsHolder.push();
 				graphicsHolder.translate(displayPartDetails.x, displayPartDetails.y, displayPartDetails.z);
 				graphicsHolder.rotateYDegrees(displayPartDetails.flipped ? 180 : 0);
 
-				displayPartDetails.modelDisplayParts.forEach(displayParts -> displayParts.forEach(displayPart -> {
+				for (final ModelDisplayPart displayPart : displayPartDetails.modelDisplayParts) {
 					displayPart.storedMatrixTransformations.transform(graphicsHolder, Vector3d.getZeroMapped());
 					graphicsHolder.translate(0, displayYPadding / 16, -SMALL_OFFSET);
 					IDrawing.drawSevenSegment(
@@ -578,10 +604,10 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 							ARGB_BLACK | displayColorInt, GraphicsHolder.getDefaultLight()
 					);
 					graphicsHolder.pop();
-				}));
+				}
 
 				graphicsHolder.pop();
-			});
+			}
 
 			graphicsHolder.pop();
 		});
@@ -592,14 +618,14 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		final boolean scrolling = displayType != DisplayType.NEXT_STATION_VLINE || vehicle.persistentVehicleData.vLineDisplayState.shouldScroll();
 		final ObjectArrayList<ScrollingText> scrollingTexts = vehicle.persistentVehicleData.getScrollingText(carNumber);
 
-		displayPartDetailsList.forEach(displayPartDetails -> {
+		for (final DisplayPartDetails displayPartDetails : displayPartDetailsList) {
 			final StoredMatrixTransformations storedMatrixTransformations1 = storedMatrixTransformations.copy();
 			storedMatrixTransformations1.add(graphicsHolder -> {
 				graphicsHolder.translate(displayPartDetails.x, displayPartDetails.y, displayPartDetails.z);
 				graphicsHolder.rotateYDegrees(displayPartDetails.flipped ? 180 : 0);
 			});
 
-			displayPartDetails.modelDisplayParts.forEach(displayParts -> displayParts.forEach(displayPart -> {
+			for (final ModelDisplayPart displayPart : displayPartDetails.modelDisplayParts) {
 				final StoredMatrixTransformations storedMatrixTransformations2 = storedMatrixTransformations1.copy();
 				storedMatrixTransformations2.add(displayPart.storedMatrixTransformations);
 				storedMatrixTransformations2.add(graphicsHolder -> graphicsHolder.translate(displayXPadding / 16, displayYPadding / 16, -SMALL_OFFSET));
@@ -619,8 +645,8 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 					scrollingTexts.get(scrollingDisplayIndexTracker[0]).drawStaticText(storedMatrixTransformations2);
 				}
 				scrollingDisplayIndexTracker[0]++;
-			}));
-		});
+			}
+		}
 	}
 
 	private void renderDisplay(StoredMatrixTransformations storedMatrixTransformations, VehicleExtension vehicle) {
@@ -640,50 +666,46 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			color = displayColorInt;
 			colorCjk = displayColorCjkInt;
 		}
-		final String[] textSplit = text.split("\\|");
-		final boolean[] isCjk = new boolean[textSplit.length];
-		final double[] textHeightScale = new double[textSplit.length];
-		double tempTotalHeight = 0;
-		for (int i = 0; i < textSplit.length; i++) {
-			isCjk[i] = IGui.isCjk(textSplit[i]);
-			textHeightScale[i] = isCjk[i] ? displayCjkSizeRatio <= 0 ? 1 : displayCjkSizeRatio : 1;
-			tempTotalHeight += textHeightScale[i];
+		// Reuse the lines of an unchanged sign. Sample the current text,
+		// colour and font metrics as usual on each draw.
+		if (lastLines == null || !lastLines.text.equals(text)) {
+			lastLines = new TextLines(text, displayCjkSizeRatio);
 		}
-		final double rawTextHeight = tempTotalHeight;
+		final TextLines lines = lastLines;
 
 		MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> {
 			storedMatrixTransformations.transform(graphicsHolder, offset);
 
-			displayPartDetailsList.forEach(displayPartDetails -> {
+			for (final DisplayPartDetails displayPartDetails : displayPartDetailsList) {
 				graphicsHolder.push();
 				graphicsHolder.translate(displayPartDetails.x, displayPartDetails.y, displayPartDetails.z);
 				graphicsHolder.rotateYDegrees(displayPartDetails.flipped ? 180 : 0);
 
-				displayPartDetails.modelDisplayParts.forEach(displayParts -> displayParts.forEach(displayPart -> {
+				for (final ModelDisplayPart displayPart : displayPartDetails.modelDisplayParts) {
 					displayPart.storedMatrixTransformations.transform(graphicsHolder, Vector3d.getZeroMapped());
-					final double totalTextHeight = Math.min(displayPart.height - displayYPadding * 2, displayMaxLineHeight <= 0 ? Double.MAX_VALUE : displayMaxLineHeight * rawTextHeight) / 16;
-					final double textScale = totalTextHeight / rawTextHeight / (TEXT_HEIGHT + LINE_PADDING);
+					final double totalTextHeight = Math.min(displayPart.height - displayYPadding * 2, displayMaxLineHeight <= 0 ? Double.MAX_VALUE : displayMaxLineHeight * lines.totalHeight) / 16;
+					final double textScale = totalTextHeight / lines.totalHeight / (TEXT_HEIGHT + LINE_PADDING);
 					graphicsHolder.translate(displayXPadding / 16, displayYPadding / 16 + Math.max(0, getVerticalAlignment().getOffset(0, (float) (totalTextHeight - (displayPart.height - displayYPadding * 2) / 16))), -SMALL_OFFSET);
 
-					for (int i = 0; i < textSplit.length; i++) {
+					for (int i = 0; i < lines.values.length; i++) {
 						final double availableTextWidth = (displayPart.width - displayXPadding * 2) / 16;
-						final double newTextScale = textHeightScale[i] * textScale;
-						final MutableText mutableText = IDrawing.withMTRFont(TextHelper.literal(textSplit[i]));
+						final double newTextScale = lines.scales[i] * textScale;
+						final MutableText mutableText = lines.literal(i);
 						final double textWidth = GraphicsHolder.getTextWidth(mutableText) * newTextScale;
-						final HorizontalAlignment horizontalAlignment = getHorizontalAlignment(isCjk[i]);
+						final HorizontalAlignment horizontalAlignment = getHorizontalAlignment(lines.cjk[i]);
 						graphicsHolder.push();
 						graphicsHolder.translate(Math.max(0, horizontalAlignment.getOffset(0, (float) (textWidth - availableTextWidth))), 0, 0);
 						graphicsHolder.scale((float) (Math.min(1, availableTextWidth / textWidth) * newTextScale), (float) newTextScale, 1);
-						graphicsHolder.drawText(mutableText, 0, 0, isCjk[i] ? colorCjk : color, false, GraphicsHolder.getDefaultLight());
+						graphicsHolder.drawText(mutableText, 0, 0, lines.cjk[i] ? colorCjk : color, false, GraphicsHolder.getDefaultLight());
 						graphicsHolder.pop();
 						graphicsHolder.translate(0, newTextScale * (TEXT_HEIGHT + LINE_PADDING), 0);
 					}
 
 					graphicsHolder.pop();
-				}));
+				}
 
 				graphicsHolder.pop();
-			});
+			}
 
 			graphicsHolder.pop();
 		});
@@ -712,9 +734,6 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		if (displayType == DisplayType.SPEED_KMH) {
 			return String.valueOf(Utilities.round(vehicle.getSpeed() * 3600, 1));
 		}
-		final String destination = getOrDefault(vehicle.vehicleExtraData.getThisRouteDestination(), vehicle.vehicleExtraData.getNextRouteDestination(), vehicle.vehicleExtraData.getPreviousRouteDestination(), displayDefaultText, vehicle);
-		final String routeNumber = getOrDefault(vehicle.vehicleExtraData.getThisRouteNumber(), vehicle.vehicleExtraData.getNextRouteNumber(), vehicle.vehicleExtraData.getPreviousRouteNumber(), displayDefaultText, vehicle);
-		final String routeName = getOrDefault(routeNumber + " ", routeNumber, "") + getOrDefault(vehicle.vehicleExtraData.getThisRouteName(), vehicle.vehicleExtraData.getNextRouteName(), vehicle.vehicleExtraData.getPreviousRouteName(), displayDefaultText, vehicle);
 		final String thisStation = getOrDefault(vehicle.vehicleExtraData.getThisStationName(), vehicle.vehicleExtraData.getPreviousStationName());
 		final String nextStation = getOrDefault(vehicle.vehicleExtraData.getNextStationName(), vehicle.vehicleExtraData.getThisStationName(), vehicle.vehicleExtraData.getThisStationName());
 		final boolean doorsOpen = vehicle.vehicleExtraData.getDoorMultiplier() > 0;
@@ -724,13 +743,13 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			case DESTINATION:
 				text = displayOptions.contains(DisplayOption.ROUTE_TERMINUS.toString())
 						? CabDisplayState.steadyDestination(vehicle.vehicleExtraData, vehicle.getIsOnRoute(), displayDefaultText)
-						: vehicle.getIsOnRoute() ? destination : displayDefaultText;
+						: vehicle.getIsOnRoute() ? destination(vehicle) : displayDefaultText;
 				break;
 			case CURRENT_ROUTE_DESTINATION:
 				text = DisplayType.getCurrentRouteDestination(vehicle.vehicleExtraData, vehicle.getIsOnRoute(), displayDefaultText);
 				break;
 			case ROUTE_NUMBER:
-				text = vehicle.getIsOnRoute() ? routeNumber : displayDefaultText;
+				text = vehicle.getIsOnRoute() ? routeNumber(vehicle) : displayDefaultText;
 				break;
 			case DEPARTURE_INDEX:
 				if (vehicle.getIsOnRoute()) {
@@ -754,7 +773,9 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				text = vehicle.getIsOnRoute() ? DisplayType.getHongKongNextStationString(thisStation, nextStation, doorsOpen, false) : displayDefaultText;
 				break;
 			case NEXT_STATION_UK:
-				text = vehicle.getIsOnRoute() ? DisplayType.getLondonNextStationString(routeName, thisStation, nextStation, vehicle.vehicleExtraData::iterateInterchanges, destination, doorsOpen, vehicle.vehicleExtraData.getIsTerminating()) : displayDefaultText;
+				final String routeNumber = routeNumber(vehicle);
+				final String routeName = getOrDefault(routeNumber + " ", routeNumber, "") + getOrDefault(vehicle.vehicleExtraData.getThisRouteName(), vehicle.vehicleExtraData.getNextRouteName(), vehicle.vehicleExtraData.getPreviousRouteName(), displayDefaultText, vehicle);
+				text = vehicle.getIsOnRoute() ? DisplayType.getLondonNextStationString(routeName, thisStation, nextStation, vehicle.vehicleExtraData::iterateInterchanges, destination(vehicle), doorsOpen, vehicle.vehicleExtraData.getIsTerminating()) : displayDefaultText;
 				break;
 			case NEXT_STATION_VLINE:
 				text = vehicle.persistentVehicleData.vLineDisplayState.getText(displayDefaultText);
@@ -765,6 +786,14 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		}
 
 		return applyDisplayOptions(text);
+	}
+
+	private String destination(VehicleExtension vehicle) {
+		return getOrDefault(vehicle.vehicleExtraData.getThisRouteDestination(), vehicle.vehicleExtraData.getNextRouteDestination(), vehicle.vehicleExtraData.getPreviousRouteDestination(), displayDefaultText, vehicle);
+	}
+
+	private String routeNumber(VehicleExtension vehicle) {
+		return getOrDefault(vehicle.vehicleExtraData.getThisRouteNumber(), vehicle.vehicleExtraData.getNextRouteNumber(), vehicle.vehicleExtraData.getPreviousRouteNumber(), displayDefaultText, vehicle);
 	}
 
 	private String applyDisplayOptions(String text) {
@@ -882,6 +911,50 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		}
 	}
 
+	private static final class TextLines {
+		private final String text;
+		private final String[] values;
+		private final MutableText[] literals;
+		private final boolean[] cjk;
+		private final double[] scales;
+		private final double totalHeight;
+		private boolean useMTRFont;
+		private long generation;
+
+		private TextLines(String text, double cjkSizeRatio) {
+			this.text = text;
+			values = text.split("\\|");
+			literals = new MutableText[values.length];
+			useMTRFont = Config.getClient().getUseMTRFont();
+			generation = CustomResourceLoader.getResourceGeneration();
+			cjk = new boolean[values.length];
+			scales = new double[values.length];
+			double height = 0;
+			for (int i = 0; i < values.length; i++) {
+				cjk[i] = IGui.isCjk(values[i]);
+				scales[i] = !cjk[i] || cjkSizeRatio <= 0 ? 1 : cjkSizeRatio;
+				height += scales[i];
+			}
+			totalHeight = height;
+		}
+
+		// These private literals are only passed to the text renderer. Style
+		// them once while the font setting and resource pack stay the same.
+		private MutableText literal(int index) {
+			final boolean useFont = Config.getClient().getUseMTRFont();
+			final long current = CustomResourceLoader.getResourceGeneration();
+			if (useMTRFont != useFont || generation != current) {
+				useMTRFont = useFont;
+				generation = current;
+				Arrays.fill(literals, null);
+			}
+			if (literals[index] == null) {
+				literals[index] = IDrawing.withMTRFont(TextHelper.literal(values[index]));
+			}
+			return literals[index];
+		}
+	}
+
 	private static class PartDetails {
 
 		@Nullable
@@ -907,13 +980,13 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 
 	private static class DisplayPartDetails {
 
-		private final ObjectArrayList<ObjectArrayList<ModelDisplayPart>> modelDisplayParts;
+		private final ObjectArrayList<ModelDisplayPart> modelDisplayParts;
 		private final double x;
 		private final double y;
 		private final double z;
 		private final boolean flipped;
 
-		private DisplayPartDetails(ObjectArrayList<ObjectArrayList<ModelDisplayPart>> modelDisplayParts, double x, double y, double z, boolean flipped) {
+		private DisplayPartDetails(ObjectArrayList<ModelDisplayPart> modelDisplayParts, double x, double y, double z, boolean flipped) {
 			this.modelDisplayParts = modelDisplayParts;
 			this.x = x / 16;
 			this.y = y / 16;

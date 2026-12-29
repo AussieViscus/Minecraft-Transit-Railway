@@ -48,7 +48,9 @@ public class StoredMatrixTransformations {
 		if (useDefaultOffset) {
 			graphicsHolder.translate(initialTranslateX - offset.getXMapped(), initialTranslateY - offset.getYMapped(), initialTranslateZ - offset.getZMapped());
 		}
-		transformations.forEach(transformation -> transformation.accept(graphicsHolder));
+		for (int i = 0; i < transformations.size(); i++) {
+			transformations.get(i).accept(graphicsHolder);
+		}
 	}
 
 	public StoredMatrixTransformations copy() {
