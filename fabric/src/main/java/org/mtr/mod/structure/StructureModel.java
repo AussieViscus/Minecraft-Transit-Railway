@@ -15,6 +15,7 @@ import static org.mtr.mod.structure.StructureMesh.rectangle;
 /** Profile geometry shared by bridges, tunnel inverts and station throats.
  * Rail heads, fastenings and sleepers remain the user's own MTR rail. */
 public abstract class StructureModel {
+	static final double BRIDGE_DEPTH = 0.43;
 	final StructureSpan span;
 	final StructureSettings settings;
 	final int detail;
@@ -49,8 +50,11 @@ public abstract class StructureModel {
 		}
 		model.mesh.shade(1);
 		model.fittings();
-		if (!bankCells.isEmpty() && span.settings.bridgeStart == StructureSettings.BridgeStart.GROUND) {
-			BridgeModel.bank(model.mesh, bankCells);
+		if (!span.settings.tunnel()) {
+			final Set<Position> bank = span.settings.bridgeStart == StructureSettings.BridgeStart.GROUND ? bankCells : Collections.emptySet();
+			if (!bank.isEmpty()) BridgeModel.bank(model.mesh, bank);
+			if (span.frames[0].s == 0) DeckApron.bridge(model.mesh, span.frames[0], false, bank);
+			if (span.last().s == span.length) DeckApron.bridge(model.mesh, span.last(), true, bank);
 		}
 		return model.mesh.finish();
 	}
@@ -62,7 +66,7 @@ public abstract class StructureModel {
 	abstract void fittings();
 
 	private void deck() {
-		final double depth = settings.tunnel() ? 1 : 0.43;
+		final double depth = settings.tunnel() ? 1 : BRIDGE_DEPTH;
 		// The full-width compression slab remains under every open side.
 		for (int side : sides) {
 			verge(FORM, side, settings.pair() ? -StructureSpan.BED_HALF_WIDTH : 0, -depth/2 - 0.028, depth - 0.056);

@@ -6,7 +6,13 @@ import @positionPackage@.BlockPos;
 import @statePackage@.BlockState;
 import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.block.BlockPSDAPGDoorBase;
+import org.mtr.mod.block.BlockSignalBase;
+import org.mtr.mod.block.BlockStationColorPole;
+import org.mtr.mod.block.BlockStructurePart;
+import org.mtr.mod.block.BlockVictorianSignal;
+import org.mtr.mod.block.BlockVictorianSignalExtension;
 import org.mtr.mod.block.PlatformHelper;
+import org.mtr.mod.client.BridgeSignalChunk;
 import org.mtr.mod.client.DoorwayChunk;
 import org.mtr.mod.client.RailNodeChunk;
 import org.mtr.mod.client.RailNodeIndex;
@@ -20,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.concurrent.atomic.AtomicLong;
 
 @Mixin(@chunkType@.class)
-public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk {
+public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk, BridgeSignalChunk {
 
 	@Unique
 	private RailNodeIndex mtr$railNodeIndex;
@@ -29,6 +35,28 @@ public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk 
 	private static final AtomicLong mtr$nextDoorwayRevision = new AtomicLong();
 	@Unique
 	private long mtr$doorwayRevision;
+
+	@Unique
+	private RailNodeIndex mtr$bridgeSignalIndex;
+
+	@Override
+	public RailNodeIndex mtr$getBridgeSignalIndex() {
+		if (mtr$bridgeSignalIndex == null) {
+			final @chunkType@ chunk = (@chunkType@) (Object) this;
+			mtr$bridgeSignalIndex = new RailNodeIndex(@firstSectionY@, chunk.@sections@().length, this::mtr$scanBridgeSignals);
+		}
+		return mtr$bridgeSignalIndex;
+	}
+
+	@Unique
+	private int[] mtr$scanBridgeSignals(int sectionY) {
+		final @chunkType@ chunk = (@chunkType@) (Object) this;
+		final @sectionType@ section = chunk.@sections@()[@sectionIndex@];
+		if (section == null || !section.@paletteMatches@(RailNodeChunkMixin::mtr$isSignal)) {
+			return RailNodeIndex.EMPTY;
+		}
+		return RailNodeIndex.scan((x, y, z) -> mtr$isSignal(section.getBlockState(x, y, z)));
+	}
 
 	@Override
 	public long mtr$getDoorwayRevision() {
@@ -76,6 +104,27 @@ public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk 
 		if (mtr$doorwayRevision != 0 && (mtr$affectsDoorway(previous) || mtr$affectsDoorway(state))) {
 			mtr$doorwayRevision = 0;
 		}
+		if (mtr$bridgeSignalIndex != null && mtr$changesBridgeSignal(previous, state)) {
+			mtr$bridgeSignalIndex.invalidate(pos.getY() >> 4);
+		}
+	}
+
+	@Unique
+	private static boolean mtr$changesBridgeSignal(BlockState previous, BlockState state) {
+		// Power and direction do not move the foot of a signal. A deck
+		// part or extension can change shape under the same block ID.
+		if (state.getBlock() instanceof BlockVictorianSignal && previous.getBlock() == state.getBlock()) {
+			return BlockVictorianSignal.poleChanged(new org.mtr.mapping.holder.BlockState(previous), new org.mtr.mapping.holder.BlockState(state));
+		}
+		return previous.getBlock() instanceof BlockStructurePart || state.getBlock() instanceof BlockStructurePart ||
+				state.getBlock() instanceof BlockVictorianSignalExtension ||
+				previous.getBlock() != state.getBlock() && (mtr$isSignal(previous) || mtr$isSignal(state));
+	}
+
+	@Unique
+	private static boolean mtr$isSignal(BlockState state) {
+		return state.getBlock() instanceof BlockSignalBase || state.getBlock() instanceof BlockVictorianSignalExtension ||
+				state.getBlock() instanceof BlockStationColorPole && state.getBlock() == org.mtr.mod.Blocks.SIGNAL_POLE.get().data;
 	}
 
 	@Unique
@@ -88,5 +137,6 @@ public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk 
 	private void mtr$onChunkData(CallbackInfo callback) {
 		mtr$railNodeIndex = null;
 		mtr$doorwayRevision = 0;
+		mtr$bridgeSignalIndex = null;
 	}
 }

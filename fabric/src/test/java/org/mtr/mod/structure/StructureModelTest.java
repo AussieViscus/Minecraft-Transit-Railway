@@ -49,7 +49,7 @@ class StructureModelTest {
 					final double z = vertices[i+j+2] + s.anchor.getZ() - 0.5;
 					assertTrue(Double.isFinite(x+y+z));
 					assertTrue(Math.abs(x) <= s.frames[0].width()+0.12);
-					if (s.settings.tunnel() && m == CONCRETE && y < 0) assertTrue(z >= -8.5 && z <= 0.5);
+					if (m == CONCRETE && y < 0 && y >= -1) assertTrue(z >= -8.5 && z <= 0.5);
 					else assertTrue(z > -8.2 && z < 0.2);
 					assertTrue(y >= (s.settings.tunnel() ? -1.00001 : -23) && y < (s.settings.tunnel() ? s.crown()+0.1 : 1.5));
 				}

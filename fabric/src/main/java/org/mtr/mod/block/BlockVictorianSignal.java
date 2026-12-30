@@ -51,6 +51,11 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		return IBlock.getStatePropertySafe(state, EXTENDED);
 	}
 
+	public static boolean poleChanged(BlockState previous, BlockState state) {
+		return isExtended(previous) != isExtended(state) ||
+				IBlock.getStatePropertySafe(previous, SHORT_POLE) != IBlock.getStatePropertySafe(state, SHORT_POLE);
+	}
+
 	@Nullable
 	@Override
 	public BlockState getPlacementState2(ItemPlacementContext context) {
@@ -455,8 +460,11 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			if (!shortPole) return BlockStationColorPole.getStationPoleShape();
 			// Match the rear housing, caution lamp or indicator rim in the baked mount models.
 			if (section == 0) return Block.createCuboidShape(6, 0, 6, 10, 12.58167, 10);
-			final double bottom = hasIndicators() ? 8.85 : hasCaution() ? 0.275 : 6.41833;
-			return Block.createCuboidShape(6, bottom, 6, 10, 16, 10);
+			return Block.createCuboidShape(6, shortPoleBottom(), 6, 10, 16, 10);
+		}
+
+		double shortPoleBottom() {
+			return hasIndicators() ? 8.85 : hasCaution() ? 0.275 : 6.41833;
 		}
 
 		private VoxelShape compactFaceOutline(int rotationStep, double sin, double cos) {

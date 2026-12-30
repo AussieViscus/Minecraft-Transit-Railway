@@ -7,6 +7,7 @@ import org.mtr.mapping.mapper.BlockEntityRenderer;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockStructure;
+import org.mtr.mod.block.BridgeSignalBases;
 import org.mtr.mod.structure.StructureMesh;
 import org.mtr.mod.structure.StructureModel;
 import org.mtr.mod.structure.StructureSpan;
@@ -18,7 +19,16 @@ import java.util.WeakHashMap;
 public final class RenderStructure extends BlockEntityRenderer<BlockStructure.BlockEntity> {
 	private static final Identifier ATLAS = new Identifier(Init.MOD_ID, "textures/block/vr_infrastructure.png");
 	private static final Direction[] NORMALS = {Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN, Direction.SOUTH, Direction.NORTH};
-	private final Map<StructureSpan, StructureMesh[]> cached = new WeakHashMap<>();
+	private final Map<StructureSpan, CachedSpan> cached = new WeakHashMap<>();
+
+	private static final class CachedSpan {
+		final StructureMesh[] levels = new StructureMesh[3];
+		final BridgeSignalBases signals;
+
+		CachedSpan(StructureSpan span) {
+			signals = span.settings.tunnel() ? null : new BridgeSignalBases(span);
+		}
+	}
 
 	public RenderStructure(Argument dispatcher) {
 		super(dispatcher);
@@ -45,7 +55,8 @@ public final class RenderStructure extends BlockEntityRenderer<BlockStructure.Bl
 		final double y = Math.max(0, camera.getYMapped() - centre.y - 10) + Math.min(0, camera.getYMapped() - centre.y + 4);
 		final double d = x*x + y*y + z*z;
 		final int level = d < 48*48 ? 2 : d < 104*104 ? 1 : 0;
-		final StructureMesh[] meshes = cached.computeIfAbsent(span, key -> new StructureMesh[3]);
+		final CachedSpan entry = cached.computeIfAbsent(span, CachedSpan::new);
+		final StructureMesh[] meshes = entry.levels;
 		if (meshes[level] == null) meshes[level] = StructureModel.build(span, level, entity.bankCells());
 		// These spans render outside their anchor block. Avoid sending the
 		// entire line behind the driver to the vertex buffers every frame.
@@ -56,7 +67,12 @@ public final class RenderStructure extends BlockEntityRenderer<BlockStructure.Bl
 		// the bore, independently of the actual pools of light on the track.
 		final int minimum = span.settings.kind == StructureSettings.Kind.METRO ? 192 : 144;
 		final int ambient = span.settings.tunnel() ? (light & 0xFFFF0000) | Math.max(minimum, light & 0xFFFF) : light;
-		queue(meshes[level], entity.getPos2(), ambient);
+		final BlockPos pos = entity.getPos2();
+		queue(meshes[level], pos, ambient);
+		if (entry.signals != null) {
+			final StructureMesh bases = entry.signals.get(entity, span);
+			if (bases != null) queue(bases, pos, ambient);
+		}
 	}
 
 	static void queue(StructureMesh mesh, BlockPos pos, int light) {

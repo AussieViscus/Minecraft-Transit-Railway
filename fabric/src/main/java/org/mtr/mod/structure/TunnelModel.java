@@ -169,11 +169,11 @@ final class TunnelModel extends StructureModel {
 			mesh.box(metro ? RED : RUST, f, x, 1.12, 0, 0.23, 0.53, 0.43);
 		});
 		if (span.frames[0].s == 0) {
-			TunnelApron.build(mesh, span.frames[0], false, settings.start);
+			DeckApron.tunnel(mesh, span.frames[0], false, settings.start);
 			if (settings.start != End.CONTINUE) finish(false, settings.start);
 		}
 		if (span.last().s == span.length) {
-			TunnelApron.build(mesh, span.last(), true, settings.end);
+			DeckApron.tunnel(mesh, span.last(), true, settings.end);
 			if (settings.end != End.CONTINUE) finish(true, settings.end);
 		}
 	}

@@ -14,6 +14,7 @@ import static org.mtr.mod.structure.StructureMesh.rectangle;
 /** Precast segmental boxes and flared crossheads, or riveted plate
  * girders with intercostal bracing and four-leg lattice trestles. */
 final class BridgeModel extends StructureModel {
+	static final double BANK_RECESS = 0.064;
 	private final boolean steel;
 
 	BridgeModel(StructureSpan span, int detail) {
@@ -26,7 +27,7 @@ final class BridgeModel extends StructureModel {
 	static void bank(StructureMesh mesh, Set<Position> cells) {
 		for (Position p : cells) {
 			final boolean covered = cells.contains(p.offset(0, 1, 0));
-			final double y = p.getY() + (covered ? 1 : 0.936);
+			final double y = p.getY() + (covered ? 1 : 1 - BANK_RECESS);
 			final Vector a = new Vector(p.getX(), y, p.getZ()), b = a.add(0, 0, 1);
 			final Vector c = b.add(1, 0, 0), d = a.add(1, 0, 0);
 			if (!covered) mesh.quad(CONCRETE, a, b, c, d);
