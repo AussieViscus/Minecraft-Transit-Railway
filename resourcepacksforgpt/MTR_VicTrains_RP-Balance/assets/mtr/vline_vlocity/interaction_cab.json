@@ -1,0 +1,89 @@
+{
+  "parts": [
+    {
+      "names": [
+        "floors"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "FLOOR"
+    },
+    {
+      "names": [
+        "doorways"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DOORWAY"
+    },
+    {
+      "names": [
+        "destination_displays"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "CURRENT_ROUTE_DESTINATION",
+      "displayColor": "FF9900",
+      "displayColorCjk": "FF9900",
+      "displayDefaultText": "Not in service",
+      "displayOptions": [
+        "SINGLE_LINE"
+      ],
+      "displayXPadding": 0.1,
+      "displayYPadding": 0.05,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "station_displays"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "NEXT_STATION_VLINE",
+      "displayColor": "FF9900",
+      "displayColorCjk": "FF9900",
+      "displayDefaultText": "Not in service",
+      "displayOptions": [
+        "SCROLL_NORMAL"
+      ],
+      "displayXPadding": 0.1,
+      "displayYPadding": 0.05,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "cab_speed"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "CAB_DISPLAY",
+      "displayType": "SPEED_KMH",
+      "displayColor": "E7F4F7",
+      "displayColorCjk": "E7F4F7",
+      "displayOptions": [
+        "SINGLE_LINE"
+      ],
+      "displayXPadding": 0,
+      "displayYPadding": 0,
+      "renderStage": "INTERIOR"
+    }
+  ],
+  "modelYOffset": 0,
+  "gangwayWidth": 1.1825,
+  "gangwayHeight": 2.20375,
+  "gangwayYOffset": 1.330561,
+  "gangwayZOffset": 0.08,
+  "gangwayInnerSideResource": "mtr:melbourne_hcmt/gangway_side.png",
+  "gangwayInnerTopResource": "mtr:melbourne_hcmt/gangway_ceiling.png",
+  "gangwayInnerBottomResource": "mtr:melbourne_hcmt/gangway_floor.png",
+  "gangwayOuterSideResource": "mtr:melbourne_hcmt/gangway_outer.png",
+  "gangwayOuterTopResource": "mtr:melbourne_hcmt/gangway_outer.png",
+  "gangwayOuterBottomResource": "mtr:melbourne_hcmt/gangway_outer.png"
+}

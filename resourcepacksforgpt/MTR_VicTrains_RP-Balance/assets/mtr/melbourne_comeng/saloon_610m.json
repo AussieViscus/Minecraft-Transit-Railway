@@ -1,0 +1,43 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "saloon",
+        "carriage_610M",
+        "cab"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "shell"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "illuminated"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "LIGHT"
+    },
+    {
+      "names": [
+        "glass"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT"
+    }
+  ]
+}

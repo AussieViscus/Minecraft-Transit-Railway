@@ -1,0 +1,46 @@
+{
+  "positionDefinitions": [
+    {
+      "name": "pose",
+      "positions": [
+        {}
+      ]
+    },
+    {
+      "name": "fixed",
+      "positions": [
+        {}
+      ]
+    },
+    {
+      "name": "needle",
+      "positions": [
+        {
+          "x": -0.944,
+          "y": -41.19648,
+          "z": -194.416
+        }
+      ]
+    },
+    {
+      "name": "emergency_button",
+      "positions": [
+        {
+          "x": 1.888,
+          "y": -38.41248,
+          "z": -188.72
+        }
+      ]
+    },
+    {
+      "name": "power_brake_lever",
+      "positions": [
+        {
+          "x": -8.944,
+          "y": -37.42048,
+          "z": -189.936
+        }
+      ]
+    }
+  ]
+}

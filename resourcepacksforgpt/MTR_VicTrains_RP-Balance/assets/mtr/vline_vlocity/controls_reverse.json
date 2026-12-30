@@ -1,0 +1,24 @@
+{
+  "positionDefinitions": [
+    {
+      "name": "power_brake_lever",
+      "positionsFlipped": [
+        {
+          "x": -9.116,
+          "y": -34.822452,
+          "z": -169.92
+        }
+      ]
+    },
+    {
+      "name": "emergency_button",
+      "positionsFlipped": [
+        {
+          "x": 8.428,
+          "y": -34.719252,
+          "z": -171.2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,229 @@
+{
+  "parts": [
+    {
+      "names": [
+        "seats"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "door_left_a"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.3,
+      "doorZMultiplier": -17.6
+    },
+    {
+      "names": [
+        "door_left_b"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.3,
+      "doorZMultiplier": 17.6
+    },
+    {
+      "names": [
+        "door_right_a"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.3,
+      "doorZMultiplier": -17.6
+    },
+    {
+      "names": [
+        "door_right_b"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.3,
+      "doorZMultiplier": 17.6
+    },
+    {
+      "names": [
+        "body"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "body_detail"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "interior"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "saloon_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "LIGHT"
+    },
+    {
+      "names": [
+        "head_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT",
+      "condition": "ON_ROUTE_BACKWARDS"
+    },
+    {
+      "names": [
+        "tail_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT",
+      "condition": "ON_ROUTE_FORWARDS"
+    },
+    {
+      "names": [
+        "window_door_left_a"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.3,
+      "doorZMultiplier": -17.6
+    },
+    {
+      "names": [
+        "window_door_left_b"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": 1.3,
+      "doorZMultiplier": 17.6
+    },
+    {
+      "names": [
+        "window_door_right_a"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.3,
+      "doorZMultiplier": -17.6
+    },
+    {
+      "names": [
+        "window_door_right_b"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT",
+      "doorAnimationType": "PLUG_SLOW",
+      "doorXMultiplier": -1.3,
+      "doorZMultiplier": 17.6
+    },
+    {
+      "names": [
+        "glass"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "interior_cab_console"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "interior_cab_desk"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "interior_cab_lining"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "interior_pid_1"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "interior_pid_mount_1"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "destination_board_backings"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    }
+  ],
+  "modelYOffset": 0
+}

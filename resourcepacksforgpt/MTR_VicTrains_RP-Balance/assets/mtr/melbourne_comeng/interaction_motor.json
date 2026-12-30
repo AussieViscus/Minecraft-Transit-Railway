@@ -1,0 +1,94 @@
+{
+  "parts": [
+    {
+      "names": [
+        "floors"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "FLOOR"
+    },
+    {
+      "names": [
+        "doorways"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DOORWAY"
+    },
+    {
+      "names": [
+        "cab_floor"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "FLOOR"
+    },
+    {
+      "names": [
+        "cab_speed"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "CAB_DISPLAY",
+      "displayType": "SPEED_KMH",
+      "displayColor": "E5EECB",
+      "displayColorCjk": "E5EECB",
+      "displayOptions": [
+        "SINGLE_LINE"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "saloon_pid"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "NEXT_STATION",
+      "displayColor": "F7F9FF",
+      "displayColorCjk": "F7F9FF",
+      "condition": "NORMAL",
+      "displayDefaultText": "Welcome to Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "METRO_COMENG"
+      ]
+    },
+    {
+      "names": [
+        "end_pid"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "DESTINATION",
+      "displayColor": "FFB24C",
+      "displayColorCjk": "FFB24C",
+      "condition": "OUTER_CAR",
+      "displayDefaultText": "Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "METRO_COMENG"
+      ]
+    }
+  ],
+  "modelYOffset": 0,
+  "gangwayWidth": 0.872,
+  "gangwayHeight": 1.949,
+  "gangwayYOffset": 1.40878,
+  "gangwayZOffset": 0.307,
+  "gangwayInnerSideResource": "mtr:melbourne_comeng/gangway_side.png",
+  "gangwayOuterSideResource": "mtr:melbourne_comeng/gangway_outer.png",
+  "gangwayInnerTopResource": "mtr:melbourne_comeng/gangway_ceiling.png",
+  "gangwayOuterTopResource": "mtr:melbourne_comeng/gangway_outer.png",
+  "gangwayInnerBottomResource": "mtr:melbourne_comeng/gangway_floor.png",
+  "gangwayOuterBottomResource": "mtr:melbourne_comeng/gangway_outer.png"
+}

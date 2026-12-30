@@ -1,0 +1,51 @@
+{
+  "parts": [
+    {
+      "names": [
+        "floors"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "FLOOR"
+    },
+    {
+      "names": [
+        "doorways"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DOORWAY"
+    },
+    {
+      "names": [
+        "saloon_pid"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "NEXT_STATION",
+      "displayColor": "FFB24C",
+      "displayColorCjk": "FFB24C",
+      "condition": "NORMAL",
+      "displayDefaultText": "Welcome to Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "METRO_XTRAPOLIS_100"
+      ]
+    }
+  ],
+  "modelYOffset": 0,
+  "gangwayWidth": 1.142,
+  "gangwayHeight": 1.963,
+  "gangwayYOffset": 1.44378,
+  "gangwayZOffset": 0.307,
+  "gangwayInnerSideResource": "mtr:melbourne_xtrapolis/gangway_side.png",
+  "gangwayOuterSideResource": "mtr:melbourne_xtrapolis/gangway_outer.png",
+  "gangwayInnerTopResource": "mtr:melbourne_xtrapolis/gangway_ceiling.png",
+  "gangwayOuterTopResource": "mtr:melbourne_xtrapolis/gangway_outer.png",
+  "gangwayInnerBottomResource": "mtr:melbourne_xtrapolis/gangway_floor.png",
+  "gangwayOuterBottomResource": "mtr:melbourne_xtrapolis/gangway_outer.png"
+}

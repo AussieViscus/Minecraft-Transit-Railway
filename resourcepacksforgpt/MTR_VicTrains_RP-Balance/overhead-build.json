@@ -1,0 +1,8 @@
+{
+  "base": "f64c1adf702861e2187793411de60534d4430712815447958220da9517855a22",
+  "hcmt": {
+    "side_lcd": "HCMT_TRIP",
+    "saloon_station": "HCMT_CEILING"
+  },
+  "collectorY": 5.268263
+}

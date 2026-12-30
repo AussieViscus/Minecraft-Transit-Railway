@@ -1,0 +1,51 @@
+{
+  "parts": [
+    {
+      "names": [
+        "floors"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "FLOOR"
+    },
+    {
+      "names": [
+        "doorways"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DOORWAY"
+    },
+    {
+      "names": [
+        "saloon_pid"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "NEXT_STATION",
+      "displayColor": "F7F9FF",
+      "displayColorCjk": "F7F9FF",
+      "condition": "NORMAL",
+      "displayDefaultText": "Welcome to Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "METRO_SIEMENS"
+      ]
+    }
+  ],
+  "modelYOffset": 0,
+  "gangwayWidth": 1.3,
+  "gangwayHeight": 1.937,
+  "gangwayYOffset": 1.48878,
+  "gangwayZOffset": 0.307,
+  "gangwayInnerSideResource": "mtr:melbourne_siemens/gangway_side.png",
+  "gangwayOuterSideResource": "mtr:melbourne_siemens/gangway_outer.png",
+  "gangwayInnerTopResource": "mtr:melbourne_siemens/gangway_ceiling.png",
+  "gangwayOuterTopResource": "mtr:melbourne_siemens/gangway_outer.png",
+  "gangwayInnerBottomResource": "mtr:melbourne_siemens/gangway_floor.png",
+  "gangwayOuterBottomResource": "mtr:melbourne_siemens/gangway_outer.png"
+}

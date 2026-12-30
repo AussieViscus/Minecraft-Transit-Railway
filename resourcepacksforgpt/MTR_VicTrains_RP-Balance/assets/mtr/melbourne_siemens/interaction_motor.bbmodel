@@ -1,0 +1,394 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "modded_entity",
+    "box_uv": true
+  },
+  "name": "siemens_motor",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "aisle",
+      "uuid": "52243260-53f9-53f3-a4d8-bae9c11a6e69",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -6.672,
+        23.82048,
+        -154.48
+      ],
+      "to": [
+        6.672,
+        23.82048,
+        187.28
+      ]
+    },
+    {
+      "name": "gangway -1",
+      "uuid": "9b4e1c5c-d47e-5d20-b892-921f85fb61e5",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -10.4,
+        23.82048,
+        178.4
+      ],
+      "to": [
+        10.4,
+        23.82048,
+        192.0
+      ]
+    },
+    {
+      "name": "vestibule 0",
+      "uuid": "6378c7dc-27a5-581a-abd1-9b2dc5c0b33c",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        23.82048,
+        76.464
+      ],
+      "to": [
+        21.696,
+        23.82048,
+        109.808
+      ]
+    },
+    {
+      "name": "platform 0 side -1",
+      "uuid": "eaf8b8f3-d5b0-5556-8f12-7fe0456b2600",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        23.82048,
+        77.808
+      ],
+      "to": [
+        31.0,
+        23.82048,
+        108.464
+      ]
+    },
+    {
+      "name": "platform 0 side 1",
+      "uuid": "55dd7121-1bdf-533b-9a6f-597a97d1c16d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        23.82048,
+        77.808
+      ],
+      "to": [
+        -21.0,
+        23.82048,
+        108.464
+      ]
+    },
+    {
+      "name": "vestibule 1",
+      "uuid": "e7810a80-ec27-55f9-ba75-05f0f2ed56a2",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        23.82048,
+        -109.904
+      ],
+      "to": [
+        21.696,
+        23.82048,
+        -76.56
+      ]
+    },
+    {
+      "name": "platform 1 side -1",
+      "uuid": "82ebff8a-c225-5734-a46a-06d4f17495b4",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        23.82048,
+        -108.56
+      ],
+      "to": [
+        31.0,
+        23.82048,
+        -77.904
+      ]
+    },
+    {
+      "name": "platform 1 side 1",
+      "uuid": "1b7398fa-8794-5a14-93be-8a01ac5753cd",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        23.82048,
+        -108.56
+      ],
+      "to": [
+        -21.0,
+        23.82048,
+        -77.904
+      ]
+    },
+    {
+      "name": "passenger information 0",
+      "uuid": "138cf27e-9b94-5acb-aeba-605b3751d6bf",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -11.0,
+        56.51648,
+        183.104
+      ],
+      "to": [
+        11.0,
+        58.51648,
+        183.104
+      ],
+      "origin": [
+        0,
+        57.51648,
+        183.104
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "passenger information 1",
+      "uuid": "040b442e-406c-530b-b6a6-8a0aebce4d15",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -11.0,
+        56.51648,
+        -150.928
+      ],
+      "to": [
+        11.0,
+        58.51648,
+        -150.928
+      ],
+      "origin": [
+        0,
+        57.51648,
+        -150.928
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ]
+    },
+    {
+      "name": "accessible space",
+      "uuid": "b4988c55-f7b5-5412-bc64-3542a5c9823e",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -16.032,
+        23.82048,
+        -150.064
+      ],
+      "to": [
+        16.032,
+        23.82048,
+        -113.264
+      ]
+    },
+    {
+      "name": "cab threshold",
+      "uuid": "227281e8-780e-5de1-b8b9-e1b675c2f878",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -5.904,
+        23.82048,
+        -167.136
+      ],
+      "to": [
+        5.904,
+        23.82048,
+        -145.52
+      ]
+    },
+    {
+      "name": "driving compartment",
+      "uuid": "6d8b22c0-e249-50ba-ad45-12bc1f3055e3",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -19.984,
+        23.82048,
+        -173.856
+      ],
+      "to": [
+        19.984,
+        23.82048,
+        -155.92
+      ]
+    },
+    {
+      "name": "driving position",
+      "uuid": "2c29ee96-e116-5725-a42e-3b6ad6ec1982",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -10.912,
+        23.82048,
+        -175.408
+      ],
+      "to": [
+        -0.48,
+        23.82048,
+        -163.152
+      ]
+    },
+    {
+      "name": "cab destination",
+      "uuid": "4b22c2b5-c620-5e27-934f-63f13ffaf0b6",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -10.5,
+        53.77648,
+        -188.2508652
+      ],
+      "to": [
+        10.5,
+        56.77648,
+        -188.2508652
+      ],
+      "origin": [
+        0,
+        55.27648,
+        -188.2508652
+      ],
+      "rotation": [
+        2.1687012,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "digital speed",
+      "uuid": "95c06afc-c685-5f24-824d-7254cd488d88",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -6.092,
+        38.71248,
+        -181.264
+      ],
+      "to": [
+        -3.092,
+        39.71248,
+        -181.264
+      ],
+      "origin": [
+        -4.592,
+        39.21248,
+        -181.264
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ]
+    }
+  ],
+  "outliner": [
+    {
+      "name": "floors",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "9de3d043-5fdd-5f33-8967-18258f916271",
+      "children": [
+        "52243260-53f9-53f3-a4d8-bae9c11a6e69",
+        "9b4e1c5c-d47e-5d20-b892-921f85fb61e5",
+        "6378c7dc-27a5-581a-abd1-9b2dc5c0b33c",
+        "e7810a80-ec27-55f9-ba75-05f0f2ed56a2",
+        "b4988c55-f7b5-5412-bc64-3542a5c9823e"
+      ]
+    },
+    {
+      "name": "doorways",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "f56e87fc-ba52-58f8-8e07-04b4a323eec2",
+      "children": [
+        "eaf8b8f3-d5b0-5556-8f12-7fe0456b2600",
+        "55dd7121-1bdf-533b-9a6f-597a97d1c16d",
+        "82ebff8a-c225-5734-a46a-06d4f17495b4",
+        "1b7398fa-8794-5a14-93be-8a01ac5753cd"
+      ]
+    },
+    {
+      "name": "saloon_pid",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "2b359765-e505-5b05-92ce-20e73301230a",
+      "children": [
+        "138cf27e-9b94-5acb-aeba-605b3751d6bf",
+        "040b442e-406c-530b-b6a6-8a0aebce4d15"
+      ]
+    },
+    {
+      "name": "cab_floor",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "0970f49f-bbbb-5362-b88d-76d25eba5831",
+      "children": [
+        "227281e8-780e-5de1-b8b9-e1b675c2f878",
+        "6d8b22c0-e249-50ba-ad45-12bc1f3055e3",
+        "2c29ee96-e116-5725-a42e-3b6ad6ec1982"
+      ]
+    },
+    {
+      "name": "end_pid",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "0c5caca8-c97a-5cb6-baab-196eeeb487ef",
+      "children": [
+        "4b22c2b5-c620-5e27-934f-63f13ffaf0b6"
+      ]
+    },
+    {
+      "name": "cab_speed",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "9fb9cf25-52ea-593d-b161-5aa5339bd4f3",
+      "children": [
+        "95c06afc-c685-5f24-824d-7254cd488d88"
+      ]
+    }
+  ]
+}

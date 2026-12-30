@@ -1,0 +1,307 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "modded_entity",
+    "box_uv": true
+  },
+  "name": "comeng_trailer",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "aisle",
+      "uuid": "4a90aee4-a603-585e-93a7-6ef6ee848db9",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -1.792,
+        22.54048,
+        -187.28
+      ],
+      "to": [
+        8.256,
+        22.54048,
+        187.28
+      ]
+    },
+    {
+      "name": "gangway -1",
+      "uuid": "65b8c4cb-6f9a-539f-9446-4eb80939c7ca",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -6.976,
+        22.54048,
+        178.4
+      ],
+      "to": [
+        6.976,
+        22.54048,
+        192.0
+      ]
+    },
+    {
+      "name": "gangway 1",
+      "uuid": "3fe0c2c4-8a42-5cc3-88a0-835f76afcef6",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -6.976,
+        22.54048,
+        -192.0
+      ],
+      "to": [
+        6.976,
+        22.54048,
+        -178.4
+      ]
+    },
+    {
+      "name": "vestibule 0",
+      "uuid": "1a1554ac-ef57-536a-ac2f-99c385e9bc5f",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        22.54048,
+        109.232
+      ],
+      "to": [
+        21.696,
+        22.54048,
+        134.576
+      ]
+    },
+    {
+      "name": "platform 0 side -1",
+      "uuid": "21a3a1be-0411-5272-9431-2a0374461d1b",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        22.54048,
+        110.576
+      ],
+      "to": [
+        31.0,
+        22.54048,
+        133.232
+      ]
+    },
+    {
+      "name": "platform 0 side 1",
+      "uuid": "28b685ad-94a1-559f-949f-36f7b12bfef7",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        22.54048,
+        110.576
+      ],
+      "to": [
+        -21.0,
+        22.54048,
+        133.232
+      ]
+    },
+    {
+      "name": "vestibule 1",
+      "uuid": "95828eba-514e-503a-a52e-d788ec56afbd",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        22.54048,
+        -12.688
+      ],
+      "to": [
+        21.696,
+        22.54048,
+        12.656
+      ]
+    },
+    {
+      "name": "platform 1 side -1",
+      "uuid": "5723493b-4362-5e66-97af-48297f3e5cb3",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        22.54048,
+        -11.344
+      ],
+      "to": [
+        31.0,
+        22.54048,
+        11.312
+      ]
+    },
+    {
+      "name": "platform 1 side 1",
+      "uuid": "9020996f-b3da-5c16-aa53-da254d19733d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        22.54048,
+        -11.344
+      ],
+      "to": [
+        -21.0,
+        22.54048,
+        11.312
+      ]
+    },
+    {
+      "name": "vestibule 2",
+      "uuid": "aecc0f9f-1663-592b-9317-95a51fa49fb4",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        22.54048,
+        -134.608
+      ],
+      "to": [
+        21.696,
+        22.54048,
+        -109.264
+      ]
+    },
+    {
+      "name": "platform 2 side -1",
+      "uuid": "d26e7b37-14dc-5947-873d-6f20433878c0",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        22.54048,
+        -133.264
+      ],
+      "to": [
+        31.0,
+        22.54048,
+        -110.608
+      ]
+    },
+    {
+      "name": "platform 2 side 1",
+      "uuid": "2a2cb5ad-037f-5299-89e5-fa7bb6a0982f",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        22.54048,
+        -133.264
+      ],
+      "to": [
+        -21.0,
+        22.54048,
+        -110.608
+      ]
+    },
+    {
+      "name": "passenger information 0",
+      "uuid": "91af3f89-323c-52b2-b7b8-2f272da3f07d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -13.0,
+        55.31648,
+        183.104
+      ],
+      "to": [
+        13.0,
+        57.31648,
+        183.104
+      ],
+      "origin": [
+        0,
+        56.31648,
+        183.104
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "passenger information 1",
+      "uuid": "f0367b85-e8ea-5ef8-b29b-89e88ed87763",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -13.0,
+        55.31648,
+        -182.704
+      ],
+      "to": [
+        13.0,
+        57.31648,
+        -182.704
+      ],
+      "origin": [
+        0,
+        56.31648,
+        -182.704
+      ],
+      "rotation": [
+        0,
+        180,
+        0
+      ]
+    }
+  ],
+  "outliner": [
+    {
+      "name": "floors",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "2ed8f23a-0be7-5847-aa68-f0bd771213e8",
+      "children": [
+        "4a90aee4-a603-585e-93a7-6ef6ee848db9",
+        "65b8c4cb-6f9a-539f-9446-4eb80939c7ca",
+        "3fe0c2c4-8a42-5cc3-88a0-835f76afcef6",
+        "1a1554ac-ef57-536a-ac2f-99c385e9bc5f",
+        "95828eba-514e-503a-a52e-d788ec56afbd",
+        "aecc0f9f-1663-592b-9317-95a51fa49fb4"
+      ]
+    },
+    {
+      "name": "doorways",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "e22a992f-4043-548a-8224-d5888c36f25f",
+      "children": [
+        "21a3a1be-0411-5272-9431-2a0374461d1b",
+        "28b685ad-94a1-559f-949f-36f7b12bfef7",
+        "5723493b-4362-5e66-97af-48297f3e5cb3",
+        "9020996f-b3da-5c16-aa53-da254d19733d",
+        "d26e7b37-14dc-5947-873d-6f20433878c0",
+        "2a2cb5ad-037f-5299-89e5-fa7bb6a0982f"
+      ]
+    },
+    {
+      "name": "saloon_pid",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "3546ea19-b731-5a2e-81e7-9cb5258efd8a",
+      "children": [
+        "91af3f89-323c-52b2-b7b8-2f272da3f07d",
+        "f0367b85-e8ea-5ef8-b29b-89e88ed87763"
+      ]
+    }
+  ]
+}

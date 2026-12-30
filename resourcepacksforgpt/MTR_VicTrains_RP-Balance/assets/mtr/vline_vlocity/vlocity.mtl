@@ -1,0 +1,119 @@
+newmtl exterior
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd exterior.png
+
+newmtl exterior_middle
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd exterior_middle.png
+
+newmtl interior
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd interior.png
+
+newmtl interior_middle
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd interior_middle.png
+
+newmtl cab_charcoal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_charcoal.png
+
+newmtl cab_rubber
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_rubber.png
+
+newmtl cab_silver
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_silver.png
+
+newmtl cab_blue
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_blue.png
+
+newmtl cab_red
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_red.png
+
+newmtl cab_green
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_green.png
+
+newmtl cab_amber
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_amber.png
+
+newmtl cab_desk_grey
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_desk_grey.png
+
+newmtl cab_desk_edge
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_desk_edge.png
+
+newmtl cab_desk_base
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_desk_base.png
+
+newmtl glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd glass.png
+
+newmtl black
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd black.png
+
+newmtl head_light
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd head_light.png
+
+newmtl tail_light
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd tail_light.png
+
+newmtl saloon_light
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon_light.png
+
+newmtl cab_panel
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_panel.png

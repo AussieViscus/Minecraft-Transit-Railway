@@ -1,0 +1,341 @@
+{
+  "parts": [
+    {
+      "names": [
+        "shell",
+        "number_798M"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "lining"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "head_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "condition": "LEADING_CAB",
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "tail_lights"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "condition": "TRAILING_CAB",
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "leaf_n0_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "leaf_n0_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "leaf_n1_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "leaf_n1_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "leaf_p0_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "leaf_p0_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "leaf_p1_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "leaf_p1_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_n0_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_n0_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_n1_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_n1_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_p0_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_p0_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_p1_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "in_leaf_p1_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "glass_leaf_n0_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass_leaf_n0_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass_leaf_n1_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass_leaf_n1_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": -2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass_leaf_p0_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass_leaf_p0_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass_leaf_p1_n"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": 15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass_leaf_p1_p"
+      ],
+      "positionDefinitions": [
+        "fixed"
+      ],
+      "doorAnimationType": "PLUG_FAST",
+      "doorXMultiplier": 2.27,
+      "doorZMultiplier": -15.456,
+      "renderStage": "ALWAYS_ON_LIGHT"
+    },
+    {
+      "names": [
+        "glass"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT"
+    }
+  ],
+  "modelYOffset": 0
+}

@@ -1,0 +1,45 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "needle"
+      ],
+      "positionDefinitions": [
+        "needle"
+      ],
+      "cabControl": "SPEEDOMETER_160",
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "emergency_button"
+      ],
+      "positionDefinitions": [
+        "emergency_button"
+      ],
+      "cabControl": "EMERGENCY_BRAKE_BUTTON",
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "power_handle"
+      ],
+      "positionDefinitions": [
+        "power_handle"
+      ],
+      "cabControl": "COMENG_POWER_HANDLE",
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "brake_handle"
+      ],
+      "positionDefinitions": [
+        "brake_handle"
+      ],
+      "cabControl": "COMENG_BRAKE_HANDLE",
+      "renderStage": "INTERIOR"
+    }
+  ]
+}

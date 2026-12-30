@@ -1,0 +1,68 @@
+{
+  "sourceSha256": "c4b0769836f86eb7b805b9a664f386de8049afe296556f21b4b3f9d2ddf2fb3e",
+  "generator": "tools/victrains/build_metro.py",
+  "verticalOffset": 0.25878,
+  "treadBand": [
+    0.68526295,
+    0.806757273
+  ],
+  "formations": {
+    "siemens": {
+      "cars": [
+        "798M",
+        "2549T",
+        "797M"
+      ],
+      "cabDisplay": "METRO_SIEMENS",
+      "wheelbase": 2.6,
+      "seats": [
+        68,
+        80,
+        68
+      ],
+      "lengths": [
+        24.0,
+        24.0,
+        24.0
+      ]
+    },
+    "comeng": {
+      "cars": [
+        "610M",
+        "1155T",
+        "609M"
+      ],
+      "cabDisplay": "METRO_COMENG",
+      "wheelbase": 2.5,
+      "seats": [
+        66,
+        78,
+        66
+      ],
+      "lengths": [
+        24.0,
+        24.0,
+        24.0
+      ]
+    },
+    "xtrapolis": {
+      "cars": [
+        "178M",
+        "1389T",
+        "177M"
+      ],
+      "cabDisplay": "METRO_XTRAPOLIS_100",
+      "wheelbase": 2.2,
+      "seats": [
+        68,
+        80,
+        68
+      ],
+      "lengths": [
+        24.0,
+        23.0,
+        24.0
+      ]
+    }
+  }
+}

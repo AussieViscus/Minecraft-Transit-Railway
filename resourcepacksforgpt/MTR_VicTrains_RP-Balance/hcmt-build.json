@@ -1,0 +1,17 @@
+{
+  "sourceSha256": "f499386eb56122d1b46c7174d4c018198146f718655040579390945dc0c6cc70",
+  "generator": "tools/victrains/build_hcmt.py",
+  "formation": [
+    "9001",
+    "9101",
+    "9201",
+    "9301",
+    "9701",
+    "9801",
+    "9901"
+  ],
+  "verticalOffset": 0.25878,
+  "wheelSpacingChanged": false,
+  "cabDisplay": "DESTINATION + ALTERNATE_ROUTE_TEXT",
+  "sideDisplay": "DESTINATION + ROUTE_TERMINUS"
+}

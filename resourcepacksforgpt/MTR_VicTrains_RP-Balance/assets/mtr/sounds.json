@@ -1,0 +1,682 @@
+{
+  "dm90_airhigh": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/airhigh",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_airzero": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/airzero",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_doorcls": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/doorcls",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_dooropn": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/dooropn",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_loop": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/loop",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_motor0": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/motor0",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_motor1": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/motor1",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_point": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/point",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_rub": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/rub",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "dm90_run": {
+    "sounds": [
+      {
+        "name": "mtr:dm90/run",
+        "attenuation_distance": 64
+      }
+    ]
+  },
+  "victrains_xtrap100_idle": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/idle",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_xtrap100_track": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/track",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_wind": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/wind",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_shoe": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/shoe",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_gear": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/gear",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_async": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/async",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_rise": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/rise",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_sync": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/sync",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_fast": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/fast",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_xtrap100_dooropn": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/dooropn",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_xtrap100_doorcls": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/doorcls",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_xtrap100_start": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/start",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_xtrap100_stop": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/stop",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_xtrap100_apply": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/apply",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_siemens_idle": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/idle",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_siemens_track": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/track",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_siemens_wind": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/wind",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_siemens_shoe": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/shoe",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_siemens_gear": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/gear",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_siemens_async": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/async",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_siemens_sync": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/sync",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_siemens_fast": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/fast",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_siemens_dooropn": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/dooropn",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_siemens_doorcls": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/doorcls",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_siemens_start": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/start",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_siemens_stop": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/stop",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_siemens_apply": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/apply",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_comeng_idle": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/idle",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_comeng_track": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/track",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_comeng_wind": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/wind",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_comeng_shoe": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/shoe",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_comeng_gear": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/gear",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_comeng_traction_dc": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/traction_dc",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_comeng_brake_dc": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/brake_dc",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_comeng_field": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/field",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_comeng_dooropn": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/dooropn",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_comeng_doorcls": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/doorcls",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_comeng_start": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/start",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_comeng_stop": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/stop",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_comeng_apply": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/apply",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_hcmt_idle": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/idle",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_hcmt_track": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/track",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_wind": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/wind",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_shoe": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/shoe",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_gear": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/gear",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_async": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/async",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_scramble": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/scramble",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_sideband": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/sideband",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_sync": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/sync",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_fast": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/fast",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_hold": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/hold",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_async_up": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/async_up",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_async_down": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/async_down",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_pulse9": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/pulse9",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_pulse5": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/pulse5",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_hcmt_dooropn": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/dooropn",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_hcmt_doorcls": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/doorcls",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_hcmt_start": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/start",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_hcmt_stop": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/stop",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_hcmt_apply": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/apply",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_vlocity_idle": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/idle",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_vlocity_track": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/track",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_wind": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/wind",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_shoe": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/shoe",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_idle_diesel": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/idle_diesel",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_converter": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/converter",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_diesel": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/diesel",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_overrun": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/overrun",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_turbo": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/turbo",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_retarder": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/retarder",
+        "attenuation_distance": 40
+      }
+    ]
+  },
+  "victrains_vlocity_dooropn": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/dooropn",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_vlocity_doorcls": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/doorcls",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_vlocity_start": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/start",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_vlocity_stop": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/stop",
+        "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_vlocity_apply": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/apply",
+        "attenuation_distance": 32
+      }
+    ]
+  }
+}

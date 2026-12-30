@@ -1,0 +1,12 @@
+newmtl hardware
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+map_Kd gear.png
+
+newmtl detail
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd detail.png

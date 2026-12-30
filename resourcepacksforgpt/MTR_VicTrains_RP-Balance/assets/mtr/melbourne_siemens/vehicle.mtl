@@ -1,0 +1,66 @@
+newmtl decals
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd decals.png
+
+newmtl deck_motor
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd deck_motor.png
+
+newmtl deck_trailer
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd deck_trailer.png
+
+newmtl desk
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd desk.png
+
+newmtl detail
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd detail.png
+
+newmtl front
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd front.png
+
+newmtl glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd glass.png
+
+newmtl skin_motor
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd skin_motor.png
+
+newmtl skin_trailer
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd skin_trailer.png
+
+newmtl trim
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd trim.png
+
+newmtl vinyl
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd vinyl.png
+

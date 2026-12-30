@@ -1,0 +1,11 @@
+{
+  "base": "0e054b35a2b659b38a0d7dbe8a9d5e06e763fa0cc542147fe57dc7dd0332a965",
+  "profiles": {
+    "mtr_custom_train_melbourne_xtrapolis_": "xtrap100",
+    "mtr_custom_train_melbourne_comeng_": "comeng",
+    "mtr_custom_train_melbourne_siemens_": "siemens",
+    "melbourne_hcmt_": "hcmt",
+    "vline_vlocity_": "vlocity"
+  },
+  "sampleRate": 48000
+}

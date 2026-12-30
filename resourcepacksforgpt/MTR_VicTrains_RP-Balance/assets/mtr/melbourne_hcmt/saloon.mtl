@@ -1,0 +1,53 @@
+newmtl saloon
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon.png
+
+newmtl saloon_floor_tc
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon_floor_tc.png
+
+newmtl saloon_floor_dmp
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon_floor_dmp.png
+
+newmtl saloon_floor_mid
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon_floor_mid.png
+
+newmtl glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd glass.png
+
+newmtl detail
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd detail.png
+
+newmtl signs
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd signs.png
+
+newmtl saloon_floor_dt
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon_floor_dt.png
+
+newmtl cab_desk
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd cab_desk.png

@@ -1,0 +1,41 @@
+{
+  "parts": [
+    {
+      "names": [
+        "saloon"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "pid_screen"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "LIGHT"
+    },
+    {
+      "names": [
+        "screen_glass"
+      ],
+      "renderStage": "ALWAYS_ON_LIGHT",
+      "positionDefinitions": [
+        "pose"
+      ]
+    },
+    {
+      "names": [
+        "luminaires"
+      ],
+      "renderStage": "LIGHT",
+      "positionDefinitions": [
+        "pose"
+      ]
+    }
+  ],
+  "modelYOffset": 0
+}
