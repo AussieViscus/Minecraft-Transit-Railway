@@ -5,6 +5,7 @@ import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
 import org.mtr.mod.Items;
+import org.mtr.mod.block.BlockMetroScreen;
 import org.mtr.mod.block.BlockPSDAPGDoorBase;
 import org.mtr.mod.block.PlatformHelper;
 import org.mtr.mod.client.DoorwayChunk;
@@ -35,6 +36,7 @@ public class RenderVehicleHelper {
 				for (double checkZ = bounds.minZ; checkZ <= bounds.maxZ; checkZ++) {
 					final BlockPos pos = Init.newBlockPos(checkX, checkY, checkZ);
 					final byte type = classify(clientWorld, pos);
+					if (type == DoorwayCache.METRO_SCREEN) return false;
 					if (type == DoorwayCache.GATE) {
 						updateGate(clientWorld, pos, doorValue);
 					}
@@ -90,9 +92,23 @@ public class RenderVehicleHelper {
 		}
 	}
 
+	/** The broad platform scan also sees the edge underneath a screen.
+	 * Require the actual transformed HCMT doorway to line up with a moving
+	 * pair, on the correct side of the track and at the correct sill height. */
+	static boolean metroDoor(ClientWorld world, Box doorway, PositionAndRotation pose, double opening) {
+		final Vector3d point = pose.transformForwards(new Vector3d((doorway.getMinXMapped() + doorway.getMaxXMapped()) / 2,
+				doorway.getMaxYMapped(), (doorway.getMinZMapped() + doorway.getMaxZMapped()) / 2));
+		final BlockMetroScreen.DoorEntity entity = BlockMetroScreen.match(new World(world.data), pose.position.x, pose.position.z,
+				point.getXMapped(), point.getYMapped(), point.getZMapped());
+		if (entity == null) return false;
+		entity.follow(opening);
+		return true;
+	}
+
 	private static byte classify(ClientWorld world, BlockPos pos) {
 		final BlockState state = world.getBlockState(pos);
 		final Block block = state.getBlock();
+		if (block.data instanceof BlockMetroScreen) return DoorwayCache.METRO_SCREEN;
 		if (block.data instanceof PlatformHelper) {
 			return DoorwayCache.PLATFORM;
 		}

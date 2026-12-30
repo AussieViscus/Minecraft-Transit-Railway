@@ -1,0 +1,144 @@
+{
+	"parent": "block/block",
+	"textures": {
+		"particle": "mtr:block/vr_metro_header"
+	},
+	"elements": [
+		{
+			"from": [
+				0,
+				-0.96,
+				3.5
+			],
+			"to": [
+				16,
+				16,
+				7.4
+			],
+			"faces": {
+				"north": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"east": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"south": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"west": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"up": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				},
+				"down": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						16
+					]
+				}
+			}
+		},
+		{
+			"from": [
+				0,
+				16,
+				4
+			],
+			"to": [
+				16,
+				25.92,
+				7
+			],
+			"faces": {
+				"north": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						11
+					]
+				},
+				"east": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						11
+					]
+				},
+				"south": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						11
+					]
+				},
+				"west": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						11
+					]
+				},
+				"up": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						11
+					]
+				},
+				"down": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						16,
+						11
+					]
+				}
+			}
+		}
+	]
+}

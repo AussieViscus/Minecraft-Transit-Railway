@@ -216,7 +216,7 @@ public final class StructureConstruction {
 		final Object block = state.getBlock().data;
 		return block instanceof BlockNode || block instanceof BlockOverhead || block instanceof BlockOverheadSection ||
 				block instanceof BlockSignalBase || block instanceof BlockVictorianSignalExtension || block instanceof BlockVictorianPlatform ||
-				block instanceof PlatformHelper || state.isOf(org.mtr.mod.Blocks.SIGNAL_POLE.get());
+				block instanceof BlockMetroScreen || block instanceof PlatformHelper || state.isOf(org.mtr.mod.Blocks.SIGNAL_POLE.get());
 	}
 
 	@Nullable

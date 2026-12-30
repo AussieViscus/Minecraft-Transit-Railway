@@ -5,13 +5,7 @@
 ## Install
 
 1. Close Minecraft. Keep the previous mod and pack for comparison.
-2. Replace the MTR JAR in the instance's `mods` folder with **one** matching file. On Quilt 0.29.1 with Minecraft 1.20.1, choose **Fabric 1.20.1**. Keep the other loader dependencies.
-
-   | Minecraft | Fabric | Forge |
-   | --- | --- | --- |
-   | 1.20.1 | [Fabric 1.20.1](../../build/release/VicTrains-Yard/MTR-fabric-4.0.5+1.20.1-yard.jar) | [Forge 1.20.1](../../build/release/VicTrains-Yard/MTR-forge-4.0.5+1.20.1-yard.jar) |
-   | 1.20.4 | [Fabric 1.20.4](../../build/release/VicTrains-Yard/MTR-fabric-4.0.5+1.20.4-yard.jar) | [Forge 1.20.4](../../build/release/VicTrains-Yard/MTR-forge-4.0.5+1.20.4-yard.jar) |
-
+2. [Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1 or 1.20.4. Replace the MTR JAR in the instance's `mods` folder with **one** matching file. On Quilt 0.29.1 with Minecraft 1.20.1, choose **Fabric 1.20.1**. Keep the other loader dependencies.
 3. Put [MTR_VicTrains_RP-Yard.zip](../../build/release/VicTrains-Yard/MTR_VicTrains_RP-Yard.zip) in `resourcepacks`. Leave it zipped. Enable it and disable earlier VicTrains packs.
 4. After the pack loads, look for `Prepared 19 vehicles` in the client log. To return to Junctions 2, close Minecraft, restore its matching JAR and enable its resource pack on its own. The listening player compares both releases without changing the installation.
 

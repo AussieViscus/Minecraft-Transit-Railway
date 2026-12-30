@@ -12,6 +12,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class DoorwayCacheTest {
 
 	@Test
+	void aScreenAboveAnEdgeSuppressesTheOrdinaryOpenSignalUntilRemoved() {
+		final DoorwayCache cache = new DoorwayCache();
+		final DoorwayCache.Bounds bounds = new DoorwayCache.Bounds(1, 1, 64, 67, 2, 2);
+		for (int revision = 1; revision <= 3; revision++) {
+			final int token = revision;
+			cache.prepare(this, 1, 0, 0, 0, 0, 0, i -> bounds, (x, z) -> token, (x, y, z) ->
+					y < 66 ? DoorwayCache.PLATFORM : token == 2 ? DoorwayCache.METRO_SCREEN : DoorwayCache.OTHER);
+			assertEquals(revision == 2, cache.hasMetroScreen(0));
+			assertEquals(revision != 2, cache.apply(0, 1, (x, y, z, value) -> fail()));
+		}
+	}
+
+	@Test
 	void scratchCellsNeverLeakBetweenCarsOrAfterAFailedScan() {
 		final DoorwayCache first = new DoorwayCache();
 		final DoorwayCache second = new DoorwayCache();

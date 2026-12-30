@@ -99,6 +99,7 @@ public final class InitClient {
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.PLATFORM_UK_1);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.PLATFORM_UK_1_INDENTED);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.PLATFORM_UK_1_SLAB);
+		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getTranslucent(), Blocks.VR_METRO_GLASS);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.PSD_DOOR_1);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.PSD_GLASS_1);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.PSD_GLASS_END_1);
@@ -186,6 +187,7 @@ public final class InitClient {
 		}
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.VICTORIAN_SIGNAL_EXTENSION);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.VR_STRUCTURE, RenderStructure::new);
+		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.VR_METRO_DOOR, RenderMetroDoor::new);
 		BlockEntityTypes.OVERHEADS.values().forEach(type -> REGISTRY_CLIENT.registerBlockEntityRenderer(type, RenderOverhead::new));
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_SEMAPHORE_1, RenderSignalSemaphore::new);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_SEMAPHORE_2, RenderSignalSemaphore::new);
@@ -201,6 +203,7 @@ public final class InitClient {
 
 		REGISTRY_CLIENT.registerEntityRenderer(EntityTypes.RENDERING, MainRenderer::new);
 
+		REGISTRY_CLIENT.registerItemModelPredicate(Items.VR_PLATFORM_BUILDER, new Identifier(Init.MOD_ID, "selected"), checkItemPredicateTag());
 		REGISTRY_CLIENT.registerItemModelPredicate(Items.VR_STRUCTURE_TOOL, new Identifier(Init.MOD_ID, "selected"), checkItemPredicateTag());
 		REGISTRY_CLIENT.registerItemModelPredicate(Items.OVERHEAD_CONNECTOR, new Identifier(Init.MOD_ID, "selected"), checkItemPredicateTag());
 		REGISTRY_CLIENT.registerItemModelPredicate(Items.RAIL_CONNECTOR_20, new Identifier(Init.MOD_ID, "selected"), checkItemPredicateTag());

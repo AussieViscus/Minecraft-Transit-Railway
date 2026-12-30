@@ -58,7 +58,7 @@ public class BlockVictorianPlatform extends BlockDirectionalDoubleBlockBase {
 		return world.canPlace(half(state, !topFirst), mate, ShapeContext.absent()) ? half(state, topFirst) : null;
 	}
 
-	private static BlockState half(BlockState state, boolean top) {
+	static BlockState half(BlockState state, boolean top) {
 		return state.with(new Property<>(HALF.data), top ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER);
 	}
 

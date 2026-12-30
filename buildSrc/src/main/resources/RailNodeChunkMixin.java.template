@@ -11,6 +11,7 @@ import org.mtr.mod.block.BlockStationColorPole;
 import org.mtr.mod.block.BlockStructurePart;
 import org.mtr.mod.block.BlockVictorianSignal;
 import org.mtr.mod.block.BlockVictorianSignalExtension;
+import org.mtr.mod.block.BlockMetroScreen;
 import org.mtr.mod.block.PlatformHelper;
 import org.mtr.mod.client.BridgeSignalChunk;
 import org.mtr.mod.client.DoorwayChunk;
@@ -129,7 +130,7 @@ public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk,
 
 	@Unique
 	private static boolean mtr$affectsDoorway(BlockState state) {
-		return state.getBlock() instanceof PlatformHelper || state.getBlock() instanceof BlockPSDAPGDoorBase;
+		return state.getBlock() instanceof PlatformHelper || state.getBlock() instanceof BlockPSDAPGDoorBase || state.getBlock() instanceof BlockMetroScreen;
 	}
 
 	// A chunk-data packet may replace the palettes in an already loaded chunk.

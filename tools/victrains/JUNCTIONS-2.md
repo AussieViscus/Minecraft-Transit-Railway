@@ -5,13 +5,7 @@
 ## Install
 
 1. Back up the world and close Minecraft. For multiplayer, update the server and each client together.
-2. Replace the previous MTR JAR with **one** matching 4.0.5 build. On Quilt 0.29.1 with Fabric API for Minecraft 1.20.1, use the Fabric 1.20.1 JAR.
-
-   | Minecraft | Fabric | Forge |
-   | --- | --- | --- |
-   | 1.20.1 | [Fabric 1.20.1](../../build/release/Junctions-2/MTR-fabric-4.0.5+1.20.1-junctions-2.jar) | [Forge 1.20.1](../../build/release/Junctions-2/MTR-forge-4.0.5+1.20.1-junctions-2.jar) |
-   | 1.20.4 | [Fabric 1.20.4](../../build/release/Junctions-2/MTR-fabric-4.0.5+1.20.4-junctions-2.jar) | [Forge 1.20.4](../../build/release/Junctions-2/MTR-forge-4.0.5+1.20.4-junctions-2.jar) |
-
+2. [Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1 or 1.20.4. Replace the previous MTR JAR with **one** matching build. On Quilt 0.29.1 with Fabric API for Minecraft 1.20.1, use the Fabric 1.20.1 JAR.
 3. Put the [Junctions 2 resource pack ZIP](../../build/release/Junctions-2/MTR_VicTrains_RP-Junctions-2.zip) into each client's `resourcepacks` folder. Leave it zipped. Enable it and disable earlier VicTrains packs. Keep the old files outside the active folders for comparison.
 
 Existing overheads keep their geometry and connections. Back up before using the new gantries. An older mod cannot load the four new block IDs. To test an older build, use a world copy from before the upgrade.

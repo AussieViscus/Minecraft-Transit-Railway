@@ -31,6 +31,7 @@ import org.mtr.mod.resource.VehicleResource;
 import org.mtr.mod.resource.VehicleResourceCache;
 import org.mtr.mod.servlet.ResourcePackCreatorOperationServlet;
 import org.mtr.mod.sound.VehicleLoopingSoundInstance;
+import org.mtr.mod.structure.HcmtDoors;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -114,6 +115,12 @@ public class RenderVehicles implements IGui {
 				offsetRotation = tempOffsetRotation == null ? null : tempOffsetRotation + (Math.abs(Utilities.circularDifference(Math.round(EntityHelper.getYaw(new Entity(clientPlayerEntity.data))), Math.round(minecraftClient.getGameRendererMapped().getCamera().getYaw()), 360)) > 90 ? Math.PI : 0);
 			}
 
+			// A passenger can look away while boarding. Keep screen collision in
+			// step with a stopped HCMT even if the car itself has been culled.
+			final boolean stoppedHcmt = HcmtDoors.stopped(vehicle);
+			final double screenSlide = stoppedHcmt ? HcmtDoors.slide(vehicle.persistentVehicleData.getDoorValue(),
+					vehicle.persistentVehicleData.getAdjustedDoorMultiplier(vehicle.vehicleExtraData) > 0) : 0;
+
 			// Iterate all cars of a vehicle
 			iterateWithIndex(vehiclePropertiesList, (carNumber, vehicleCarDetails) -> {
 				cullingTasks.add(occlusionCullingInstance -> {
@@ -130,14 +137,24 @@ public class RenderVehicles implements IGui {
 					return () -> vehicle.persistentVehicleData.rayTracing[carNumber] = shouldRender;
 				});
 
-				if (vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId())) {
+				final boolean visible = vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId());
+				if (visible || screenSlide > 0) {
 					CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCarDetails.left().getVehicleId(), vehicleResourceDetails -> {
 						final VehicleResource vehicleResource = vehicleResourceDetails.left();
+						final VehicleResourceCache vehicleResourceCache = vehicleResource.getCachedVehicleResource(carNumber, vehicle.vehicleExtraData.immutableVehicleCars.size(), false);
+						final PositionAndRotation absoluteVehicleCarPositionAndRotation = vehicleCarDetails.right().right();
+						if (!visible) {
+							if (vehicleResourceCache != null) {
+								for (final Box doorway : vehicleResourceCache.doorways) {
+									RenderVehicleHelper.metroDoor(clientWorld, doorway, absoluteVehicleCarPositionAndRotation, screenSlide);
+								}
+							}
+							return;
+						}
 						final boolean fromResourcePackCreator = vehicleResourceDetails.rightBoolean() && !vehicle.getIsOnRoute();
 						final int[] scrollingDisplayIndexTracker = {0};
 
 						// Riding offset
-						final PositionAndRotation absoluteVehicleCarPositionAndRotation = vehicleCarDetails.right().right();
 						final PositionAndRotation vehicleCarRenderingPositionAndRotation = getRenderPositionAndRotation(offsetVector, offsetRotation, ridingCarPositionAndRotation, absoluteVehicleCarPositionAndRotation, cameraShakeOffset);
 
 						// Render each bogie of the car
@@ -158,8 +175,6 @@ public class RenderVehicles implements IGui {
 						// Extra floors to be used to define where the gangways are
 						final GangwayMovementPositions gangwayMovementPositions1 = new GangwayMovementPositions(absoluteVehicleCarPositionAndRotation, false);
 						final GangwayMovementPositions gangwayMovementPositions2 = new GangwayMovementPositions(absoluteVehicleCarPositionAndRotation, true);
-						// Vehicle resource cache
-						final VehicleResourceCache vehicleResourceCache = vehicleResource.getCachedVehicleResource(carNumber, vehicle.vehicleExtraData.immutableVehicleCars.size(), false);
 						// Find open doorways (close to platform blocks, unlocked platform screen doors, or unlocked automatic platform gates)
 						final ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways;
 						if (vehicleResourceCache != null && fromResourcePackCreator) {
@@ -195,7 +210,13 @@ public class RenderVehicles implements IGui {
 										doorBlockedAmount = thisDoorBlockedAmount;
 									}
 								}
-								final boolean canOpenDoors = doorwayCache.apply(doorwayIndex, Math.max(doorBlockedAmount, vehicle.persistentVehicleData.getDoorValue() * 2), updateGate);
+								final boolean canOpenDoors;
+								if (doorwayCache.hasMetroScreen(doorwayIndex)) {
+									canOpenDoors = stoppedHcmt && RenderVehicleHelper.metroDoor(clientWorld, doorway,
+											absoluteVehicleCarPositionAndRotation, Math.max(doorBlockedAmount, screenSlide));
+								} else {
+									canOpenDoors = doorwayCache.apply(doorwayIndex, Math.max(doorBlockedAmount, vehicle.persistentVehicleData.getDoorValue() * 2), updateGate);
+								}
 								if ((doorBlockedAmount > 0 || vehicle.persistentVehicleData.checkCanOpenDoors()) && canOpenDoors) {
 									openDoorways.add(new ObjectDoubleImmutablePair<>(doorway, doorBlockedAmount));
 								}

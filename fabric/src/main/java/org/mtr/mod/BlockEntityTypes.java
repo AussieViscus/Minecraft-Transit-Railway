@@ -11,10 +11,12 @@ import java.util.EnumMap;
 public final class BlockEntityTypes {
 
 	public static final BlockEntityTypeRegistryObject<BlockStructure.BlockEntity> VR_STRUCTURE;
+	public static final BlockEntityTypeRegistryObject<BlockMetroScreen.DoorEntity> VR_METRO_DOOR;
 	public static final EnumMap<OverheadSupport.Kind, BlockEntityTypeRegistryObject<BlockOverhead.BlockEntity>> OVERHEADS = new EnumMap<>(OverheadSupport.Kind.class);
 	public static final EnumMap<BlockVictorianSignal.Variant, BlockEntityTypeRegistryObject<BlockVictorianSignal.BlockEntity>> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
+		VR_METRO_DOOR = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "vr_metro_door"), BlockMetroScreen.DoorEntity::new, Blocks.VR_METRO_DOOR::get);
 		VR_STRUCTURE = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "vr_structure"), BlockStructure.BlockEntity::new, Blocks.VR_STRUCTURE::get);
 		APG_DOOR = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "apg_door"), BlockAPGDoor.BlockEntity::new, Blocks.APG_DOOR::get);
 		APG_GLASS = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "apg_glass"), BlockAPGGlass.BlockEntity::new, Blocks.APG_GLASS::get);

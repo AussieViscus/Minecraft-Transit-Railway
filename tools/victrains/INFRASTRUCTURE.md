@@ -6,14 +6,9 @@
 
 ## Install
 
-1. Close Minecraft and back up your save. Replace your existing MTR jar in `mods` with **one** file from the table. Keep the dependencies you use with your current MTR installation. On a server, match the builds on the server and every client.
+1. [Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1 or 1.20.4. For Quilt 0.29.1 on Minecraft 1.20.1, use Fabric. Close Minecraft and back up your save. Replace your existing MTR jar in `mods` with **one** matching file. Keep the dependencies you use with your current MTR installation. On a server, match the builds on the server and every client.
 2. Keep [VicTrains Balance](../../build/release/VicTrains-Infrastructure/MTR_VicTrains_RP-Balance.zip) enabled for the five Australian train families. Leave the pack zipped in `resourcepacks`, disable older editions and keep MTR's optimised renderer enabled. All the new infrastructure comes with the jar.
 3. Start in Creative. Search for **VR Bridge & Tunnel Tool** under MTR Core or Railway Facilities and **VR Platform** under Station Building Blocks. Keep this build installed when reopening worlds containing the new blocks.
-
-| Minecraft | Fabric | Forge |
-| --- | --- | --- |
-| 1.20.1 | [Fabric or Quilt 0.29.1](../../build/release/VicTrains-Infrastructure/MTR-fabric-4.0.5+1.20.1-infrastructure.jar) | [Forge](../../build/release/VicTrains-Infrastructure/MTR-forge-4.0.5+1.20.1-infrastructure.jar) |
-| 1.20.4 | [Fabric](../../build/release/VicTrains-Infrastructure/MTR-fabric-4.0.5+1.20.4-infrastructure.jar) | [Forge](../../build/release/VicTrains-Infrastructure/MTR-forge-4.0.5+1.20.4-infrastructure.jar) |
 
 ## Follow the rails
 

@@ -1,0 +1,138 @@
+{
+	"multipart": [
+		{
+			"when": {
+				"facing": "north",
+				"third": "lower",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_lower"
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"third": "middle",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_middle"
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"third": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_upper"
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"third": "lower",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_lower",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"third": "middle",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_middle",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"third": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_upper",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"third": "lower",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_lower",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"third": "middle",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_middle",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"third": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_upper",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"third": "lower",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_lower",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"third": "middle",
+				"side": "single"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_middle",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"third": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_upper",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"third": "lower|middle",
+				"side": "left|middle|right"
+			},
+			"apply": {
+				"model": "mtr:block/vr_metro_opening"
+			}
+		}
+	]
+}

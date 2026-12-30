@@ -11,7 +11,7 @@ import java.util.function.IntFunction;
 /** One car's platform and gate matches. Gate entities and their animation values are always live. */
 public final class DoorwayCache {
 
-	static final byte OTHER = 1, PLATFORM = 2, GATE = 3;
+	static final byte OTHER = 1, PLATFORM = 2, GATE = 3, METRO_SCREEN = 4;
 	private static final int[] NO_GATES = new int[0];
 	private static final Match[] NO_MATCHES = new Match[0];
 	// A large custom doorway must still be searched in full. Limit only the temporary overlap table.
@@ -71,10 +71,15 @@ public final class DoorwayCache {
 
 	boolean apply(int index, double opening, GateUpdater updater) {
 		final Match match = matches[index];
+		if (match.screen) return false;
 		for (int i = 0; i < match.gates.length; i += 3) {
 			updater.update(match.gates[i], match.gates[i + 1], match.gates[i + 2], opening);
 		}
 		return match.canOpen;
+	}
+
+	boolean hasMetroScreen(int index) {
+		return matches[index].screen;
 	}
 
 	private boolean currentRevisionsMatch(ChunkRevision revisions) {
@@ -138,6 +143,7 @@ public final class DoorwayCache {
 
 		private Match findMatches(BlockLookup blocks, Long2ByteOpenHashMap sharedCells) {
 			boolean canOpen = false;
+			boolean screen = false;
 			IntArrayList gates = null;
 			for (double checkX = minX; checkX <= maxX; checkX++) {
 				final int x = floor(checkX);
@@ -164,10 +170,11 @@ public final class DoorwayCache {
 							gates.add(z);
 						}
 						canOpen |= type == GATE || type == PLATFORM;
+						screen |= type == METRO_SCREEN;
 					}
 				}
 			}
-			return new Match(this, canOpen, gates == null ? NO_GATES : gates.toIntArray());
+			return new Match(this, canOpen, screen, gates == null ? NO_GATES : gates.toIntArray());
 		}
 
 		private static int floor(double value) {
@@ -178,12 +185,13 @@ public final class DoorwayCache {
 
 	private static final class Match {
 		final Bounds bounds;
-		final boolean canOpen;
+		final boolean canOpen, screen;
 		final int[] gates;
 
-		Match(Bounds bounds, boolean canOpen, int[] gates) {
+		Match(Bounds bounds, boolean canOpen, boolean screen, int[] gates) {
 			this.bounds = bounds;
 			this.canOpen = canOpen;
+			this.screen = screen;
 			this.gates = gates;
 		}
 	}

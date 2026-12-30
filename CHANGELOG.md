@@ -1,0 +1,58 @@
+# Victorian railway changes in MTR 4.0.5
+
+This guide groups the changes on `devbranch_gpt_AspectJunctionUplift` by feature. Several builds used the same mod version. The short Git revisions below identify where changes landed. Names such as *Junctions 2* and *Yard* refer to milestones in this branch.
+
+[Signals](#signals-and-junctions) · [Train operation](#train-operation) · [Fleet](#trains-and-sounds) · [Construction](#construction) · [Performance](#performance) · [Builds](#building-the-mod)
+
+## Signals and junctions
+
+**Route-specific aspects** (Stage 1, `a3444252`). Each face can use local track colours or a linked junction. The face default covers unrecognised paths. A path can override four states independently — Stop, next block at Stop, two blocks ahead at Stop and Proceed.
+
+For a passing loop, put Blue on the approach, Pink and Orange on the main, and Red and Orange on the loop. Orange protects both exits. Pink and Red select the appearance.
+
+1. Brush the fork looking back along Blue. Check **Trains arrive from** and choose **Copy junction to brush**.
+2. Brush the intended signal face. Set **Local track filter** to Blue, open **Edit signal lamps and paths** and choose **Link to brush junction**.
+3. Edit Red and choose **Save path appearance**. Leave Pink on the face default. Use **Highlight** to check the exit and **Live diagnostics** to see which train and path the face selected.
+
+**Builder tools** (Stage 2, `b8a2fbd0`). Name junctions and exits once for all linked signals. Lamp presets copy colours, while path templates also carry Victorian indicators. Each player can save 32 of each per layout in a world. The brush can copy one appearance, all appearances, or appearances with the source link. The MAGIC compatibility fix (`5d773a5a`) restored the rail and signal menus when the rail tilt extension is present.
+
+**Victorian signals** (`4c269c5a`, `c8b7c25d`, `83407f15`). Home heads are centred and Automatic heads are offset. Craft an eligible Automatic by itself to mirror it. Both orientations share presets. The small lower head version uses an Automatic and a redstone lamp and has one orientation. Signal lamps, indicators and semaphores follow render distance. Curve speed signs retain a 192-block range.
+
+## Train operation
+
+| Setting | When it applies | When it ends |
+| --- | --- | --- |
+| [Approach speeds](examples/Approach-Speeds.md) | The train will take the selected physical exit before its next stop or reversal. | The rear clears the configured rail. |
+| [Medium speed](examples/Medium-Speed.md) | The next signal is at Stop when the front enters the configured rail. | The front leaves that rail, even if the signal has since cleared. |
+
+**Speed limits** (`d78712b8`, `e0ed1a0a`, `a7bc8092`). Open **Approach & medium speeds** on the rail in the direction of travel. The lowest applicable limit wins. Automatic train operation (ATO) brakes in advance where possible and continues braking after a late takeover. Manual drivers see the advisory speed. The train maximum and stop protection still apply.
+
+**Curve speed signs** (`6e003b59`) give drivers a visual instruction. Use the brush to edit the digits, colour, arrow and upper plate. The sign has no effect on automatic braking.
+
+**Siding templates** (`eeeed177`). In Railway Dashboard, choose **Templates** beside **Edit** to reuse a formation, speed and acceleration settings, timing and driving controls. The picker checks transport mode, missing cars and train length. Applying a template keeps the destination siding number. Editing the vehicle preserves unsaved siding settings. Back up `config/mtr-siding-templates.json` to keep the local library across worlds.
+
+## Trains and sounds
+
+| Milestone | What changed |
+| --- | --- |
+| [VLocity](tools/victrains/README.md#using-the-pack) | Repeat Front, Middle, Rear for longer trains. The rebuilt cab has a working power and brake handle, emergency button and speedometer. Side displays show the current destination and the roof displays announce the next station. |
+| [HCMT](tools/victrains/HCMT.md) and [Metro](tools/victrains/METRO.md) | The seven-car HCMT gained route-aware signs and optional secondary text. Metro updated Siemens Nexas, Comeng and X'Trapolis 100 while keeping existing vehicle IDs. |
+| HCMT Traction and [Junctions](tools/victrains/JUNCTIONS.md) | Traction audio expanded to five fleet profiles. The HCMT gained sounds for holding speed under ATO. |
+| [Yard](tools/victrains/YARD.md), [Clarity](tools/victrains/CLARITY.md) and [Balance](tools/victrains/BALANCE.md) | Yard added fleet preparation and revised HCMT sounds. Clarity and Balance refined the audio through the resource pack. Enable one VicTrains edition at a time. |
+
+## Construction
+
+- **[Overhead wiring](tools/victrains/OVERHEAD.md) and [crossovers](tools/victrains/JUNCTIONS-2.md)** (`632c5a24`, `34eb9513`). The wiring tool follows laid track, including turnouts and crossovers, for up to 2,048 blocks. For two tracks, select the rail you will click. The automatic tool supports powered two-track gantries. Place three- and four-track gantries and unwired Regional gantries manually.
+- **[Infrastructure](tools/victrains/INFRASTRUCTURE.md)** (`1515f480`). Victorian platform edges and paving adjust adjacent escalator landings. The Bridge & Tunnel Tool follows rails for decks, track beds and bores. Signals can mount on structure faces.
+- **[Bridge approaches and tunnels](tools/victrains/PERFORMANCE.md#bridge-and-tunnel-tool)** (`42c6ad03`, `e6467f04`). Choose **On ground** to start a bridge at a bank. Fitted bores have lower ceilings. End slabs close the gap to the bank and brackets support upright signal poles on slopes. These visual fittings appear on existing spans without adding solid blocks.
+- **[VR Platform Builder](examples/VR-Platform-Builder.md)** (local work following `e6467f04`). Select opposite corners for a single-sided or island platform. Set the platform rail and travel direction first to align screen doors with the seven-car HCMT. A full train has 21 door pairs per side. Use Balance or another pack with the same raised HCMT.
+
+## Performance
+
+[Yard](tools/victrains/YARD.md) and the [performance update](tools/victrains/PERFORMANCE.md) prepare vehicle models during loading and reuse work for rendering trains, displays and rails. This trades startup time and graphics memory for fewer pauses on entering busy sidings. To load models on demand, restart the client with `-Dmtr.disableVehiclePreload=true`. The published comparisons cover particular test scenes on Fabric 1.20.1 and Quilt.
+
+## Building the mod
+
+Follow the [local build instructions](README.md#building) for the desired Minecraft version. Gradle writes the Fabric and Forge JARs to `build/release/`. The [GitHub Actions Build workflow](.github/workflows/build.yml) also accepts manual runs for Minecraft 1.20.1. It builds the selected branch or tag. Local edits require a local build until pushed.
+
+Install one base MTR JAR for the loader and Minecraft version. Match the server and clients in multiplayer. Keep the resource pack ZIP separate in `resourcepacks`. Back up worlds before switching to a revision that predates blocks or saved settings in use.

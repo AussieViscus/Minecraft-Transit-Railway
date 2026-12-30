@@ -27,6 +27,10 @@ Head over to the [Modrinth page](https://modrinth.com/mod/minecraft-transit-rail
 
 ## Guide
 
+The [Victorian railway changelog](CHANGELOG.md) covers signal aspects, train operation, the VicTrains fleet, construction tools and rendering changes.
+
+Use the [VR Platform Builder](examples/VR-Platform-Builder.md) to lay a single-sided or island platform and fit Metro Tunnel screens for the seven-car HCMT.
+
 See [Approach speeds at a junction](examples/Approach-Speeds.md) for a worked example of different speed limits on the same track for through and diverging trains.
 
 See [Medium speed when the next signal is at stop](examples/Medium-Speed.md) to set a conditional speed on one rail within a longer signal block.

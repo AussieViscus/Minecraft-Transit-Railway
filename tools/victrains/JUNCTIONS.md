@@ -4,12 +4,7 @@ This release of MTR 4.0.5 adds turnout wiring, lowers the two gantries and gives
 
 ## Install
 
-Close Minecraft and back up the world. Replace the previous MTR JAR in `mods` with **one** file for your Minecraft version and loader. Keep the existing loader dependencies. Use matching builds on the client and server.
-
-| Minecraft | Fabric | Forge |
-| --- | --- | --- |
-| 1.20.1 | [Fabric JAR](../../build/release/Junctions/MTR-fabric-4.0.5+1.20.1-junctions.jar) | [Forge JAR](../../build/release/Junctions/MTR-forge-4.0.5+1.20.1-junctions.jar) |
-| 1.20.4 | [Fabric JAR](../../build/release/Junctions/MTR-fabric-4.0.5+1.20.4-junctions.jar) | [Forge JAR](../../build/release/Junctions/MTR-forge-4.0.5+1.20.4-junctions.jar) |
+[Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1 or 1.20.4. Close Minecraft and back up the world. Replace the previous MTR JAR in `mods` with **one** file for your Minecraft version and loader. Keep the existing loader dependencies. Use matching builds on the client and server.
 
 Copy [MTR_VicTrains_RP-Junctions.zip](../../build/release/Junctions/MTR_VicTrains_RP-Junctions.zip) to each client’s `resourcepacks` folder. Leave it zipped, enable it and disable earlier VicTrains packs. Keep MTR’s optimised renderer enabled. Use the Blocks volume slider for the train sounds.
 

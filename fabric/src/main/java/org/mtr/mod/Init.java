@@ -144,6 +144,7 @@ public final class Init implements Utilities {
 		REGISTRY.registerPacket(PacketSignalTemplates.Response.class, PacketSignalTemplates.Response::new);
 		REGISTRY.registerPacket(PacketApproachSpeed.class, PacketApproachSpeed::new);
 		REGISTRY.registerPacket(PacketApproachSpeed.Response.class, PacketApproachSpeed.Response::new);
+		REGISTRY.registerPacket(PacketPlatformBuilder.class, PacketPlatformBuilder::new);
 
 		// Register command
 		REGISTRY.registerCommand("mtr", commandBuilderMtr -> {

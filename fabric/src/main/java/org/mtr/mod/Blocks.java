@@ -85,6 +85,10 @@ public final class Blocks {
 		VR_PLATFORM = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_platform"), () -> new Block(new BlockVictorianPlatform()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
 		VR_PLATFORM_METRO = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_platform_metro"), () -> new Block(new BlockVictorianPlatform.Edge()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
 		VR_PLATFORM_REGIONAL = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_platform_regional"), () -> new Block(new BlockVictorianPlatform.Edge()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
+		VR_TUNNEL_PLATFORM = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_tunnel_platform"), () -> new Block(new BlockVictorianPlatform()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
+		VR_TUNNEL_EDGE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_tunnel_edge"), () -> new Block(new BlockVictorianPlatform.Edge()), CreativeModeTabs.STATION_BUILDING_BLOCKS);
+		VR_METRO_GLASS = registerBlock(new Identifier(Init.MOD_ID, "vr_metro_glass"), () -> new Block(new BlockMetroScreen()));
+		VR_METRO_DOOR = registerBlock(new Identifier(Init.MOD_ID, "vr_metro_door"), () -> new Block(new BlockMetroScreen.Door()));
 		PLATFORM = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "platform"), () -> new Block(new BlockPlatform(createDefaultBlockSettings(false), false)), CreativeModeTabs.STATION_BUILDING_BLOCKS);
 		PLATFORM_INDENTED = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "platform_indented"), () -> new Block(new BlockPlatform(createDefaultBlockSettings(false), true)), CreativeModeTabs.STATION_BUILDING_BLOCKS);
 		PLATFORM_SLAB = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "platform_slab"), () -> new Block(new BlockPlatformSlab(createDefaultBlockSettings(false))), CreativeModeTabs.STATION_BUILDING_BLOCKS);
@@ -335,6 +339,7 @@ public final class Blocks {
 	public static final BlockRegistryObject PIDS_POLE;
 	public static final BlockRegistryObject PIDS_SINGLE_ARRIVAL_1;
 	public static final BlockRegistryObject VR_PLATFORM, VR_PLATFORM_METRO, VR_PLATFORM_REGIONAL;
+	public static final BlockRegistryObject VR_TUNNEL_PLATFORM, VR_TUNNEL_EDGE, VR_METRO_GLASS, VR_METRO_DOOR;
 	public static final BlockRegistryObject PLATFORM;
 	public static final BlockRegistryObject PLATFORM_INDENTED;
 	public static final BlockRegistryObject PLATFORM_SLAB;

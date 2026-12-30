@@ -1,0 +1,6 @@
+{
+	"parent": "mtr:block/vr_platform_lower",
+	"textures": {
+		"deck": "mtr:block/vr_tunnel_platform"
+	}
+}

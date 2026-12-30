@@ -12,6 +12,9 @@ public final class Items {
 
 	static {
 		// Brush and dashboards
+		VR_PLATFORM_BUILDER = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_platform_builder"), settings -> new Item(new ItemPlatformBuilder(settings)), CreativeModeTabs.CORE, CreativeModeTabs.STATION_BUILDING_BLOCKS);
+		VR_METRO_DOOR = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_metro_door"), settings -> new Item(new ItemMetroScreen(settings, true)), CreativeModeTabs.STATION_BUILDING_BLOCKS, CreativeModeTabs.RAILWAY_FACILITIES);
+		VR_METRO_GLASS = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_metro_glass"), settings -> new Item(new ItemMetroScreen(settings, false)), CreativeModeTabs.STATION_BUILDING_BLOCKS, CreativeModeTabs.RAILWAY_FACILITIES);
 		VR_STRUCTURE_TOOL = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_structure_tool"), settings -> new Item(new ItemStructureTool(settings)), CreativeModeTabs.CORE, CreativeModeTabs.RAILWAY_FACILITIES);
 		OVERHEAD_CONNECTOR = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "vr_overhead_connector"), settings -> new Item(new ItemOverheadConnector(settings)), CreativeModeTabs.CORE, CreativeModeTabs.RAILWAY_FACILITIES);
 		BRUSH = Init.REGISTRY.registerItem(new Identifier(Init.MOD_ID, "brush"), itemSettings -> new Item(new ItemBrush(itemSettings)), CreativeModeTabs.CORE);
@@ -157,6 +160,8 @@ public final class Items {
 	}
 
 	public static final ItemRegistryObject OVERHEAD_CONNECTOR;
+	public static final ItemRegistryObject VR_PLATFORM_BUILDER;
+	public static final ItemRegistryObject VR_METRO_DOOR, VR_METRO_GLASS;
 	public static final ItemRegistryObject VR_STRUCTURE_TOOL;
 	public static final ItemRegistryObject BRUSH;
 	public static final ItemRegistryObject AIRPLANE_DASHBOARD;

@@ -1,0 +1,59 @@
+{
+	"parent": "block/block",
+	"textures": {
+		"particle": "mtr:block/vr_metro_header",
+		"pane": "mtr:block/vr_metro_window"
+	},
+	"elements": [
+		{
+			"from": [
+				0,
+				0,
+				6
+			],
+			"to": [
+				16,
+				15.04,
+				6.65
+			],
+			"faces": {
+				"north": {
+					"texture": "#pane",
+					"uv": [
+						0,
+						0,
+						4,
+						3.743201
+					]
+				},
+				"south": {
+					"texture": "#pane",
+					"uv": [
+						0,
+						0,
+						4,
+						3.743201
+					]
+				},
+				"east": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						1,
+						16
+					]
+				},
+				"west": {
+					"texture": "#particle",
+					"uv": [
+						0,
+						0,
+						1,
+						16
+					]
+				}
+			}
+		}
+	]
+}

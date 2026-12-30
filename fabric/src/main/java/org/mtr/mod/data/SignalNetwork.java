@@ -12,12 +12,16 @@ import org.mtr.mixin.signal.SimulatorAccessor;
 import org.mtr.mixin.signal.VehicleAccessor;
 import org.mtr.mixin.signal.VehicleSchemaAccessor;
 import org.mtr.mod.overhead.OverheadLayout;
-import org.mtr.mod.overhead.StructureSurvey;
-import org.mtr.mod.structure.StructureSettings;
 import org.mtr.mod.overhead.OverheadSupport;
+import org.mtr.mod.overhead.StructureSurvey;
+import org.mtr.mod.structure.HcmtDoors;
+import org.mtr.mod.structure.PlatformPlan;
+import org.mtr.mod.structure.PlatformSettings;
+import org.mtr.mod.structure.StructureSettings;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -26,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Read only on the owning simulator thread. Signal posts in a dimension share the approach index. */
 public final class SignalNetwork {
@@ -90,6 +95,8 @@ public final class SignalNetwork {
 	private final Map<Position, Map<Position, Approach>> approaches = new HashMap<>();
 	private final Map<Position, Map<Position, Approach>> recentPassages = new HashMap<>();
 	private long lastIndexMillis = Long.MIN_VALUE;
+	private long lastDoorTick = Long.MIN_VALUE;
+	private volatile boolean doorSamplePending;
 	private static final int PASSAGE_DISTANCE = 8;
 	private static final int MAX_PREVIEW_RAILS = 256;
 
@@ -101,6 +108,31 @@ public final class SignalNetwork {
 	 * placement plan to the server thread. */
 	public StructureSurvey.Plan planStructure(Position from, Position to, StructureSettings settings) {
 		return StructureSurvey.plan(simulator.positionsToRail, from, to, settings);
+	}
+
+	public PlatformPlan planPlatform(Position first, Position second, PlatformSettings settings) {
+		return new PlatformPlan(first, second, settings, simulator.rails);
+	}
+
+	/** All loaded screen doors in this dimension share a single survey.
+	 * The server requests it and the simulator only returns coordinates. */
+	public void sampleMetroDoors(long tick, Consumer<List<HcmtDoors.Opening>> callback) {
+		if (lastDoorTick == tick || doorSamplePending) return;
+		lastDoorTick = tick;
+		doorSamplePending = true;
+		run(() -> {
+			try {
+				final List<HcmtDoors.Opening> result = new ArrayList<>();
+				for (final Siding siding : simulator.sidings) {
+					for (final Vehicle vehicle : ((SidingAccessor) (Object) siding).mtr$getVehicles()) {
+						HcmtDoors.sample(vehicle, result);
+					}
+				}
+				if (!result.isEmpty()) callback.accept(result);
+			} finally {
+				doorSamplePending = false;
+			}
+		});
 	}
 
 	public OverheadLayout.Plan planOverhead(Position from, Position to, OverheadSupport.Mode mode, boolean right, float yaw) {

@@ -34,7 +34,8 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 	public static final WorkerThread WORKER_THREAD = new WorkerThread();
 
 	private static final int FLASHING_INTERVAL = 1000;
-	private static final int TOTAL_RENDER_STAGES = 2;
+	private static final int AFTER_VEHICLES = 2;
+	private static final int TOTAL_RENDER_STAGES = AFTER_VEHICLES + 1;
 	private static final Identifier NO_TEXTURE = new Identifier("");
 	private static final QueuedRenderLayer[] LAYERS = QueuedRenderLayer.values();
 	private static final ThreadLocal<Boolean> SHADOW_PASS = new ThreadLocal<>();
@@ -148,6 +149,13 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 		}
 
 		for (int i = 0; i < TOTAL_RENDER_STAGES; i++) {
+			if (i == AFTER_VEHICLES) {
+				// Glass in front of the train needs the colour of the vehicle
+				// behind it before it writes to the depth buffer.
+				final boolean renderTranslucent = !Config.getClient().getHideTranslucentParts();
+				CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.render(renderTranslucent);
+				CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.finishFrame(renderTranslucent);
+			}
 			for (final QueuedRenderLayer queuedRenderLayer : LAYERS) {
 				CURRENT_RENDERS.get(i).get(queuedRenderLayer.ordinal()).forEach((key, value) -> {
 					final RenderLayer renderLayer;
@@ -187,10 +195,10 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 				});
 			}
 		}
+	}
 
-		final boolean renderTranslucent = !Config.getClient().getHideTranslucentParts();
-		CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.render(renderTranslucent);
-		CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.finishFrame(renderTranslucent);
+	static void scheduleGlass(Identifier texture, BiConsumer<GraphicsHolder, Vector3d> callback) {
+		RENDERS.get(AFTER_VEHICLES).get(QueuedRenderLayer.EXTERIOR_TRANSLUCENT.ordinal()).computeIfAbsent(texture, key -> new ObjectArrayList<>()).add(callback);
 	}
 
 	public static void scheduleRender(@Nullable Identifier identifier, boolean priority, QueuedRenderLayer queuedRenderLayer, BiConsumer<GraphicsHolder, Vector3d> callback) {
