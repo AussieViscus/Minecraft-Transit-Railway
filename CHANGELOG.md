@@ -42,10 +42,10 @@ For a passing loop, put Blue on the approach, Pink and Orange on the main, and R
 
 ## Construction
 
-- **[Overhead wiring](tools/victrains/OVERHEAD.md) and [crossovers](tools/victrains/JUNCTIONS-2.md)** (`632c5a24`, `34eb9513`). The wiring tool follows laid track, including turnouts and crossovers, for up to 2,048 blocks. For two tracks, select the rail you will click. The automatic tool supports powered two-track gantries. Place three- and four-track gantries and unwired Regional gantries manually.
-- **[Infrastructure](tools/victrains/INFRASTRUCTURE.md)** (`1515f480`). Victorian platform edges and paving adjust adjacent escalator landings. The Bridge & Tunnel Tool follows rails for decks, track beds and bores. Signals can mount on structure faces.
-- **[Bridge approaches and tunnels](tools/victrains/PERFORMANCE.md#bridge-and-tunnel-tool)** (`42c6ad03`, `e6467f04`). Choose **On ground** to start a bridge at a bank. Fitted bores have lower ceilings. End slabs close the gap to the bank and brackets support upright signal poles on slopes. These visual fittings appear on existing spans without adding solid blocks.
-- **[VR Platform Builder](examples/VR-Platform-Builder.md)** (`d553be4a`). Select opposite corners for a single-sided or island platform. Set the platform rail and travel direction first to align screen doors with the seven-car HCMT. A full train has 21 door pairs per side. Use Balance or another pack with the same raised HCMT.
+- **[Overhead wiring](tools/victrains/OVERHEAD.md) and [crossovers](tools/victrains/JUNCTIONS-2.md)** (`fe6477fc`, `fdb1ddf1`). The wiring tool follows laid track, including turnouts and crossovers, for up to 2,048 blocks. For two tracks, select the rail you will click. The automatic tool supports powered two-track gantries. Place three- and four-track gantries and unwired Regional gantries manually.
+- **[Infrastructure](tools/victrains/INFRASTRUCTURE.md)** (`1ee756f1`). Victorian platform edges and paving adjust adjacent escalator landings. The Bridge & Tunnel Tool follows rails for decks, track beds and bores. Signals can mount on structure faces.
+- **[Bridge approaches and tunnels](tools/victrains/PERFORMANCE.md#bridge-and-tunnel-tool)** (`4fb41501`, `b4db1419`). Choose **On ground** to start a bridge at a bank. Fitted bores have lower ceilings. End slabs close the gap to the bank and brackets support upright signal poles on slopes. These visual fittings appear on existing spans without adding solid blocks.
+- **[VR Platform Builder](examples/VR-Platform-Builder.md)** (`2eab8638`). Select opposite corners for a single-sided or island platform. Set the platform rail and travel direction first to align screen doors with the seven-car HCMT. A full train has 21 door pairs per side. Use Balance or another pack with the same raised HCMT.
 
 ## Performance
 

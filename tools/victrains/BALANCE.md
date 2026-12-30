@@ -38,7 +38,7 @@ Across the 56 revised sounds the median RMS difference between the decoded Ogg a
 
 ## Rebuild
 
-[Restore the Overhead ZIP](README.md#resource-pack-sources) before rebuilding the audio. From the repository root with Python, NumPy, SoundFile and FFmpeg with libvorbis installed, run the following commands. The builder writes `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` separately from the unpacked folder. The optional export checks the 60 regenerated WAV sources against the ZIP and requires a new output filename.
+[Build the Overhead ZIP](README.md#resource-pack-sources) before rebuilding the audio. From the repository root with Python, NumPy, SoundFile and FFmpeg with libvorbis installed, run the following commands. The builder writes `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` separately from the unpacked folder. The optional export checks the 60 regenerated WAV sources against the ZIP and requires a new output filename.
 
 ```powershell
 python tools/victrains/build_sounds.py

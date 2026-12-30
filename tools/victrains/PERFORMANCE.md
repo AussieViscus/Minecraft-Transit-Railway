@@ -1,6 +1,6 @@
 # VicTrains on Fabric 1.20.1
 
-This update targets the pause when several Metro trains appear together. It builds on the Infrastructure JAR from `1515f480`. The optimisations are in MTR. The VicTrains Balance pack stayed unchanged. The separate bridge and tunnel changes are described below.
+This update targets the pause when several Metro trains appear together. It builds on the Infrastructure JAR from `1ee756f1`. The optimisations are in MTR. The VicTrains Balance pack stayed unchanged. The separate bridge and tunnel changes are described below.
 
 ## Getting started
 

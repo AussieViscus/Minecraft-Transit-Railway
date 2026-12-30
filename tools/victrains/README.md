@@ -18,13 +18,21 @@ For the seven-car **HCMT Metro Tunnel edition**, see [HCMT installation, researc
 
 The current [Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) contains the complete pack. Copy the folder containing `pack.mcmeta` and `assets` into Minecraft's `resourcepacks` directory. The platform artwork generator can measure this folder directly. Gradle builds the mod independently of the pack.
 
-Older generators and regression tests use particular ZIP editions. A checkout with Git history can retrieve just the missing file. For example, the sound generator uses Overhead. Run this from the repository root if that ZIP is absent.
+Generated VicTrains ZIPs are ignored. Keep the unpacked Balance assets and the generators in Git. The original VLocity and HCMT ZIPs are available in the published history. From the repository root, restore only missing inputs to avoid overwriting any local copies.
 
 ```sh
-git restore --source=34eb9513 --worktree -- resourcepacksforgpt/MTR_VicTrains_RP-Overhead.zip
+git restore --source=83407f15 --worktree -- resourcepacksforgpt/MTR_VicTrains_RP.zip
+git restore --source=83407f15 --worktree -- resourcepacksforgpt/MTR_VicTrains_RP-HCMT.zip
 ```
 
-Substitute the filename required by the guide. The original VLocity tests use `MTR_VicTrains_RP.zip`. The HCMT, Metro and Overhead generators use the preceding edition in that order. For available filenames, run `git ls-tree --name-only 34eb9513:resourcepacksforgpt`.
+The original VLocity tests use the first ZIP. To make the Overhead input for the [Balance sound generator](BALANCE.md#rebuild), start with the HCMT ZIP and run the [Metro](METRO.md#rebuild-and-verify) and [Overhead](OVERHEAD.md#rebuild-and-compare) generators in order. Each checks the exact input checksum.
+
+```sh
+python -B tools/victrains/build_metro.py
+python -B tools/victrains/build_overhead.py
+```
+
+The Junctions, Junctions 2, HCMT Traction, Yard and Clarity guides describe historical releases. Reproducing those exact mixes requires an archived copy of the corresponding ZIP. Use the unpacked Balance folder for current installations.
 
 The two Blender geometry checks load the supplied VLocity model from the [original archive](../../resourcepacksforgpt/australian-vline-vlocity-dmu-passenger-train.zip) in a temporary directory. Pass `--source` after Blender's `--` separator to inspect a different extracted model.
 
