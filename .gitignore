@@ -2,6 +2,7 @@
 
 # Local resource-pack tooling
 tools/victrains/__pycache__/
+tools/victrains/.local/
 
 .gradle/
 build/
@@ -54,6 +55,7 @@ JadeConfig.java
 WthitConfig.java
 wthit_plugins.json
 mtr_custom_resources.json
+!resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/mtr_custom_resources.json
 **/font/mtr.json
 **/lang/*.json
 !en_us.json

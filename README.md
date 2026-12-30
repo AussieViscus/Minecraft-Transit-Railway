@@ -63,14 +63,16 @@ Crowdin is a cloud-based platform for translators to contribute to a project. Wi
 
 ### Building
 
-To build the mod, run the following commands in the root directory of the project:
+The root `build/` directory contains disposable output. Gradle can start with it empty. Keep the wrapper, `buildSrc/`, `libs/`, module sources and website sources. [VicTrains asset generation](tools/victrains/README.md#resource-pack-sources) is a separate workflow.
+
+On a fresh checkout, follow the [Build workflow](.github/workflows/build.yml) to generate the website files and compile the Angular app into `website/dist/`. Then run these commands from the repository root.
 
 ```gradle
 gradlew setupFiles -PminecraftVersion="<minecraft version>"
 gradlew build -PminecraftVersion="<minecraft version>"
 ```
 
-The mod jar file should be generated in the following directory:
+Gradle writes the mod JARs here.
 
 ```
 <root>/build/release/MTR-<fabric|forge>-<mod version>+<minecraft version>.jar

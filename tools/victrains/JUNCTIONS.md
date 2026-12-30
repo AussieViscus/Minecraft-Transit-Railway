@@ -1,12 +1,12 @@
 # VicTrains • Junctions and fleet sounds
 
-This release of MTR 4.0.5 adds turnout wiring, lowers the two gantries and gives five Victorian train families their own sounds. Open [the offline player](../../build/release/Junctions/index.html) to compare station runs and see the in-game overhead photos. The first photo lets you switch between the old and new gantries from the same viewpoint. [The 15-second stereo clip](../../build/release/Junctions/HCMT-ATO-80.mp3) isolates the seven-car HCMT at 80 km/h, including a switch to manual at about 10.7 seconds.
+This release of MTR 4.0.5 adds turnout wiring, lowers the two gantries and gives five Victorian train families their own sounds.
 
 ## Install
 
 [Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1 or 1.20.4. Close Minecraft and back up the world. Replace the previous MTR JAR in `mods` with **one** file for your Minecraft version and loader. Keep the existing loader dependencies. Use matching builds on the client and server.
 
-Copy [MTR_VicTrains_RP-Junctions.zip](../../build/release/Junctions/MTR_VicTrains_RP-Junctions.zip) to each client’s `resourcepacks` folder. Leave it zipped, enable it and disable earlier VicTrains packs. Keep MTR’s optimised renderer enabled. Use the Blocks volume slider for the train sounds.
+[Restore `MTR_VicTrains_RP-Junctions.zip`](README.md#resource-pack-sources) and copy it to each client’s `resourcepacks` folder. Leave it zipped, enable it and disable earlier VicTrains packs. Keep MTR’s optimised renderer enabled. Use the Blocks volume slider for the train sounds.
 
 The same vehicle IDs, models, gauges, pantograph heights, cabs and passenger displays carry over. The installation leaves third-party overheads in place. Clear them where you want to build new ones. Restore your backup if you go back to an earlier mod after building junctions, as older versions cannot read the extra wire data.
 
@@ -48,7 +48,7 @@ The pack contains 46 running layers and 25 one-shot sounds as mono 48 kHz Ogg Vo
 
 **Only the HCMT has the speed-hold sound.** It starts with a quiet coast at the current ATO target. With the train on route and traction at zero, it adds motor sound for 2.28–2.80 seconds, then coasts for 3.19–3.78 seconds. The timing varies slightly. A speed or target change, a power or brake command, leaving the route, stopping or taking manual control cancels the cycle. The next steady ATO interval begins with a fresh coast. All seven cars use the same clock. Every other train retains its existing ATO capability.
 
-The player contains in-game OpenAL output from a scripted station cycle with the sound source held near the listener. The four electric runs reach 80 km/h. The VLocity reaches 116 km/h. The player uses one common gain adjustment for comparison. Choose **HCMT → 7-car cruise** for the separate stereo test. It switches to manual at 10.7 seconds. The **Station run** switches to manual 11.1 seconds into the cruise. Choose **Save clip** to export the selected run as an MP3. The individual game sounds and speed curves live inside the ZIP under `assets/mtr/sounds/victrains_*`.
+The original station tests held the sound source near the listener. The four electric runs reached 80 km/h and the VLocity reached 116 km/h. The separate seven-car HCMT cruise test switched to manual control at 10.7 seconds. The individual game sounds and speed curves live inside the ZIP under `assets/mtr/sounds/victrains_*`.
 
 ## Reference notes
 
@@ -76,4 +76,4 @@ I tested local worlds with integrated servers. Realms was unavailable to the off
 
 ## Rebuilding and verification
 
-The optional [source patch](../../build/release/Junctions/Junctions.patch) is relative to the Regional Gantry source snapshot `07230a1c9deb`. From the repository root, `python tools/victrains/build_sounds.py` builds the new ZIP from the preserved Overhead edition using NumPy, SoundFile and FFmpeg with libvorbis. Use `--ffmpeg` for a specific executable. Run `python tools/victrains/test_sounds.py -v` to check the finished ZIP. The mod tests include `OverheadJunctionTest`, `TractionMixTest` and `HcmtSpeedHoldTest`. See [file checksums](../../build/release/Junctions/SHA256.txt) for the release hashes.
+The [archived Junctions ZIP](README.md#resource-pack-sources) preserves the original release. The current sound builder produces Balance from the Overhead edition. Follow the [Balance rebuild instructions](BALANCE.md#rebuild) for audio generation and testing. The mod tests include `OverheadJunctionTest`, `TractionMixTest` and `HcmtSpeedHoldTest`.

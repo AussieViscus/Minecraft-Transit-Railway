@@ -3,6 +3,7 @@
 Run from the repository root with Python 3, Pillow and NumPy. Artwork is procedural.
 """
 from collections import defaultdict
+from contextlib import nullcontext
 import json
 from pathlib import Path
 from statistics import median
@@ -15,16 +16,18 @@ MAIN = Path("fabric/src/main")
 A = MAIN / "resources/assets/mtr"
 MODELS = A / "models/block"
 SKINS = A / "textures/block"
-PACK = Path("resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip")
+PACK = Path("resourcepacksforgpt/MTR_VicTrains_RP-Balance")
 FACING = ["north", "east", "south", "west"]
 
 
 def measure(pack=PACK):
     """One vote per family regardless of consist length, door count or reversal."""
     heights = defaultdict(set)
-    with ZipFile(pack) as z:
+    pack = Path(pack)
+    with nullcontext() if pack.is_dir() else ZipFile(pack) as archive:
         def resource(name):
-            return json.loads(z.read(name.replace("mtr:", "assets/mtr/")))
+            path = name.replace("mtr:", "assets/mtr/")
+            return json.loads(archive.read(path) if archive else (pack / path).read_bytes())
 
         for vehicle in resource("mtr:mtr_custom_resources.json")["vehicles"]:
             for spec in vehicle["models"]:

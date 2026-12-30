@@ -2,12 +2,10 @@
 
 > This guide describes the Infrastructure release. The [Fabric 1.20.1 performance update](PERFORMANCE.md) adds a ground start for bridges, reshapes the concrete pier heads and lowers new fitted bores to six blocks. The measurements below apply to the older release.
 
-[Open the illustrated field guide](../../build/release/VicTrains-Infrastructure/index.html) · [River Junction example world](../../build/release/VicTrains-Infrastructure/VicTrains-River-Junction-1.20.1.zip) · [Test results](../../build/release/VicTrains-Infrastructure/VERIFICATION.md)
-
 ## Install
 
 1. [Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1 or 1.20.4. For Quilt 0.29.1 on Minecraft 1.20.1, use Fabric. Close Minecraft and back up your save. Replace your existing MTR jar in `mods` with **one** matching file. Keep the dependencies you use with your current MTR installation. On a server, match the builds on the server and every client.
-2. Keep [VicTrains Balance](../../build/release/VicTrains-Infrastructure/MTR_VicTrains_RP-Balance.zip) enabled for the five Australian train families. Leave the pack zipped in `resourcepacks`, disable older editions and keep MTR's optimised renderer enabled. All the new infrastructure comes with the jar.
+2. Use [VicTrains Balance](BALANCE.md#install) for the five Australian train families. Copy the [Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into `resourcepacks`, disable older editions and keep MTR's optimised renderer enabled. All the new infrastructure comes with the jar.
 3. Start in Creative. Search for **VR Bridge & Tunnel Tool** under MTR Core or Railway Facilities and **VR Platform** under Station Building Blocks. Keep this build installed when reopening worlds containing the new blocks.
 
 ## Follow the rails
@@ -104,9 +102,9 @@ It recognises natural block **types**, including grass, dirt, sand, gravel, ston
 
 For a contemporary Metro scene, the [project’s signalling overview](https://bigbuild.vic.gov.au/projects/metro-tunnel/construction) describes instructions sent to the driver’s cab. The wall bracket is available in both styles when your line uses visible wayside signals.
 
-## Try River Junction
+## River Junction example
 
-The optional **Minecraft 1.20.1** Creative save was made on Quilt with the Fabric jar. Unzip it so `saves/VicTrains River Junction/level.dat` is directly inside the world folder. The zip contains a fictional infrastructure example and terrain. It has no scheduled train service.
+The original Minecraft 1.20.1 Creative example ran on Quilt with the Fabric jar. These coordinates apply to existing copies of the River Junction save. The repository does not include the world.
 
 - Face north at spawn. Follow the blue platform to the wired concrete viaduct and twin Metro Tunnel or the purple platform to the steel trestle and City Loop. Both routes meet at an underground island. Walk south from spawn to try the escalators.
 - Fly south to `3, −54, 214` or enter `/tp @s 3 -54 214`. The two practice routes start here. Their **Two Radii** rails are already set. Select **Second on right** for both trials.

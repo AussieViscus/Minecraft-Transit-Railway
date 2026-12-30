@@ -22,7 +22,7 @@ You can select either half of an existing VR platform to change its finish or ad
 
 ## Fit screen doors to the VicTrains HCMT
 
-Use the standard seven-car VicTrains HCMT. Enable **MTR_VicTrains_RP-Balance.zip** or a VicTrains pack with the same raised HCMT. The original unversioned `MTR_VicTrains_RP.zip` puts the doors at 1.17 blocks, too low for this deck.
+Use the standard seven-car VicTrains HCMT. Enable [VicTrains Balance](../tools/victrains/BALANCE.md#install) or a VicTrains pack with the same raised HCMT. The original unversioned `MTR_VicTrains_RP.zip` puts the doors at 1.17 blocks, too low for this deck.
 
 Set up the MTR **platform rail** before building for the most accurate alignment. Allow about 161 blocks or more for the 160.196-block train. The layout uses the end node where the front of the train stops. With ordinary track it uses the selected end of the deck instead.
 

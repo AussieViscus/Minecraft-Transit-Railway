@@ -1,20 +1,8 @@
 # VicTrains Clarity
 
-[Open the listening room](../../build/release/VicTrains-Clarity/index.html) &middot; [Get the complete resource pack](../../build/release/VicTrains-Clarity/MTR_VicTrains_RP-Clarity.zip)
-
 ## Install
 
-Keep the [Yard mod](YARD.md) for your Minecraft version and loader. Copy `MTR_VicTrains_RP-Clarity.zip` into your instance's `resourcepacks` folder. Leave it zipped. In Minecraft's resource pack screen, disable the previous VicTrains pack and enable Clarity. Switch back to Yard at any time to compare. The JAR and your saved worlds need no changes.
-
-## Listen
-
-Open `index.html` in a browser. The recordings are embedded and work offline. Press **A** for Clarity or **B** for Yard while the train is moving. Both play at the same position and volume. Select a chapter and choose **Repeat** to hear it again.
-
-| Recording | What to listen for |
-| --- | --- |
-| [On board](../../build/release/VicTrains-Clarity/HCMT-Departure.mp3) | The train moves off at 0.8 s. The whine comes in over the hum and a short air release. Select **Final note** for the last few metres. The player also has a slower run in the middle car and a faster run near a gangway. |
-| [Station run](../../build/release/VicTrains-Clarity/HCMT-Station.mp3) | Select **Departure** to hear the first pitch change around 14 s. **Final stop** covers the return to the 952.5 Hz tone at about 63.5 s, the stop at 68.5 s and the brief decay. |
-| [ATO hold at 80 km/h](../../build/release/VicTrains-Clarity/HCMT-Onboard.mp3) | Listen at 2 and 6 s. The last pickup starts at 10 s and cuts out when the driver takes over around 10.7 s. The player also has 50, 60, 70 and 96 km/h recordings. |
+[Restore `MTR_VicTrains_RP-Clarity.zip`](README.md#resource-pack-sources) and copy it into the instance's `resourcepacks` folder. Leave it zipped. Keep the [Yard mod](YARD.md) for your Minecraft version and loader. In Minecraft's resource pack screen, disable the previous VicTrains pack and enable Clarity. To compare the sound, switch between Clarity and Yard with one pack enabled at a time. The JAR and your saved worlds need no changes.
 
 ## What changed
 
@@ -45,6 +33,4 @@ The narrow motor note during the first two complete ATO pickups measured 3.6 to 
 
 A clean build reproduced the tested ZIP byte for byte. Nine of its 382 entries differ from Yard. They are the label, two HCMT volume tables and six HCMT sounds. All other entries, including the models, textures, PIDs, preparation list and other fleets' sounds, match Yard exactly.
 
-The [source patch](../../build/release/VicTrains-Clarity/VicTrains-Clarity.patch) is relative to the Yard source snapshot. The workspace already contains these changes. [Checksums](../../build/release/VicTrains-Clarity/SHA256.txt) cover the pack, player, MP3s, patch and guide.
-
-Run `python tools/victrains/build_sounds.py` with Python 3.12, NumPy, SoundFile and FFmpeg available. The builder verifies the Overhead base ZIP and writes `resourcepacksforgpt/MTR_VicTrains_RP-Clarity.zip`. Use `--output` for a separate copy. Run `python tools/victrains/test_sounds.py` to check the default ZIP or set `JUNCTIONS_PACK` to the path of a different build. All 14 sound and pack tests passed.
+The original Clarity build passed all 14 sound and pack tests. The current sound builder produces [Balance](BALANCE.md#rebuild). For the exact Clarity mix, use the [archived pack](README.md#resource-pack-sources).

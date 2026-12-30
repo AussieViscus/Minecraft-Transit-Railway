@@ -1,18 +1,34 @@
 # Victorian trains resource pack
 
-See the [branch changelog](../../CHANGELOG.md) for the combined features and [how to build MTR](../../CHANGELOG.md#building-the-mod). The guides below describe individual milestones. Their media, resource packs and test results under `build/release` are local files.
+See the [branch changelog](../../CHANGELOG.md) for the combined features and [how to build MTR](../../CHANGELOG.md#building-the-mod). The guides below describe individual milestones.
 
-[**VicTrains Infrastructure**](INFRASTRUCTURE.md) adds VR platform edges and paving, automatic escalator landings, rail-following bridge and tunnel construction, and face-mounted signals. Use the matching Infrastructure mod with the Balance pack. The [illustrated field guide](../../build/release/VicTrains-Infrastructure/index.html) includes the release files and the River Junction example world.
+[**VicTrains Infrastructure**](INFRASTRUCTURE.md) adds VR platform edges and paving, automatic escalator landings, rail-following bridge and tunnel construction, and face-mounted signals.
 
-Use **[VicTrains Balance](BALANCE.md)** for the updated HCMT, Siemens Nexas, Comeng and X'Trapolis 100 sounds. Enable `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` with the Infrastructure or Yard mod. The [offline player](../../build/release/VicTrains-Balance/index.html) compares Balance with [Clarity](CLARITY.md), including the individual sound files and uncompressed sources.
+Use **[VicTrains Balance](BALANCE.md)** for the updated HCMT, Siemens Nexas, Comeng and X'Trapolis 100 sounds. See [Clarity](CLARITY.md) for the earlier mix.
 
-**[VicTrains Yard](YARD.md)** introduced faster loading for all five detailed fleets. See the [in-game performance comparison](../../build/release/VicTrains-Yard/yard.html).
+**[VicTrains Yard](YARD.md)** introduced faster loading for all five detailed fleets. The [performance notes](PERFORMANCE.md) cover later improvements.
 
 For **Junctions 2**, see the [installation and wiring guide](JUNCTIONS-2.md). That build introduced the 2,048-block crossover search, left and right rail selection, manual 3- and 4-track gantries and updated HCMT sounds.
 
-For the previous **Junctions** release with five fleet sound profiles, HCMT automatic cruise sounds, crossover wiring and shorter gantries, see the [installation and build guide](JUNCTIONS.md). The complete pack is `resourcepacksforgpt/MTR_VicTrains_RP-Junctions.zip`.
+For the previous **Junctions** release with five fleet sound profiles, HCMT automatic cruise sounds, crossover wiring and shorter gantries, see the [installation and build guide](JUNCTIONS.md).
 
-For the new seven-car **HCMT Metro Tunnel edition**, see [HCMT installation, research and build notes](HCMT.md). The instructions below describe the original VicTrains pack and its VLocity build.
+For the seven-car **HCMT Metro Tunnel edition**, see [HCMT installation, research and build notes](HCMT.md).
+
+## Resource pack sources
+
+The current [Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) contains the complete pack. Copy the folder containing `pack.mcmeta` and `assets` into Minecraft's `resourcepacks` directory. The platform artwork generator can measure this folder directly. Gradle builds the mod independently of the pack.
+
+Older generators and regression tests use particular ZIP editions. A checkout with Git history can retrieve just the missing file. For example, the sound generator uses Overhead. Run this from the repository root if that ZIP is absent.
+
+```sh
+git restore --source=34eb9513 --worktree -- resourcepacksforgpt/MTR_VicTrains_RP-Overhead.zip
+```
+
+Substitute the filename required by the guide. The original VLocity tests use `MTR_VicTrains_RP.zip`. The HCMT, Metro and Overhead generators use the preceding edition in that order. For available filenames, run `git ls-tree --name-only 34eb9513:resourcepacksforgpt`.
+
+The two Blender geometry checks load the supplied VLocity model from the [original archive](../../resourcepacksforgpt/australian-vline-vlocity-dmu-passenger-train.zip) in a temporary directory. Pass `--source` after Blender's `--` separator to inspect a different extracted model.
+
+## Original VLocity pack
 
 The pack in `resourcepacksforgpt/MTR_VicTrains_RP.zip` adds three separately
 selectable VLocity carriages and adjusts the wheel spacing of Comeng, Siemens
@@ -146,8 +162,8 @@ python -B -m unittest discover -s tools/victrains -p "test_*.py"
 python -B tools/victrains/test_integrate_vlocity.py --pack resourcepacksforgpt/MTR_VicTrains_RP.zip
 python -B tools/victrains/test_vlocity_cab.py --pack resourcepacksforgpt/MTR_VicTrains_RP.zip
 python -B tools/victrains/validate_pack.py --pack build/vlocity/pack --base /path/to/original/MTR_VicTrains_RP.zip --repo . --report build/vlocity/validation.json
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_displays.py -- --source "/path/to/source/Vline Sketchfab.blend"
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_cab_geometry.py -- --source "/path/to/source/Vline Sketchfab.blend"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_displays.py
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tools/victrains/test_vlocity_cab_geometry.py
 ./gradlew fabric:test --tests org.mtr.mod.data.VLineDisplayStateTest -PminecraftVersion=1.20.1
 ./gradlew fabric:test --tests org.mtr.mod.resource.CurrentRouteDestinationTest --tests org.mtr.mod.resource.CabControlTest --tests org.mtr.core.data.VehicleCabControlsTest -PminecraftVersion=1.20.1
 ```

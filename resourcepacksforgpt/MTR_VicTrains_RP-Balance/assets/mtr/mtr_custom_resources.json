@@ -1,0 +1,1451 @@
+{
+  "vehicles": [
+    {
+      "id": "mtr_custom_train_vline_sprinter_red_cab_3",
+      "name": "V/Line Sprinter Railcar",
+      "color": "7F3F98",
+      "transportMode": "TRAIN",
+      "length": 26.0,
+      "width": 2.0,
+      "bogie1Position": -8.84,
+      "bogie2Position": 8.84,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "V/Line Sprinter Railcar",
+      "wikipediaArticle": "",
+      "tags": [],
+      "models": [
+        {
+          "modelResource": "mtr:vline_sprinter/vline_sprinter.obj",
+          "textureResource": "mtr:vline_sprinter/vline_sprinter",
+          "modelPropertiesResource": "mtr:vline_sprinter/properties_ec2b4f30.json",
+          "positionDefinitionsResource": "mtr:vline_sprinter/definition_92c8345d.json",
+          "flipTextureV": false
+        }
+      ],
+      "bogie1Models": [],
+      "bogie2Models": [],
+      "hasGangway1": false,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "legacyRiderOffset": 0.2,
+      "bveSoundBaseResource": "dm90",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_xtrapolis_front_cab_1",
+      "name": "Metro Trains Melbourne Alstom X'Trapolis 100 (Forwards)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 3.046,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 1.0,
+      "couplingPadding2": 0.0,
+      "description": "Metro Trains Melbourne | Alstom X'Trapolis 100 178M | Motor",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_xtrapolis",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_1"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/interaction_motor.bbmodel",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/interaction_motor.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/body_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/body_178m.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/saloon_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/saloon_178m.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/controls.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xtrap100",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_xtrapolis_back_cab_2",
+      "name": "Metro Trains Melbourne Alstom X'Trapolis 100 (Backwards)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 3.046,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 1.0,
+      "description": "Metro Trains Melbourne | Alstom X'Trapolis 100 177M | Motor",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_xtrapolis",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_2"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/interaction_motor.bbmodel",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/interaction_motor.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/body_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/body_177m.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/saloon_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/saloon_177m.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/controls.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xtrap100",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_xtrapolis_carriage_trailer",
+      "name": "Metro Trains Melbourne Alstom X'Trapolis 100 Carriage (Trailer)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 23.0,
+      "width": 3.046,
+      "bogie1Position": -7.82,
+      "bogie2Position": 7.82,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "Metro Trains Melbourne | Alstom X'Trapolis 100 1389T | Trailer",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_xtrapolis",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/interaction_trailer.bbmodel",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/interaction_trailer.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/body_trailer.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/body_1389t.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/saloon_trailer.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/saloon_1389t.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xtrapolis/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_xtrapolis/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xtrapolis/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xtrapolis/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xtrap100",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_comeng_front_cab_1",
+      "name": "Metro Trains Melbourne Comeng Alstom (Forwards)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 3.05,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 1.0,
+      "couplingPadding2": 0.0,
+      "description": "Metro Trains Melbourne | Comeng Alstom 610M | Motor",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_comeng",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_1"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/interaction_motor.bbmodel",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/interaction_motor.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/body_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/body_610m.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/saloon_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/saloon_610m.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/controls.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_comeng",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_comeng_back_cab_2",
+      "name": "Metro Trains Melbourne Comeng Alstom (Backwards)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 3.05,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 1.0,
+      "description": "Metro Trains Melbourne | Comeng Alstom 609M | Motor",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_comeng",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_2"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/interaction_motor.bbmodel",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/interaction_motor.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/body_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/body_609m.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/saloon_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/saloon_609m.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/controls.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_comeng",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_comeng_carriage_trailer",
+      "name": "Metro Trains Melbourne Comeng Alstom Carriage (Trailer)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 3.05,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "Metro Trains Melbourne | Comeng Alstom 1155T | Trailer",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_comeng",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/interaction_trailer.bbmodel",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/interaction_trailer.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/body_trailer.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/body_1155t.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_comeng/saloon_trailer.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/saloon_1155t.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_comeng/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_comeng/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_comeng/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_comeng/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_comeng",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_siemens_front_cab_1",
+      "name": "Metro Trains Melbourne Siemens Nexas (Forwards)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 2.95,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 0.3,
+      "couplingPadding2": 0.0,
+      "description": "Metro Trains Melbourne | Siemens Nexas 798M | Motor",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_siemens",
+        "iso_3166:AU",
+        "doors:2",
+        "type:cab_1"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/interaction_motor.bbmodel",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/interaction_motor.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/body_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/body_798m.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/saloon_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/saloon_798m.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/controls.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_siemens",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_siemens_back_cab_2",
+      "name": "Metro Trains Melbourne Siemens Nexas (Backwards)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 2.95,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.3,
+      "description": "Metro Trains Melbourne | Siemens Nexas 797M | Motor",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_siemens",
+        "iso_3166:AU",
+        "doors:2",
+        "type:cab_2"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/interaction_motor.bbmodel",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/interaction_motor.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/body_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/body_797m.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/saloon_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/saloon_797m.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/controls.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_siemens",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "mtr_custom_train_melbourne_siemens_carriage_trailer",
+      "name": "Metro Trains Melbourne Siemens Nexas Carriage (Trailer)",
+      "color": "00A4E3",
+      "transportMode": "TRAIN",
+      "length": 24.0,
+      "width": 2.95,
+      "bogie1Position": -8.16,
+      "bogie2Position": 8.16,
+      "couplingPadding1": 0.0,
+      "couplingPadding2": 0.0,
+      "description": "Metro Trains Melbourne | Siemens Nexas 2549T | Trailer",
+      "wikipediaArticle": "",
+      "tags": [
+        "family:melbourne_siemens",
+        "iso_3166:AU",
+        "doors:2",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/interaction_trailer.bbmodel",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/interaction_trailer.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/body_trailer.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/body_2549t.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_siemens/saloon_trailer.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/saloon_2549t.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_siemens/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_siemens/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_siemens/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_siemens/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_siemens",
+      "legacySpeedSoundBaseResource": "",
+      "legacySpeedSoundCount": 1,
+      "legacyUseAccelerationSoundsWhenCoasting": false,
+      "legacyConstantPlaybackSpeed": false,
+      "legacyDoorSoundBaseResource": "",
+      "legacyDoorCloseSoundTime": 0.0
+    },
+    {
+      "id": "melbourne_hcmt_9001_cab_1",
+      "name": "Melbourne HCMT 9001 · Front cab",
+      "color": "0079C2",
+      "transportMode": "TRAIN",
+      "length": 24.648,
+      "width": 3.04,
+      "bogie1Position": -8.1,
+      "bogie2Position": 8.1,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Metro Trains Melbourne · E001 car 1 of 7 · Tc",
+      "wikipediaArticle": "High_Capacity_Metro_Train",
+      "tags": [
+        "family:hcmt",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_1"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/interaction_cab.bbmodel",
+          "textureResource": "mtr:melbourne_hcmt/cab_speed_idle.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_tc.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/exterior_tc.obj",
+          "textureResource": "mtr:melbourne_hcmt/exterior_palette.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/exterior_9001.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/saloon_tc.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interior.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/gear_tc.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/cab_controls.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/cab_controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_hcmt"
+    },
+    {
+      "id": "melbourne_hcmt_9101_trailer",
+      "name": "Melbourne HCMT 9101 · Accessible motor (pantograph)",
+      "color": "0079C2",
+      "transportMode": "TRAIN",
+      "length": 22.18,
+      "width": 3.04,
+      "bogie1Position": -7.55,
+      "bogie2Position": 7.55,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Metro Trains Melbourne · E001 car 2 of 7 · DMp · raised pantograph",
+      "wikipediaArticle": "High_Capacity_Metro_Train",
+      "tags": [
+        "family:hcmt",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/interaction_saloon.bbmodel",
+          "textureResource": "mtr:textures/block/white.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_dmp.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/exterior_mid.obj",
+          "textureResource": "mtr:melbourne_hcmt/exterior_palette.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/exterior_9101.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/saloon_dmp.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interior.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/gear_dmp.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_hcmt"
+    },
+    {
+      "id": "melbourne_hcmt_9201_trailer",
+      "name": "Melbourne HCMT 9201 · Motor (pantograph)",
+      "color": "0079C2",
+      "transportMode": "TRAIN",
+      "length": 22.18,
+      "width": 3.04,
+      "bogie1Position": -7.55,
+      "bogie2Position": 7.55,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Metro Trains Melbourne · E001 car 3 of 7 · Mp1 · raised pantograph",
+      "wikipediaArticle": "High_Capacity_Metro_Train",
+      "tags": [
+        "family:hcmt",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/interaction_saloon.bbmodel",
+          "textureResource": "mtr:textures/block/white.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_middle.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/exterior_mid.obj",
+          "textureResource": "mtr:melbourne_hcmt/exterior_palette.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/exterior_9201.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/saloon_mp.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interior.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/gear_mp.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_hcmt"
+    },
+    {
+      "id": "melbourne_hcmt_9301_trailer",
+      "name": "Melbourne HCMT 9301 · Centre trailer",
+      "color": "0079C2",
+      "transportMode": "TRAIN",
+      "length": 22.18,
+      "width": 3.04,
+      "bogie1Position": -7.55,
+      "bogie2Position": 7.55,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Metro Trains Melbourne · E001 car 4 of 7 · DT",
+      "wikipediaArticle": "High_Capacity_Metro_Train",
+      "tags": [
+        "family:hcmt",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/interaction_saloon.bbmodel",
+          "textureResource": "mtr:textures/block/white.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_middle.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/exterior_mid.obj",
+          "textureResource": "mtr:melbourne_hcmt/exterior_palette.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/exterior_9301.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/saloon_dt.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interior.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/gear_dt.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_hcmt"
+    },
+    {
+      "id": "melbourne_hcmt_9701_trailer",
+      "name": "Melbourne HCMT 9701 · Motor (pantograph)",
+      "color": "0079C2",
+      "transportMode": "TRAIN",
+      "length": 22.18,
+      "width": 3.04,
+      "bogie1Position": -7.55,
+      "bogie2Position": 7.55,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Metro Trains Melbourne · E001 car 5 of 7 · Mp2 · raised pantograph",
+      "wikipediaArticle": "High_Capacity_Metro_Train",
+      "tags": [
+        "family:hcmt",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/interaction_saloon.bbmodel",
+          "textureResource": "mtr:textures/block/white.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_middle.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/exterior_mid.obj",
+          "textureResource": "mtr:melbourne_hcmt/exterior_palette.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/exterior_9701.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/saloon_mp.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interior.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/gear_mp.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_hcmt"
+    },
+    {
+      "id": "melbourne_hcmt_9801_trailer",
+      "name": "Melbourne HCMT 9801 · Accessible motor (pantograph)",
+      "color": "0079C2",
+      "transportMode": "TRAIN",
+      "length": 22.18,
+      "width": 3.04,
+      "bogie1Position": -7.55,
+      "bogie2Position": 7.55,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Metro Trains Melbourne · E001 car 6 of 7 · DMp · raised pantograph",
+      "wikipediaArticle": "High_Capacity_Metro_Train",
+      "tags": [
+        "family:hcmt",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/interaction_saloon.bbmodel",
+          "textureResource": "mtr:textures/block/white.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_dmp.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/exterior_mid.obj",
+          "textureResource": "mtr:melbourne_hcmt/exterior_palette.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/exterior_9801.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/saloon_dmp.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interior.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/gear_dmp.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_hcmt"
+    },
+    {
+      "id": "melbourne_hcmt_9901_cab_2",
+      "name": "Melbourne HCMT 9901 · Rear cab",
+      "color": "0079C2",
+      "transportMode": "TRAIN",
+      "length": 24.648,
+      "width": 3.04,
+      "bogie1Position": -8.1,
+      "bogie2Position": 8.1,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Metro Trains Melbourne · E001 car 7 of 7 · Tc",
+      "wikipediaArticle": "High_Capacity_Metro_Train",
+      "tags": [
+        "family:hcmt",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_2"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/interaction_cab.bbmodel",
+          "textureResource": "mtr:melbourne_hcmt/cab_speed_idle.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interaction_tc.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/exterior_tc.obj",
+          "textureResource": "mtr:melbourne_hcmt/exterior_palette.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/exterior_9901.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/saloon_tc.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/interior.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/gear_tc.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/running_gear.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_hcmt/cab_controls.obj",
+          "textureResource": "mtr:melbourne_hcmt/saloon.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/cab_controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_hcmt/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_hcmt/gear.png",
+          "modelPropertiesResource": "mtr:melbourne_hcmt/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_hcmt/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_hcmt"
+    },
+    {
+      "id": "vline_vlocity_front",
+      "name": "VLocity — Front",
+      "description": "V/Line VLocity DMU · repeat Front, Middle, Rear for coupled three-car units",
+      "color": "7F3F98",
+      "transportMode": "TRAIN",
+      "length": 23.325805,
+      "width": 2.981379,
+      "bogie1Position": -7.4923,
+      "bogie2Position": 7.964407,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0.1,
+      "tags": [
+        "family:vlocity",
+        "iso_3166:AU",
+        "doors:2",
+        "type:cab_1"
+      ],
+      "wikipediaArticle": "V/Line_VLocity",
+      "models": [
+        {
+          "modelResource": "mtr:vline_vlocity/interaction_cab.bbmodel",
+          "textureResource": "mtr:vline_vlocity/black.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/interaction_cab.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:vline_vlocity/cab.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/cab.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:vline_vlocity/cab_controls.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/cab_controls.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/controls_forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:vline_vlocity/bogie.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:vline_vlocity/bogie.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_vlocity"
+    },
+    {
+      "id": "vline_vlocity_middle",
+      "name": "VLocity — Middle",
+      "description": "V/Line VLocity DMU · repeat Front, Middle, Rear for coupled three-car units",
+      "color": "7F3F98",
+      "transportMode": "TRAIN",
+      "length": 22.787978,
+      "width": 2.981387,
+      "bogie1Position": -7.695494,
+      "bogie2Position": 7.761213,
+      "couplingPadding1": 0.1,
+      "couplingPadding2": 0.1,
+      "tags": [
+        "family:vlocity",
+        "iso_3166:AU",
+        "doors:2",
+        "type:trailer"
+      ],
+      "wikipediaArticle": "V/Line_VLocity",
+      "models": [
+        {
+          "modelResource": "mtr:vline_vlocity/interaction_middle.bbmodel",
+          "textureResource": "mtr:vline_vlocity/black.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/interaction_middle.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:vline_vlocity/middle.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/middle.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:vline_vlocity/bogie.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:vline_vlocity/bogie.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_vlocity"
+    },
+    {
+      "id": "vline_vlocity_rear",
+      "name": "VLocity — Rear",
+      "description": "V/Line VLocity DMU · repeat Front, Middle, Rear for coupled three-car units",
+      "color": "7F3F98",
+      "transportMode": "TRAIN",
+      "length": 23.325805,
+      "width": 2.981379,
+      "bogie1Position": -7.964407,
+      "bogie2Position": 7.4923,
+      "couplingPadding1": 0.1,
+      "couplingPadding2": 0,
+      "tags": [
+        "family:vlocity",
+        "iso_3166:AU",
+        "doors:2",
+        "type:cab_2"
+      ],
+      "wikipediaArticle": "V/Line_VLocity",
+      "models": [
+        {
+          "modelResource": "mtr:vline_vlocity/interaction_cab.bbmodel",
+          "textureResource": "mtr:vline_vlocity/black.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/interaction_cab.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:vline_vlocity/cab_reverse.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/cab_reverse.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:vline_vlocity/cab_controls.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/cab_controls.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/controls_reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:vline_vlocity/bogie.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:vline_vlocity/bogie.obj",
+          "textureResource": "mtr:vline_vlocity/exterior.png",
+          "modelPropertiesResource": "mtr:vline_vlocity/bogie.json",
+          "positionDefinitionsResource": "mtr:vline_vlocity/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_vlocity"
+    }
+  ],
+  "signs": [],
+  "rails": [],
+  "objects": []
+}

@@ -10,7 +10,6 @@ the final pack separately.
 """
 import argparse
 import copy
-import importlib.util
 import math
 from pathlib import Path
 import sys
@@ -25,7 +24,7 @@ except ImportError:
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parent.parent / 'build/vlocity/source/source/Vline Sketchfab.blend'
+SOURCE = None
 
 
 def bounds(points):
@@ -60,10 +59,11 @@ def face_signatures(part, faces):
 class VLocityDisplayPlacementTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        spec = importlib.util.spec_from_file_location('vlocity_display_exporter', HERE / 'export_vlocity.py')
-        cls.exporter = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(cls.exporter)
-        bpy.ops.wm.open_mainfile(filepath=str(SOURCE.resolve()))
+        sys.path.insert(0, str(HERE))
+        import export_vlocity as exporter
+        from vlocity_test_source import open_model
+        cls.exporter = exporter
+        open_model(SOURCE)
         depsgraph = bpy.context.evaluated_depsgraph_get()
         cls.cars = {}
         for kind, root_name in (('cab', 'exterior'), ('middle', 'exterior_middle')):
@@ -276,7 +276,9 @@ class VLocityDisplayPlacementTest(unittest.TestCase):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=SOURCE)
-    arguments = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+    arguments = sys.argv[1:] if sys.argv[0].endswith('.py') else []
+    if '--' in sys.argv:
+        arguments = sys.argv[sys.argv.index('--') + 1:]
     args = parser.parse_args(arguments)
     SOURCE = args.source
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(VLocityDisplayPlacementTest)

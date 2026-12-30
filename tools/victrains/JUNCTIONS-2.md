@@ -1,12 +1,10 @@
 # VicTrains | Junctions 2
 
-[Open the offline player and in-game photos](../../build/release/Junctions-2/index.html) or [listen to the seven-car HCMT at 80 km/h](../../build/release/Junctions-2/HCMT-ATO-80.mp3).
-
 ## Install
 
 1. Back up the world and close Minecraft. For multiplayer, update the server and each client together.
 2. [Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1 or 1.20.4. Replace the previous MTR JAR with **one** matching build. On Quilt 0.29.1 with Fabric API for Minecraft 1.20.1, use the Fabric 1.20.1 JAR.
-3. Put the [Junctions 2 resource pack ZIP](../../build/release/Junctions-2/MTR_VicTrains_RP-Junctions-2.zip) into each client's `resourcepacks` folder. Leave it zipped. Enable it and disable earlier VicTrains packs. Keep the old files outside the active folders for comparison.
+3. [Restore `MTR_VicTrains_RP-Junctions-2.zip`](README.md#resource-pack-sources) and copy it to each client's `resourcepacks` folder. Leave it zipped. Enable it and disable earlier VicTrains packs.
 
 Existing overheads keep their geometry and connections. Back up before using the new gantries. An older mod cannot load the four new block IDs. To test an older build, use a world copy from before the upgrade.
 
@@ -47,11 +45,11 @@ Face along the line. Place one block at the **left foot**, three blocks to the l
 - For shaped crossover wires, place the gantries at the survey positions and use the rail nodes. A powered truss can carry two extra registrations. Breaking a foot or a beam segment removes the assembly.
 - All trains retain their original height, length, wheel spacing and passenger displays. Contact height is 5.268263 blocks above the rail-node base.
 
-## Compare HCMT audio
+## HCMT audio
 
-Choose **HCMT** in the player and switch between **Updated** and **Previous** without losing your place. **Station run** includes doors, departure, cruise, manual takeover, braking and the final air release. **7-car cruise** is a separate stereo recording of the whole train in Minecraft. Both use original synthesised train sounds.
+The original comparison used a station run and a separate seven-car cruise in Minecraft. Both used original synthesised train sounds.
 
-| Station run | Listen for |
+| Station run | Observation |
 | --- | --- |
 | 0:12 | The opening whine changes into a smoother, pitched inverter sound. |
 | 0:32 | Automatic speed hold begins at 80 km/h. The first two seconds are unpowered. |
@@ -72,12 +70,9 @@ The original sound design used [HCMT traction](https://www.youtube.com/watch?v=m
 - At the 325-block junction the same-track survey and direct diagonal selection saved identical wires. All 36 original masts stayed in place, with 34 through spans, 17 diagonal spans and 16 added arms. The approach wires stayed connected. After restarting Minecraft, a second survey left the layout unchanged. In a separate test with clear ground, **Signal gantry** and **Left** produced 18 trusses and the same 51 spans.
 - Fabric and Forge on 1.20.1 and 1.20.4 each ran 204 junction layouts and another 99 with consecutive crossovers or an additional track. At 2,048 blocks, all 208 masts, 309 spans and 102 arms persisted. I reopened the Fabric 1.20.1 test world under Quilt and checked these counts again, along with 14 signals on the four manual gantries and six simultaneous wire connections at a four-track scissors crossover.
 - The resource pack passed 97 checks including 18 in Blender. The ZIP rebuilt byte for byte. Only the pack metadata and eight HCMT audio files differ from Junctions. In the stereo seven-car recording, the motor tone around 680 Hz increased by about 5.9 dB relative to rolling noise during pickup. The last tone continues for about half a second longer.
-- The offline player can play all five fleets, export six recordings and switch HCMT versions at the same playback position. I checked the controls at desktop and mobile sizes.
 
 The tests used integrated servers and local copies. They did not cover Realms, dedicated servers or every third-party mod. The offline clients logged authentication errors. The base mod also logged the pre-existing missing minecart sound and cargo loader and unloader loot table issues.
 
 ### Rebuild
 
-From the repository root, run `python tools/victrains/build_sounds.py` with NumPy, SoundFile and FFmpeg with libvorbis available. The input is the preserved Overhead edition ZIP. Use `--ffmpeg` to specify the executable. Run `python tools/victrains/test_sounds.py -v` for the sound checks. The mod tests include `OverheadReachTest`, `OverheadJunctionTest`, `OverheadMeshTest` and `HcmtSpeedHoldTest`.
-
-The [incremental source patch](../../build/release/Junctions-2/Junctions-2.patch) is relative to the previous Junctions source. [SHA-256 checksums](../../build/release/Junctions-2/SHA256.txt) cover the release files.
+Use the [archived Junctions 2 ZIP](README.md#resource-pack-sources) for this version. Follow the [Balance rebuild instructions](BALANCE.md#rebuild) to generate and check the current audio. The mod tests include `OverheadReachTest`, `OverheadJunctionTest`, `OverheadMeshTest` and `HcmtSpeedHoldTest`.

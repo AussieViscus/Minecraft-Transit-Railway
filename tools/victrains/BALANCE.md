@@ -1,27 +1,12 @@
 # VicTrains Balance
 
-[Get the complete resource pack](../../build/release/VicTrains-Balance/MTR_VicTrains_RP-Balance.zip) &middot; [Compare the HCMT whine](../../build/release/VicTrains-Balance/index.html#hcmt/async) &middot; [Download the 60 source WAVs](../../build/release/VicTrains-Balance/VicTrains-Balance-Source-WAVs.zip)
-
 ## Install
 
-Keep the [Yard mod](YARD.md) for your Minecraft version and loader. Copy `MTR_VicTrains_RP-Balance.zip` to your instance's `resourcepacks` folder and leave it zipped. Select Balance in Minecraft and disable the previous VicTrains pack. To switch back, select [Clarity](CLARITY.md) in its place. The separate WAV archive is for listening only.
+Copy the [MTR_VicTrains_RP-Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into your instance's `resourcepacks` folder. Check that `pack.mcmeta` sits directly inside the copied folder. Select Balance in Minecraft and disable the previous VicTrains pack. This sound update works with the [Yard mod](YARD.md) and later builds.
 
 ## Compare the sounds directly
 
-To hear just the main HCMT tone, open the [Balance Ogg](../../build/release/VicTrains-Balance/Whine/HCMT-async-Balance.ogg), [Clarity Ogg](../../build/release/VicTrains-Balance/Whine/HCMT-async-Clarity.ogg) or [uncompressed source WAV](../../build/release/VicTrains-Balance/Whine/HCMT-async-Source.wav). The full train sound also includes two quieter tones that move with speed.
-
-Open the [offline player](../../build/release/VicTrains-Balance/index.html) in Edge or Chrome. The page includes the recordings and images. The optional links under **About these recordings** open online.
-
-Select **Sound files**, choose a train and press **Repeat**. Press **A** to hear the shipped Balance Ogg, **B** for the previous Clarity Ogg, or **C** for the new 24-bit source WAV. Each plays at its original pitch and the same playback gain. Click the download icon to save the selected file. These individual sounds play alone. In Minecraft, the train blends them as speed and power change.
-
-| Listen for | Where to start |
-| --- | --- |
-| HCMT whine and motor building together | [Front car](../../build/release/VicTrains-Balance/WAV/HCMT-Front.wav) or the slower [middle car](../../build/release/VicTrains-Balance/WAV/HCMT-Middle.wav). Choose **Power change** in the player to repeat the transition. |
-| Shorter braking tone | In the [HCMT station run](../../build/release/VicTrains-Balance/index.html#hcmt/station), select **Final stop**. The fixed tone starts around 65.3 s in Balance and 63.4 s in Clarity. The train stops at 68.5 s. |
-| ATO motor above the running sound | [80 km/h](../../build/release/VicTrains-Balance/index.html#ato/80). Listen at 2 and 6 s. The driver takes over around 10.7 s and cuts the last pickup short. Try the other speeds while the clip plays. |
-| Each train's traction sound | Compare [Siemens Nexas](../../build/release/VicTrains-Balance/index.html#siemens/async), [X'Trapolis 100](../../build/release/VicTrains-Balance/index.html#xtrap100/rise) and [Comeng](../../build/release/VicTrains-Balance/index.html#comeng/traction_dc). Choose **Station run** to hear the selected train accelerate and brake. |
-
-The [WAV folder](../../build/release/VicTrains-Balance/WAV/) has 12 stereo game recordings. The player includes both packs as lossless FLAC, with the same audio samples as the WAV exports for Balance. All runs use the same gain of 3.5 and brief fades at the clip edges. The original game capture was 16-bit. The 24-bit exports retain the fractional values after volume adjustment.
+Play the [main HCMT tone](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_hcmt/async.ogg) in isolation or listen in game for the two quieter tones that move with speed. Compare the [Siemens Nexas](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_siemens/async.ogg), [X'Trapolis 100](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_xtrap100/rise.ogg) and [Comeng](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_comeng/traction_dc.ogg) traction sounds. To compare the previous mix, enable [Clarity](CLARITY.md) in place of Balance.
 
 ## What changed
 
@@ -53,10 +38,12 @@ Across the 56 revised sounds the median RMS difference between the decoded Ogg a
 
 ## Rebuild
 
-From the repository root with Python, NumPy, SoundFile and FFmpeg with libvorbis installed, run the following commands. The pack builder uses the original Overhead ZIP as its base. The optional WAV export checks the regenerated sources against the pack and requires a new output filename.
+[Restore the Overhead ZIP](README.md#resource-pack-sources) before rebuilding the audio. From the repository root with Python, NumPy, SoundFile and FFmpeg with libvorbis installed, run the following commands. The builder writes `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` separately from the unpacked folder. The optional export checks the 60 regenerated WAV sources against the ZIP and requires a new output filename.
 
 ```powershell
 python tools/victrains/build_sounds.py
 python tools/victrains/test_sounds.py
 python tools/victrains/export_metro_wavs.py VicTrains-Balance-Source-WAVs.zip
 ```
+
+For an optional local copy of SoundFile and imageio-ffmpeg in `tools/victrains/.local`, add that directory to `PYTHONPATH` for the session. Use `python -c "import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())"` to find the executable and pass its path to `build_sounds.py --ffmpeg`. Git ignores the local tool directory.

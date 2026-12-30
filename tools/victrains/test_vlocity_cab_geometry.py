@@ -18,7 +18,7 @@ except ImportError:
 
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parents[1] / 'build/vlocity-adjustments/rebuild/source/source/Vline Sketchfab.blend'
+SOURCE = None
 
 
 @unittest.skipUnless(bpy is not None, 'Requires Blender to inspect the supplied cabin geometry')
@@ -27,8 +27,9 @@ class VLocityCabGeometryTest(unittest.TestCase):
     def setUpClass(cls):
         sys.path.insert(0, str(HERE))
         import export_vlocity as exporter
+        from vlocity_test_source import open_model
         cls.exporter = exporter
-        bpy.ops.wm.open_mainfile(filepath=str(SOURCE.resolve()))
+        open_model(SOURCE)
         deps = bpy.context.evaluated_depsgraph_get()
         root = bpy.data.objects['exterior']
         objects = [obj for obj in (root, *root.children_recursive)
@@ -268,7 +269,9 @@ class VLocityCabGeometryTest(unittest.TestCase):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=SOURCE)
-    arguments = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]
+    arguments = sys.argv[1:] if sys.argv[0].endswith('.py') else []
+    if '--' in sys.argv:
+        arguments = sys.argv[sys.argv.index('--') + 1:]
     SOURCE = parser.parse_args(arguments).source
     result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(VLocityCabGeometryTest))
     if not result.wasSuccessful():
