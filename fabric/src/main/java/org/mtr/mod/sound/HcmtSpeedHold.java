@@ -1,5 +1,9 @@
 package org.mtr.mod.sound;
 
+import org.mtr.core.data.PathData;
+import org.mtr.core.data.VehicleExtraData;
+import org.mtr.core.tool.Utilities;
+
 /**
  * A small reapplication of traction heard under automatic speed regulation.
  * This is one sound envelope per train, advanced by simulated milliseconds,
@@ -15,8 +19,15 @@ public final class HcmtSpeedHold {
 	private float amount;
 	private float pitch = 1;
 
-	public void update(long millis, boolean onRoute, boolean manual, int powerLevel, double target, double speed, double oldSpeed) {
-		final boolean steady = onRoute && !manual && powerLevel == 0 && Double.isFinite(target) && target > 0
+	public void update(long millis, VehicleExtraData data, boolean onRoute, double progress, double speed, double oldSpeed) {
+		final int index = Utilities.getIndexFromConditionalList(data.immutablePath, progress);
+		final PathData head = index < 0 || index >= data.immutablePath.size() ? null : data.immutablePath.get(index);
+		final boolean cbtc = head != null && progress >= head.getStartDistance() && progress < head.getEndDistance() && head.isCbtcEnabled();
+		update(millis, onRoute && cbtc, data.getIsCurrentlyManual(), data.getPowerLevel(), data.getSpeedTarget(), speed, oldSpeed);
+	}
+
+	public void update(long millis, boolean onCbtcRoute, boolean manual, int powerLevel, double target, double speed, double oldSpeed) {
+		final boolean steady = onCbtcRoute && !manual && powerLevel == 0 && Double.isFinite(target) && target > 0
 				&& Math.abs(speed - target) <= EPSILON && Math.abs(speed - oldSpeed) <= EPSILON
 				&& Math.abs(speed - lastSpeed) <= EPSILON && Math.abs(target - lastTarget) <= EPSILON;
 		lastSpeed = speed;

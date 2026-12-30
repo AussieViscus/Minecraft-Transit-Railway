@@ -75,6 +75,26 @@ public class BuildTools {
 		CreatePlayerRendererOffsetMixin.create(minecraftVersion, loader, mixinPath, "org.mtr.mixin");
 		createRailNodeChunkMixin(mixinPath);
 		createSignalModelSelectorMixin(mixinPath);
+		createDriverSeatMixins(mixinPath);
+	}
+
+	private void createDriverSeatMixins(Path mixinPath) throws IOException {
+		final boolean fabric = loader.equals("fabric");
+		final boolean legacy = majorVersion == 16;
+		final String livingEntity = fabric || legacy ? "net.minecraft.entity.LivingEntity" : "net.minecraft.world.entity.LivingEntity";
+		for (final String name : new String[]{"DriverSeatUseMixin", "DriverSeatCameraMixin", "DriverSeatPoseMixin"}) {
+			final String source = IOUtils.toString(BuildTools.class.getResource("/" + name + ".java.template"), StandardCharsets.UTF_8)
+					.replace("@client@", fabric ? "net.minecraft.client.MinecraftClient" : "net.minecraft.client.Minecraft")
+					.replace("@use@", fabric ? "doItemUse" : "startUseItem")
+					.replace("@camera@", fabric ? "net.minecraft.client.render.Camera" : legacy ? "net.minecraft.client.renderer.ActiveRenderInfo" : "net.minecraft.client.Camera")
+					.replace("@update@", fabric ? "update" : "setup")
+					.replace("@setPosition@", fabric ? "setPos" : "setPosition")
+					.replace("@models@", fabric ? "net.minecraft.client.render.entity.model" : legacy ? "net.minecraft.client.renderer.entity.model" : "net.minecraft.client.model")
+					.replace("@biped@", fabric ? "BipedEntityModel" : legacy ? "BipedModel" : "HumanoidModel")
+					.replace("@livingEntity@", livingEntity)
+					.replace("@setAngles@", (fabric ? "setAngles" : "setupAnim") + "(L" + livingEntity.replace('.', '/') + ";FFFFF)V");
+			Files.writeString(mixinPath.resolve(name + ".java"), source, StandardCharsets.UTF_8);
+		}
 	}
 
 	private void createSignalModelSelectorMixin(Path mixinPath) throws IOException {

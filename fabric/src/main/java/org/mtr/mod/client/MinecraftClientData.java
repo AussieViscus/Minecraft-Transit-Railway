@@ -189,6 +189,7 @@ public final class MinecraftClientData extends ClientData {
 	}
 
 	public static void reset() {
+		VehicleRidingMovement.reset();
 		EntityHelper.HIDDEN_PLAYERS.clear();
 		RenderVehicles.RIDING_PLAYER_INTERPOLATIONS.clear();
 		MinecraftClientData.instance = new MinecraftClientData();

@@ -2,6 +2,7 @@ package org.mtr.mod.screen;
 
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.Position;
+import org.mtr.core.data.TransportMode;
 import org.mtr.core.operation.UpdateDataRequest;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -34,6 +35,8 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private final ButtonWidgetExtension buttonStyle;
 	private final ButtonWidgetExtension buttonStyleFlip;
 	private final ButtonWidgetExtension buttonRouteMarker;
+	@Nullable
+	private final ButtonWidgetExtension buttonCbtc;
 	@Nullable
 	private ButtonWidgetExtension buttonApproachSpeeds;
 	@Nullable
@@ -103,6 +106,12 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 				MinecraftClient.getInstance().openScreen(null);
 			}
 		});
+		buttonCbtc = rail == null || rail.getTransportMode() != TransportMode.TRAIN ? null : new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE,
+				TextHelper.translatable(rail.isCbtcEnabled() ? "gui.mtr.cbtc_on" : "gui.mtr.cbtc_off"), button -> {
+			final UpdateDataRequest request = new UpdateDataRequest(MinecraftClientData.getInstance()).setCbtcEnabled(rail.getHexId(), !rail.isCbtcEnabled());
+			InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(request));
+			MinecraftClient.getInstance().openScreen(null);
+		});
 		buttonMinus2 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-10"), button -> update(radius - 10, true));
 		buttonMinus1 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-1"), button -> update(radius - 1, true));
 		buttonMinus0 = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-0.1"), button -> update(radius - 0.1, true));
@@ -165,6 +174,12 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		addChild(new ClickableWidget(buttonStyleFlip));
 		if (rail != null && rail.canBeRouteMarker()) {
 			addChild(new ClickableWidget(buttonRouteMarker));
+		}
+		if (buttonCbtc != null) {
+			// Leave the tilt controls at the top and the directional controls together below.
+			final int y = approachText == null ? junctionY() : junctionY() - 3 * LINE_HEIGHT - TEXT_PADDING - SQUARE_SIZE - 2;
+			IDrawing.setPositionAndWidth(buttonCbtc, TEXT_PADDING, y, junctionWidth());
+			addChild(new ClickableWidget(buttonCbtc));
 		}
 		if (buttonApproachSpeeds != null) {
 			IDrawing.setPositionAndWidth(buttonApproachSpeeds, TEXT_PADDING + column + 1, bottom, column - 1);

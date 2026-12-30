@@ -18,6 +18,7 @@ import org.mtr.mod.resource.VehicleResource;
 import org.mtr.mod.sound.BlendedVehicleSound;
 import org.mtr.mod.sound.HcmtSpeedHold;
 import org.mtr.mod.sound.VehicleSoundBase;
+import org.mtr.mod.structure.HcmtDoors;
 
 import javax.annotation.Nullable;
 import java.util.EnumMap;
@@ -39,6 +40,7 @@ public final class PersistentVehicleData {
 	public final CabDisplayState cabDisplayState = new CabDisplayState();
 	private final EnumMap<MetroDisplay.Stock, MetroDisplay> metroDisplays = new EnumMap<>(MetroDisplay.Stock.class);
 	private final TransportMode transportMode;
+	private final ObjectImmutableList<VehicleCar> cars;
 	@Nullable
 	private final HcmtSpeedHold hcmtSpeedHold;
 	private final ObjectArrayList<VehicleSoundBase> vehicleSoundBaseList = new ObjectArrayList<>();
@@ -49,13 +51,25 @@ public final class PersistentVehicleData {
 	private final Long2ObjectOpenHashMap<DoorMovementInterpolation[]> doorMovementInterpolations = new Long2ObjectOpenHashMap<>();
 
 	public PersistentVehicleData(ObjectImmutableList<VehicleCar> immutableVehicleCars, TransportMode transportMode) {
+		cars = immutableVehicleCars;
 		rayTracing = new boolean[immutableVehicleCars.size()];
 		longestDimensions = new double[immutableVehicleCars.size()];
 		for (int i = 0; i < immutableVehicleCars.size(); i++) {
 			longestDimensions[i] = Math.max(immutableVehicleCars.get(i).getLength(), immutableVehicleCars.get(i).getWidth());
 		}
 		this.transportMode = transportMode;
-		hcmtSpeedHold = transportMode == TransportMode.TRAIN && immutableVehicleCars.stream().anyMatch(car -> car.getVehicleId().startsWith("melbourne_hcmt_")) ? new HcmtSpeedHold() : null;
+		hcmtSpeedHold = transportMode == TransportMode.TRAIN && HcmtDoors.accepts(immutableVehicleCars) ? new HcmtSpeedHold() : null;
+	}
+
+	// A reused simulation ID must not keep another consist's sound players or cab dimensions.
+	boolean matches(ObjectImmutableList<VehicleCar> newCars, TransportMode mode) {
+		if (transportMode != mode || cars.size() != newCars.size()) return false;
+		for (int i = 0; i < cars.size(); i++) {
+			final VehicleCar car = cars.get(i);
+			final VehicleCar replacement = newCars.get(i);
+			if (!car.getVehicleId().equals(replacement.getVehicleId()) || car.getLength() != replacement.getLength() || car.getWidth() != replacement.getWidth()) return false;
+		}
+		return true;
 	}
 
 	/**
@@ -166,9 +180,9 @@ public final class PersistentVehicleData {
 		return oldRailProgress < nextAnnouncementRailProgress && railProgress >= nextAnnouncementRailProgress;
 	}
 
-	void updateSpeedHold(long millis, VehicleExtraData data, boolean onRoute, double speed, double oldSpeed) {
+	void updateSpeedHold(long millis, VehicleExtraData data, boolean onRoute, double progress, double speed, double oldSpeed) {
 		if (hcmtSpeedHold != null) {
-			hcmtSpeedHold.update(millis, onRoute, data.getIsCurrentlyManual(), data.getPowerLevel(), data.getSpeedTarget(), speed, oldSpeed);
+			hcmtSpeedHold.update(millis, data, onRoute, progress, speed, oldSpeed);
 		}
 	}
 

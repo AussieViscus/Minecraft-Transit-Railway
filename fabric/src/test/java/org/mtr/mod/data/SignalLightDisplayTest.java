@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mtr.mod.data.SignalAppearance.*;
 import static org.mtr.mod.data.SignalAppearance.Layout.TWO;
 
@@ -17,6 +19,31 @@ class SignalLightDisplayTest {
 
 	private SignalAppearance appearance = TWO.defaults;
 	private SignalLightDisplay display;
+
+	@Test
+	void cbtcBlanksEveryHeadAndIndicatorWithoutFreezingUnderlyingTransitions() {
+		appearance = Layout.VR_INDICATOR.defaults.withDisplays(State.PROCEED, "A", "80").withDisplays(State.STOP, "B", "0");
+		display = new SignalLightDisplay(appearance, PROCEED);
+		display.setCbtc(CbtcSignals.Indication.STOP);
+		assertTrue(display.isHeldAtStop());
+		assertEquals(RED, display.getColor(0));
+		assertEquals(RED, display.getColor(1));
+		assertEquals("B", display.getLeftDisplay());
+		display.setCbtc(CbtcSignals.Indication.DARK);
+		assertFalse(display.isHeldAtStop());
+		for (int i = 0; i < 80; i++) {
+			display.tick(appearance, i < 10 ? STOP : PROCEED);
+			assertEquals(UNLIT, display.getColor(0));
+			assertEquals(UNLIT, display.getColor(1));
+			assertFalse(display.hasLitLamp());
+			assertEquals("", display.getLeftDisplay());
+			assertEquals("", display.getRightDisplay());
+		}
+		display.setCbtc(CbtcSignals.Indication.NORMAL);
+		assertEquals(GREEN, display.getColor(0));
+		assertEquals("A", display.getLeftDisplay());
+		assertEquals("80", display.getRightDisplay());
+	}
 
 	@Test
 	void stopToProceedFlickersOnlyChangedLampsAndHoldsEachCompletedRow() {

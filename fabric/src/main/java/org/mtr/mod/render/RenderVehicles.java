@@ -2,6 +2,7 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.tool.Utilities;
 import org.mtr.core.tool.Vector;
@@ -41,6 +42,11 @@ import java.util.stream.Collectors;
 public class RenderVehicles implements IGui {
 
 	public static final ObjectArrayList<RidingPlayerInterpolation> RIDING_PLAYER_INTERPOLATIONS = new ObjectArrayList<>();
+	private static Object seatedPlayer;
+
+	public static boolean isSeatedModel(Object player) {
+		return seatedPlayer == player;
+	}
 
 	// With mod loaders, defining these classes and their superclasses on the
 	// first visible frame can be more expensive than actually drawing a train.
@@ -102,7 +108,7 @@ public class RenderVehicles implements IGui {
 			final PositionAndRotation ridingCarPositionAndRotation;
 			final Vector3d offsetVector;
 			final Double offsetRotation;
-			if (ridingVehicleCarNumberAndOffset == null) {
+			if (ridingVehicleCarNumberAndOffset == null || ridingVehicleCarNumberAndOffset.leftInt() >= vehiclePropertiesList.size()) {
 				ridingCarNumber = -1;
 				ridingCarPositionAndRotation = null;
 				offsetVector = null;
@@ -341,9 +347,10 @@ public class RenderVehicles implements IGui {
 							floorsAndDoorways.add(new ObjectBooleanImmutablePair<>(gangwayConnectionFloor2, true));
 						}
 
+						final DriverSeat driverSeat = vehicle.getTransportMode() == TransportMode.TRAIN ? DriverSeat.forCar(vehicleCarDetails.left().getVehicleId()) : null;
 						// Render the current riding player
 						if (ridingCarNumber == carNumber && offsetVector != null && minecraftClient.getGameRendererMapped().getCamera().isThirdPerson()) {
-							renderPlayer(new Entity(clientPlayerEntity.data), -1, 0, 0, offsetVector, offsetVector, offsetRotation, absoluteVehicleCarPositionAndRotation, absoluteVehicleCarPositionAndRotation, cameraShakeOffset);
+							renderPlayer(new Entity(clientPlayerEntity.data), -1, 0, 0, offsetVector, offsetVector, offsetRotation, absoluteVehicleCarPositionAndRotation, absoluteVehicleCarPositionAndRotation, cameraShakeOffset, VehicleRidingMovement.isSeated() ? driverSeat : null);
 						}
 
 						// Render other players on this vehicle
@@ -374,7 +381,7 @@ public class RenderVehicles implements IGui {
 										playerRidingZ = vehicleRidingEntity.getZ();
 									}
 
-									renderPlayer(new Entity(ridingPlayer.data), carNumber, gangwayConnectionFloor1.getMinZMapped(), gangwayConnectionFloor2.getMaxZMapped(), new Vector3d(playerRidingX, playerRidingY, playerRidingZ), offsetVector, offsetRotation, absoluteVehicleCarPositionAndRotation, ridingCarPositionAndRotation, cameraShakeOffset);
+									renderPlayer(new Entity(ridingPlayer.data), carNumber, gangwayConnectionFloor1.getMinZMapped(), gangwayConnectionFloor2.getMaxZMapped(), new Vector3d(playerRidingX, playerRidingY, playerRidingZ), offsetVector, offsetRotation, absoluteVehicleCarPositionAndRotation, ridingCarPositionAndRotation, cameraShakeOffset, vehicleRidingEntity.isSeated() ? driverSeat : null);
 								}
 							}
 						});
@@ -387,7 +394,7 @@ public class RenderVehicles implements IGui {
 									vehicleResource.hasGangway1() ? previousGangwayMovementPositions.gangwayMovementPositions : null,
 									vehicleResource.hasGangway1() ? gangwayMovementPositions1 : null,
 									vehicleResource.hasGangway2() ? gangwayMovementPositions2 : null,
-									absoluteVehicleCarPositionAndRotation
+									absoluteVehicleCarPositionAndRotation, driverSeat
 							);
 						}
 
@@ -484,6 +491,10 @@ public class RenderVehicles implements IGui {
 	 * @param cameraShakeOffset            additional camera shake
 	 */
 	public static void renderPlayer(Entity entity, int ridingCar, double minZ, double maxZ, Vector3d playerOffsetVector, @Nullable Vector3d offsetVector, @Nullable Double offsetRotation, PositionAndRotation playerCarPositionAndRotation, @Nullable PositionAndRotation ridingCarPositionAndRotation, Vector3d cameraShakeOffset) {
+		renderPlayer(entity, ridingCar, minZ, maxZ, playerOffsetVector, offsetVector, offsetRotation, playerCarPositionAndRotation, ridingCarPositionAndRotation, cameraShakeOffset, null);
+	}
+
+	private static void renderPlayer(Entity entity, int ridingCar, double minZ, double maxZ, Vector3d playerOffsetVector, @Nullable Vector3d offsetVector, @Nullable Double offsetRotation, PositionAndRotation playerCarPositionAndRotation, @Nullable PositionAndRotation ridingCarPositionAndRotation, Vector3d cameraShakeOffset, @Nullable DriverSeat seat) {
 		Vector interpolatedPosition = null;
 
 		for (final RidingPlayerInterpolation ridingPlayerInterpolation : RIDING_PLAYER_INTERPOLATIONS) {
@@ -541,7 +552,25 @@ public class RenderVehicles implements IGui {
 			storedMatrixTransformations.transform(graphicsHolder, offset);
 			graphicsHolder.rotateXDegrees(180);
 			graphicsHolder.rotateYDegrees(180);
-			graphicsHolder.renderEntity(entity, 0, 1000, 0, 0, 0, GraphicsHolder.getDefaultLight());
+			if (seat == null) {
+				graphicsHolder.renderEntity(entity, 0, 1000, 0, 0, 0, GraphicsHolder.getDefaultLight());
+			} else {
+				// Keep the legs facing the desk while the head follows the player's view.
+				final PlayerEntity player = PlayerEntity.cast(entity);
+				final float bodyYaw = player.getBodyYawMapped();
+				final float previousYaw = player.getPrevBodyYawMapped();
+				final float yaw = seat.yaw(playerCarPositionAndRotation.yaw);
+				seatedPlayer = entity.data;
+				try {
+					player.setBodyYawMapped(yaw);
+					player.setPrevBodyYawMapped(yaw);
+					graphicsHolder.renderEntity(entity, 0, 1000, 0, 0, 0, GraphicsHolder.getDefaultLight());
+				} finally {
+					seatedPlayer = null;
+					player.setBodyYawMapped(bodyYaw);
+					player.setPrevBodyYawMapped(previousYaw);
+				}
+			}
 			graphicsHolder.pop();
 		});
 	}

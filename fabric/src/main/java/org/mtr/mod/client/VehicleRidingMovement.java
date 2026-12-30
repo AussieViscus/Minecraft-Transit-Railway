@@ -2,6 +2,7 @@ package org.mtr.mod.client;
 
 import org.apache.commons.lang3.StringUtils;
 import org.mtr.core.tool.Utilities;
+import org.mtr.core.tool.Vector;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntObjectImmutablePair;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectBooleanImmutablePair;
@@ -39,6 +40,11 @@ public class VehicleRidingMovement {
 	private static Vector3d ridingPositionCache;
 	private static Double ridingYawDifference;
 	private static double previousVehicleYaw;
+	private static double previousVehiclePitch;
+	private static DriverSeat driverSeat;
+	private static boolean seated;
+	private static boolean usedSeat;
+	private static boolean standingUp;
 
 	// Cooldown for sending player position to simulator
 	private static long sendPositionUpdateTime;
@@ -59,15 +65,24 @@ public class VehicleRidingMovement {
 	public static void tick() {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
 		final ItemDriverKey driverKey = getValidHoldingKey(ridingDepotId);
+		final ClientPlayerEntity clientPlayerEntity = minecraftClient.getPlayerMapped();
+		if (usedSeat && !minecraftClient.getOptionsMapped().getKeyUseMapped().isPressed()) {
+			usedSeat = false;
+		}
+		if (seated) {
+			final KeyBinding sneak = minecraftClient.getOptionsMapped().getKeySneakMapped();
+			if (clientPlayerEntity == null || !clientPlayerEntity.isAlive() || clientPlayerEntity.isSpectator() || clientPlayerEntity.getVehicle() != null) {
+				dismount();
+			} else if (minecraftClient.getCurrentScreenMapped() == null && (sneak.wasPressed() || sneak.isPressed())) {
+				stand();
+			}
+		}
 
 		if (ridingVehicleCooldown < RIDING_COOLDOWN && shiftHoldingTicks < SHIFT_ACTIVATE_TICKS) {
 			ridingVehicleCooldown++;
 		} else {
 			// If no vehicles are updating the player's position, dismount the player
-			sendUpdate(true);
-			ridingDepotId = 0;
-			ridingSidingId = 0;
-			ridingVehicleId = 0;
+			dismount();
 		}
 
 		if (ridingPositionCache != null) {
@@ -100,8 +115,10 @@ public class VehicleRidingMovement {
 				}
 			}
 
-			final ClientPlayerEntity clientPlayerEntity = minecraftClient.getPlayerMapped();
-			if (clientPlayerEntity != null && clientPlayerEntity.isSneaking()) {
+			if (standingUp && !minecraftClient.getOptionsMapped().getKeySneakMapped().isPressed() && (clientPlayerEntity == null || !clientPlayerEntity.isSneaking())) {
+				standingUp = false;
+			}
+			if (!seated && !standingUp && clientPlayerEntity != null && clientPlayerEntity.isSneaking()) {
 				shiftHoldingTicks += minecraftClient.getLastFrameDuration();
 			} else {
 				shiftHoldingTicks = 0;
@@ -109,13 +126,96 @@ public class VehicleRidingMovement {
 		}
 	}
 
+	/** Intercept only clicks that actually land on the driver's chair in the current car. */
+	public static boolean trySit() {
+		if (usedSeat) {
+			return true;
+		}
+		if (seated || driverSeat == null || isOnGangway || ridingVehicleId == 0 || ridingVehicleCooldown > 0) {
+			return false;
+		}
+		final MinecraftClient client = MinecraftClient.getInstance();
+		final ClientPlayerEntity player = client.getPlayerMapped();
+		if (player == null || !player.isAlive() || player.isSpectator() || player.isSneaking() || player.getVehicle() != null || client.getCurrentScreenMapped() != null) {
+			return false;
+		}
+		final Vector3d look = player.getRotationVec(1);
+		if (!driverSeat.hit(ridingVehicleX, ridingVehicleZ, player.getEyeY() - player.getY(), new Vector(look.getXMapped(), look.getYMapped(), look.getZMapped()), previousVehicleYaw, previousVehiclePitch)) {
+			return false;
+		}
+
+		// Ignore sneak taps from before boarding. Use the pending press as well as the
+		// held state so a short tap between rendered frames is enough to stand.
+		final KeyBinding sneak = client.getOptionsMapped().getKeySneakMapped();
+		while (sneak.wasPressed()) {
+		}
+		usedSeat = true;
+		seated = true;
+		shiftHoldingTicks = 0;
+		ridingVehicleX = driverSeat.x;
+		ridingVehicleY -= driverSeat.drop;
+		ridingVehicleZ = driverSeat.z;
+		ridingPositionCache = new Vector3d(ridingVehicleX, ridingVehicleY, ridingVehicleZ);
+		ridingYawDifference = null;
+		final float yaw = driverSeat.yaw(previousVehicleYaw);
+		EntityHelper.setYaw(new Entity(player.data), yaw);
+		EntityHelper.setPitch(new Entity(player.data), (float) (-Math.toDegrees(previousVehiclePitch) * driverSeat.facing));
+		player.setBodyYaw(yaw);
+		player.setHeadYaw(yaw);
+		sendPositionUpdateTime = 1;
+		return true;
+	}
+
+	public static boolean isSeated() {
+		return seated;
+	}
+
+	@Nullable
+	public static Vector3d seatCameraPosition(Camera camera) {
+		final ClientPlayerEntity player = MinecraftClient.getInstance().getPlayerMapped();
+		final Entity focused = camera.getFocusedEntity();
+		if (!seated || camera.isThirdPerson() || player == null || focused == null || focused.data != player.data) {
+			return null;
+		}
+		final double shift = driverSeat.cameraShift(previousVehicleYaw, previousVehiclePitch, camera.getYaw(), camera.getPitch());
+		return shift == 0 ? null : camera.getPos().add(new Vector3d(0, 0, shift).rotateX((float) previousVehiclePitch).rotateY((float) previousVehicleYaw));
+	}
+
+	private static void stand() {
+		seated = false;
+		standingUp = true;
+		ridingVehicleY += driverSeat.drop;
+		ridingPositionCache = new Vector3d(ridingVehicleX, ridingVehicleY, ridingVehicleZ);
+		sendPositionUpdateTime = 1;
+	}
+
+	private static void dismount() {
+		sendUpdate(true);
+		reset();
+	}
+
+	static void reset() {
+		ridingDepotId = 0;
+		ridingSidingId = 0;
+		ridingVehicleId = 0;
+		ridingPositionCache = null;
+		ridingPositionCacheOld = null;
+		driverSeat = null;
+		usedSeat = false;
+		seated = false;
+		standingUp = false;
+		shiftHoldingTicks = 0;
+		sendPositionUpdateTime = 0;
+	}
+
 	/**
 	 * Iterate through all open floors and doorways and see if the player is intersecting any of them. If so, start riding the vehicle.
 	 */
 	public static void startRiding(ObjectArrayList<Box> openFloorsAndDoorways, long depotId, long sidingId, long vehicleId, int carNumber, double x, double y, double z, double yaw) {
-		if (ridingVehicleId == 0 || isRiding(vehicleId)) {
+		if (!seated && (ridingVehicleId == 0 || isRiding(vehicleId))) {
 			for (final Box floorOrDoorway : openFloorsAndDoorways) {
 				if (RenderVehicleHelper.boxContains(floorOrDoorway, x, y, z)) {
+					final boolean boarding = ridingVehicleId == 0;
 					ridingDepotId = depotId;
 					ridingSidingId = sidingId;
 					ridingVehicleId = vehicleId;
@@ -128,8 +228,8 @@ public class VehicleRidingMovement {
 					ridingPositionCache = null;
 					ridingYawDifference = null;
 					previousVehicleYaw = yaw;
-					if (ridingVehicleId == 0) {
-						sendUpdate(false);
+					if (boarding) {
+						sendPositionUpdateTime = 1;
 					}
 				}
 			}
@@ -144,6 +244,18 @@ public class VehicleRidingMovement {
 			@Nullable GangwayMovementPositions thisCarGangwayMovementPositions2,
 			PositionAndRotation positionAndRotation
 	) {
+		movePlayer(millisElapsed, vehicleId, carNumber, floorsAndDoorways, previousCarGangwayMovementPositions,
+				thisCarGangwayMovementPositions1, thisCarGangwayMovementPositions2, positionAndRotation, null);
+	}
+
+	public static void movePlayer(
+			long millisElapsed, long vehicleId, int carNumber,
+			ObjectArrayList<ObjectBooleanImmutablePair<Box>> floorsAndDoorways,
+			@Nullable GangwayMovementPositions previousCarGangwayMovementPositions,
+			@Nullable GangwayMovementPositions thisCarGangwayMovementPositions1,
+			@Nullable GangwayMovementPositions thisCarGangwayMovementPositions2,
+			PositionAndRotation positionAndRotation, @Nullable DriverSeat seat
+	) {
 		final ClientPlayerEntity clientPlayerEntity = MinecraftClient.getInstance().getPlayerMapped();
 		if (clientPlayerEntity == null) {
 			return;
@@ -151,7 +263,17 @@ public class VehicleRidingMovement {
 
 		if (isRiding(vehicleId) && ridingVehicleCarNumber == carNumber) {
 			ridingVehicleCooldown = 0;
+			if (seated && seat != driverSeat) {
+				stand();
+			}
+			driverSeat = seat;
+			previousVehiclePitch = positionAndRotation.pitch;
 			final double entityYawOld = EntityHelper.getYaw(new Entity(clientPlayerEntity.data));
+			if (seated) {
+				// Remain fixed to the chair even under movement input, on grades and through turns.
+				moveWithCar(clientPlayerEntity, positionAndRotation, entityYawOld);
+				return;
+			}
 			final float speedMultiplier = millisElapsed * VEHICLE_WALKING_SPEED_MULTIPLIER * (clientPlayerEntity.isSprinting() ? 2 : 1);
 			// Calculate the relative motion inside vehicle (+Z towards back of vehicle, +/-X towards the left and right of the vehicle)
 			final Vector3d movement = positionAndRotation.transformBackwards(new Vector3d(
@@ -170,10 +292,7 @@ public class VehicleRidingMovement {
 				// If the player is currently standing on a gangway, ridingVehicleX and Z will indicate percentages along the gangway (rather than a relative coordinate inside the vehicle car)
 				if (thisCarGangwayMovementPositions1 == null || previousCarGangwayMovementPositions == null) {
 					// Dismount player
-					sendUpdate(true);
-					ridingDepotId = 0;
-					ridingSidingId = 0;
-					ridingVehicleId = 0;
+					dismount();
 				} else {
 					if (ridingVehicleZ + movementZ > 1) {
 						// If player has left the gangway (in the +Z direction), convert back to non-gangway positioning for ridingVehicleX and Z
@@ -241,10 +360,7 @@ public class VehicleRidingMovement {
 
 					if (offsets.isEmpty()) {
 						// Player is not standing on any floor, dismount player
-						sendUpdate(true);
-						ridingDepotId = 0;
-						ridingSidingId = 0;
-						ridingVehicleId = 0;
+						dismount();
 					} else {
 						// Find the highest amounts to clamp the player movement in both the X and Z direction and apply the clamps
 						double clampX = 0;
@@ -264,16 +380,26 @@ public class VehicleRidingMovement {
 						ridingVehicleZ += movementZ + clampZ;
 					}
 
-					ridingPositionCache = new Vector3d(ridingVehicleX, ridingVehicleY, ridingVehicleZ);
-					final Vector3d newPlayerPosition = positionAndRotation.transformForwards(ridingPositionCache, Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
-					movePlayer(newPlayerPosition.getXMapped(), newPlayerPosition.getYMapped(), newPlayerPosition.getZMapped());
-					EntityHelper.setYaw(new Entity(clientPlayerEntity.data), (float) (Math.toDegrees(previousVehicleYaw - positionAndRotation.yaw) + entityYawOld));
+					moveWithCar(clientPlayerEntity, positionAndRotation, entityYawOld);
+					return;
 				}
 			}
 
-			ridingYawDifference = Math.abs(positionAndRotation.yaw - previousVehicleYaw) > 0.001 ? previousVehicleYaw + Math.toRadians(entityYawOld) : null;
-			previousVehicleYaw = positionAndRotation.yaw;
+			updateCarYaw(positionAndRotation, entityYawOld);
 		}
+	}
+
+	private static void moveWithCar(ClientPlayerEntity player, PositionAndRotation positionAndRotation, double entityYawOld) {
+		ridingPositionCache = new Vector3d(ridingVehicleX, ridingVehicleY, ridingVehicleZ);
+		final Vector3d position = positionAndRotation.transformForwards(ridingPositionCache, Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
+		movePlayer(position.getXMapped(), position.getYMapped(), position.getZMapped());
+		EntityHelper.setYaw(new Entity(player.data), (float) (Math.toDegrees(previousVehicleYaw - positionAndRotation.yaw) + entityYawOld));
+		updateCarYaw(positionAndRotation, entityYawOld);
+	}
+
+	private static void updateCarYaw(PositionAndRotation positionAndRotation, double entityYawOld) {
+		ridingYawDifference = Math.abs(positionAndRotation.yaw - previousVehicleYaw) > 0.001 ? previousVehicleYaw + Math.toRadians(entityYawOld) : null;
+		previousVehicleYaw = positionAndRotation.yaw;
 	}
 
 	/**
@@ -398,7 +524,7 @@ public class VehicleRidingMovement {
 
 	private static void sendUpdate(boolean dismount) {
 		if (ridingVehicleId != 0) {
-			InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketUpdateVehicleRidingEntities.create(ridingSidingId, ridingVehicleId, dismount ? -1 : ridingVehicleCarNumber, ridingVehicleX, ridingVehicleY, ridingVehicleZ, isOnGangway, isHoldingDriverKey, pressingAccelerateTicks == 1, pressingBrakeTicks == 1, pressingDoorsTicks == 1, pressingAtoTicks == 1, doorOverrideTicks > 1));
+			InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketUpdateVehicleRidingEntities.create(ridingSidingId, ridingVehicleId, dismount ? -1 : ridingVehicleCarNumber, ridingVehicleX, ridingVehicleY, ridingVehicleZ, isOnGangway, isHoldingDriverKey, pressingAccelerateTicks == 1, pressingBrakeTicks == 1, pressingDoorsTicks == 1, pressingAtoTicks == 1, doorOverrideTicks > 1, seated));
 			sendPositionUpdateTime = 0;
 		}
 	}

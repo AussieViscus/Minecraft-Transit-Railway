@@ -4,6 +4,7 @@ import org.mtr.core.data.Position;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.mapping.holder.*;
 import org.mtr.mod.Init;
+import org.mtr.mod.data.CbtcSignals;
 import org.mtr.mod.data.SignalAppearance;
 import org.mtr.mod.data.SignalJunctions;
 import org.mtr.mod.data.SignalLightDisplay;
@@ -28,10 +29,14 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	// Two bits per face: local Stop, one ahead, two ahead, clear.
 	private int distances;
 	private int redstoneDistances;
+	private final CbtcSignals.Face frontFace = new CbtcSignals.Face();
+	private final CbtcSignals.Face backFace = new CbtcSignals.Face();
+	private int cbtcFaces;
 	private int frontRouteColor = SignalNetwork.NO_ROUTE_COLOR;
 	private int backRouteColor = SignalNetwork.NO_ROUTE_COLOR;
 	private boolean samplePending;
 	private static final String KEY_DISTANCES = "signal_distances";
+	private static final String KEY_CBTC = "signal_cbtc";
 	private static final String KEY_REDSTONE_DISTANCES = "signal_redstone_distances";
 	private static final String KEY_ROUTE_COLORS = "signal_route_colors";
 
@@ -109,8 +114,15 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 	/** A face first seen by this client starts at its current signal state. */
 	public SignalLightDisplay getLightDisplay(boolean isBackSide) {
 		final int face = isBackSide ? 1 : 0;
-		if (displays[face] == null) displays[face] = new SignalLightDisplay(activeAppearance(face), distanceForFace(face));
+		if (displays[face] == null) {
+			displays[face] = new SignalLightDisplay(activeAppearance(face), distanceForFace(face));
+			displays[face].setCbtc(cbtcForFace(face));
+		}
 		return displays[face];
+	}
+
+	private CbtcSignals.Indication cbtcForFace(int face) {
+		return CbtcSignals.Indication.decode(cbtcFaces >> (face * 2) & 3);
 	}
 
 	private int distanceForFace(int face) {
@@ -123,12 +135,24 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 
 	@Override
 	public int getActualAspect(boolean occupied, boolean isBackSide) {
-		return 1 + distanceForFace(isBackSide ? 1 : 0);
+		final int face = isBackSide ? 1 : 0;
+		return cbtcForFace(face) == CbtcSignals.Indication.STOP ? 1 : 1 + distanceForFace(face);
 	}
 
 	@Override
 	public int getRedstoneAspect(int displayedAspect, boolean isBackSide) {
 		return 1 + ((redstoneDistances >> (isBackSide ? 2 : 0)) & 3);
+	}
+
+	@Override
+	public void markRemoved2() {
+		final World world = getWorld2();
+		final SignalNetwork network = world == null || world.isClient() ? null : Init.getSignalNetwork(world);
+		if (network != null) network.run(() -> {
+			network.cbtc.remove(frontFace);
+			network.cbtc.remove(backFace);
+		});
+		super.markRemoved2();
 	}
 
 	@Override
@@ -140,6 +164,11 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 				if (displays[face] != null) displays[face].tick(activeAppearance(face), distanceForFace(face));
 			}
 			return;
+		}
+		final int cbtc = packDistances(frontFace.indication().code, backFace.indication().code);
+		if (cbtcFaces != cbtc) {
+			cbtcFaces = cbtc;
+			markDirty2();
 		}
 		if (samplePending) return;
 		final BlockPos pos = getPos2();
@@ -166,6 +195,8 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 			SignalNetwork.FaceSample frontSample = SignalNetwork.FaceSample.STOP;
 			SignalNetwork.FaceSample backSample = SignalNetwork.FaceSample.STOP;
 			try {
+				network.cbtc.observe(frontFace, front, angle, frontFilter);
+				if (isDoubleSided) network.cbtc.observe(backFace, back, angle + 180, backFilter);
 				if (front != null) frontSample = network.sampleFaceWithRoute(front, angle, frontFilter, outputRedstone, position(frontLink.junction), position(frontLink.approach), frontLink.manual, frontExits, inspectFront == null ? null : inspectFront.trace);
 				if (back != null) backSample = network.sampleFaceWithRoute(back, angle + 180, backFilter, outputRedstone, position(backLink.junction), position(backLink.approach), backLink.manual, backExits, inspectBack == null ? null : inspectBack.trace);
 			} finally {
@@ -223,12 +254,16 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 			routeSources[face] = SignalRouteSource.read(tag, face == 1);
 		}
 		distances = tag.getInt(KEY_DISTANCES) & 15;
+		cbtcFaces = tag.getInt(KEY_CBTC) & 15;
 		final int[] routeColors = tag.getIntArray(KEY_ROUTE_COLORS);
 		frontRouteColor = routeColors.length == 2 ? routeColors[0] : SignalNetwork.NO_ROUTE_COLOR;
 		backRouteColor = routeColors.length == 2 ? routeColors[1] : SignalNetwork.NO_ROUTE_COLOR;
 		// Latch Stop on receipt. Lamp blackouts advance on client ticks so they stay visible for a full tick.
 		for (int face = 0; face < displays.length; face++) {
-			if (displays[face] != null && distanceForFace(face) == 0) displays[face].requestStop();
+			if (displays[face] != null) {
+				displays[face].setCbtc(cbtcForFace(face));
+				if (distanceForFace(face) == 0) displays[face].requestStop();
+			}
 		}
 		redstoneDistances = tag.contains(KEY_REDSTONE_DISTANCES) ? tag.getInt(KEY_REDSTONE_DISTANCES) & 15 : distances;
 	}
@@ -241,6 +276,8 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 			routeSources[face].write(tag, face == 1);
 		}
 		tag.putInt(KEY_DISTANCES, distances);
+		if (cbtcFaces == 0) tag.remove(KEY_CBTC);
+		else tag.putInt(KEY_CBTC, cbtcFaces);
 		if (frontRouteColor == SignalNetwork.NO_ROUTE_COLOR && backRouteColor == SignalNetwork.NO_ROUTE_COLOR) tag.remove(KEY_ROUTE_COLORS);
 		else tag.putIntArray(KEY_ROUTE_COLORS, new int[]{frontRouteColor, backRouteColor});
 		if (redstoneDistances == distances) tag.remove(KEY_REDSTONE_DISTANCES);

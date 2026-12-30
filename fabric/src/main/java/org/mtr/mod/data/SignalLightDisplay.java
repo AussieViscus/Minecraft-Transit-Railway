@@ -11,6 +11,7 @@ public final class SignalLightDisplay {
 
 	private final int[] colors;
 	private SignalAppearance appearance;
+	private CbtcSignals.Indication cbtc = CbtcSignals.Indication.NORMAL;
 	private int distance;
 	private int darkenedLamp = -1;
 	private int ticksUntilChange;
@@ -78,21 +79,40 @@ public final class SignalLightDisplay {
 		return -1;
 	}
 
+	/** Keep ordinary lamp transitions running behind the override. All heads
+	 * and route indicators change together, including during a lamp flicker. */
+	public void setCbtc(CbtcSignals.Indication indication) {
+		cbtc = indication;
+	}
+
+	public boolean isExtinguished() {
+		return cbtc == CbtcSignals.Indication.DARK;
+	}
+
+	public boolean isHeldAtStop() {
+		return cbtc == CbtcSignals.Indication.STOP;
+	}
+
+	private State visibleState() {
+		return isHeldAtStop() ? State.STOP : State.forDistance(distance);
+	}
+
 	public int getColor(int lamp) {
-		return colors[lamp];
+		if (isExtinguished()) return SignalAppearance.UNLIT;
+		return isHeldAtStop() ? appearance.getColor(State.STOP, lamp) : colors[lamp];
 	}
 
 	public String getLeftDisplay() {
-		return appearance.getLeftDisplay(State.forDistance(distance));
+		return isExtinguished() ? "" : appearance.getLeftDisplay(visibleState());
 	}
 
 	public String getRightDisplay() {
-		return appearance.getRightDisplay(State.forDistance(distance));
+		return isExtinguished() ? "" : appearance.getRightDisplay(visibleState());
 	}
 
 	public boolean hasLitLamp() {
-		for (int color : colors) {
-			if (color != SignalAppearance.UNLIT) return true;
+		for (int i = 0; i < colors.length; i++) {
+			if (getColor(i) != SignalAppearance.UNLIT) return true;
 		}
 		return false;
 	}

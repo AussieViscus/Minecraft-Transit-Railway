@@ -204,14 +204,16 @@ public final class SignalDiagnosticsScreen extends MTRScreenBase implements IGui
 			line(graphics, text(timedOut ? "timeout" : "waiting"), 44, GOLD);
 			return;
 		}
-		final SignalAppearance.State state = SignalAppearance.State.forDistance(sample.distance);
+		final SignalLightDisplay visible = signal.getLightDisplay(back);
+		final SignalAppearance.State state = visible.isHeldAtStop() ? SignalAppearance.State.STOP : SignalAppearance.State.forDistance(sample.distance);
 		final String redstone = sample.redstone < 0 ? text("off").getString() : SignalAppearanceScreen.stateName(SignalAppearance.State.forDistance(sample.redstone)).getString();
-		line(graphics, text("state", SignalAppearanceScreen.stateName(state).getString(), redstone), 16, SKY);
+		final String displayed = visible.isExtinguished() ? text("cbtc_dark").getString() : SignalAppearanceScreen.stateName(state).getString();
+		line(graphics, text("state", displayed, redstone), 16, SKY);
 		final SignalProfiles profiles = signal.getProfiles(back);
 		final SignalAppearance appearance = profiles.get(sample.route);
 		line(graphics, profiles.hasOverride(sample.route) ? text("custom", SignalPathText.dyes(SignalPaths.bit(sample.route))) : TextHelper.translatable("gui.mtr.signal_face_default"), 30, ARGB_WHITE);
 		lamps(graphics, appearance, state, null, 44);
-		if (sample.node != null) lamps(graphics, appearance, state, signal.getLightDisplay(back), 57);
+		if (sample.node != null) lamps(graphics, appearance, state, visible, 57);
 		final boolean resolved = sample.reason == SignalNetwork.Reason.RESOLVED;
 		line(graphics, text("reason_" + sample.reason.name().toLowerCase(Locale.ROOT)), 71, resolved ? ARGB_LIGHT_GRAY : GOLD);
 		if (!expanded) return;

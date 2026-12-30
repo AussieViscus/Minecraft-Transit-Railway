@@ -92,6 +92,7 @@ public final class SignalNetwork {
 	}
 
 	private final Simulator simulator;
+	public final CbtcSignals cbtc;
 	private final Map<Position, Map<Position, Approach>> approaches = new HashMap<>();
 	private final Map<Position, Map<Position, Approach>> recentPassages = new HashMap<>();
 	private long lastIndexMillis = Long.MIN_VALUE;
@@ -102,6 +103,7 @@ public final class SignalNetwork {
 
 	public SignalNetwork(Simulator simulator) {
 		this.simulator = simulator;
+		cbtc = new CbtcSignals(simulator);
 	}
 
 	/** The simulation thread owns the rail graph. Only return a detached
@@ -505,7 +507,7 @@ public final class SignalNetwork {
 		return hasReverseOnlyRail && !hasEntry ? 0 : distance;
 	}
 
-	private static boolean matches(Rail rail, Position node, float angle, IntAVLTreeSet filter) {
+	static boolean matches(Rail rail, Position node, float angle, IntAVLTreeSet filter) {
 		return rail.getStartAngle(node).similarFacing(angle) &&
 				(filter.isEmpty() || !Collections.disjoint(filter, rail.getSignalColors()));
 	}
@@ -520,11 +522,11 @@ public final class SignalNetwork {
 				index -> ((VehicleAccessor) vehicle).mtr$checkSignal(index, positions, false, false), SignalBlocks.CLEAR);
 	}
 
-	private static Position startOf(PathData part) {
+	static Position startOf(PathData part) {
 		return part.reversePositions ? part.getOrderedPosition2() : part.getOrderedPosition1();
 	}
 
-	private static Position endOf(PathData part) {
+	static Position endOf(PathData part) {
 		return part.reversePositions ? part.getOrderedPosition1() : part.getOrderedPosition2();
 	}
 

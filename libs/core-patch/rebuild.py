@@ -25,7 +25,7 @@ PACKAGE = Path("org/mtr/core")
 SOURCE_DIR = Path("src/main/java") / PACKAGE
 ORIGINAL_CLASSES = (
     "data/Depot", "data/PathData", "data/Rail", "data/Route", "data/RoutePlatformData", "data/Siding", "data/Vehicle",
-    "data/VehicleExtraData", "operation/ListDataResponse", "operation/UpdateDataRequest",
+    "data/VehicleExtraData", "data/VehicleRidingEntity", "operation/ListDataResponse", "operation/UpdateDataRequest",
     "path/SidingPathFinder",
 )
 NEW_CLASSES = ("data/ApproachSpeeds", "data/RailSpeedLimit", "data/SignalBlocks", "path/RouteMarkerPathFinder")

@@ -20,6 +20,12 @@ For a passing loop, put Blue on the approach, Pink and Orange on the main, and R
 
 ## Train operation
 
+**CBTC**. Use the brush on a train rail node and switch **CBTC Enabled** on for each rail in the section. The setting applies in both directions and defaults to off, including in existing worlds. Mark a platform rail as well if it belongs to the section.
+
+An HCMT in automatic train operation (ATO) uses its leading cab to determine when it enters the section. At steady speed the motor alternates between traction and coast. The next two signals along the selected path go dark, including route indicators. A signal protecting an unmarked exit stays lit. Manual trains and other fleets continue to use normal indications. The visual change leaves reservations, braking and redstone outputs intact.
+
+For a station at the entrance, leave the platform rail unmarked and enable CBTC on the departure rail. An automatic HCMT scheduled to stop there sees Stop at the exit. Once the route is clear, that signal goes dark about two seconds before departure. A through service or a train taking another exit keeps the normal indication.
+
 | Setting | When it applies | When it ends |
 | --- | --- | --- |
 | [Approach speeds](examples/Approach-Speeds.md) | The train will take the selected physical exit before its next stop or reversal. | The rear clears the configured rail. |
@@ -32,6 +38,8 @@ For a passing loop, put Blue on the approach, Pink and Orange on the main, and R
 **Siding templates** (`eeeed177`). In Railway Dashboard, choose **Templates** beside **Edit** to reuse a formation, speed and acceleration settings, timing and driving controls. The picker checks transport mode, missing cars and train length. Applying a template keeps the destination siding number. Editing the vehicle preserves unsaved siding settings. Back up `config/mtr-siding-templates.json` to keep the local library across worlds.
 
 ## Trains and sounds
+
+**Driver's seat**. In either cab of the Balance HCMT, X'Trapolis, Siemens, Comeng or VLocity, right-click the driver's chair to sit facing the desk. Look up in first person to lean towards the windscreen and see a gantry signal three or four blocks beyond the stopping node. Tap **Left Shift** (Sneak) to stand in the cab. Release it before holding Sneak again to leave the train. Driving still uses the usual driver key.
 
 | Milestone | What changed |
 | --- | --- |

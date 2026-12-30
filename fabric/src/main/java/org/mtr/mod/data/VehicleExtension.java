@@ -47,7 +47,8 @@ public class VehicleExtension extends Vehicle implements Utilities {
 	public VehicleExtension(VehicleUpdate vehicleUpdate, Data data) {
 		super(vehicleUpdate.getVehicleExtraData(), null, new JsonReader(Utilities.getJsonObjectFromData(vehicleUpdate.getVehicle())), data);
 		final PersistentVehicleData tempPersistentVehicleData = MinecraftClientData.getInstance().vehicleIdToPersistentVehicleData.get(getId());
-		if (tempPersistentVehicleData == null) {
+		if (tempPersistentVehicleData == null || !tempPersistentVehicleData.matches(vehicleExtraData.immutableVehicleCars, getTransportMode())) {
+			if (tempPersistentVehicleData != null) tempPersistentVehicleData.dispose();
 			persistentVehicleData = new PersistentVehicleData(vehicleExtraData.immutableVehicleCars, getTransportMode());
 			MinecraftClientData.getInstance().vehicleIdToPersistentVehicleData.put(getId(), persistentVehicleData);
 		} else {
@@ -68,7 +69,7 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		oldSpeed = speed;
 		simulate(millisElapsed, null, null);
 		persistentVehicleData.tick(railProgress, millisElapsed, vehicleExtraData);
-		persistentVehicleData.updateSpeedHold(millisElapsed, vehicleExtraData, getIsOnRoute(), speed, oldSpeed);
+		persistentVehicleData.updateSpeedHold(millisElapsed, vehicleExtraData, getIsOnRoute(), railProgress, speed, oldSpeed);
 		if (getTransportMode() == TransportMode.TRAIN) {
 			persistentVehicleData.cabDisplayState.update(vehicleExtraData, getIsOnRoute(), MainRenderer.getTimerMillis());
 		}

@@ -287,6 +287,8 @@ public final class Init implements Utilities {
 
 			if (main != null) {
 				final String dimension = getWorldId(new World(serverWorld.data));
+				final SignalNetwork network = SIGNAL_NETWORKS.get(dimension);
+				if (network != null && serverTick % 2 == 0) network.cbtc.tick();
 				main.processMessagesS2C(WORLD_ID_LIST.indexOf(dimension), queueObject -> MinecraftOperationProcessor.process(queueObject, serverWorld, dimension));
 			}
 		});
