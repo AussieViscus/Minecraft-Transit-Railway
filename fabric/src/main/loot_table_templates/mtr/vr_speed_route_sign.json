@@ -1,0 +1,22 @@
+{
+	"type": "minecraft:block",
+	"pools": [
+		{
+			"rolls": 1,
+			"entries": [
+				{
+					"type": "minecraft:item",
+					"name": "mtr:vr_speed_route_sign"
+				}
+			],
+			"conditions": [
+				{
+					"condition": "minecraft:block_state_property",
+					"block": "mtr:vr_speed_route_sign",
+					"properties": { "half": "lower" }
+				},
+				{ "condition": "minecraft:survives_explosion" }
+			]
+		}
+	]
+}

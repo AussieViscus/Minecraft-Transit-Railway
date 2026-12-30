@@ -1,0 +1,12 @@
+{
+	"multipart": [
+		{ "when": { "rotation": "0|8" }, "apply": { "model": "mtr:block/vr_speed_route_sign" } },
+		{ "when": { "rotation": "1|9" }, "apply": { "model": "mtr:block/vr_speed_route_sign_22_5" } },
+		{ "when": { "rotation": "2|10" }, "apply": { "model": "mtr:block/vr_speed_route_sign_45" } },
+		{ "when": { "rotation": "3|11" }, "apply": { "model": "mtr:block/vr_speed_route_sign_67_5", "y": 90 } },
+		{ "when": { "rotation": "4|12" }, "apply": { "model": "mtr:block/vr_speed_route_sign", "y": 90 } },
+		{ "when": { "rotation": "5|13" }, "apply": { "model": "mtr:block/vr_speed_route_sign_22_5", "y": 90 } },
+		{ "when": { "rotation": "6|14" }, "apply": { "model": "mtr:block/vr_speed_route_sign_45", "y": 90 } },
+		{ "when": { "rotation": "7|15" }, "apply": { "model": "mtr:block/vr_speed_route_sign_67_5" } }
+	]
+}

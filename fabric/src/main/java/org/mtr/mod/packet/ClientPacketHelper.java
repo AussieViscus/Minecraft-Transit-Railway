@@ -34,6 +34,8 @@ public final class ClientPacketHelper {
 				openScreen(new RailwaySignScreen(blockPos), screenExtension -> screenExtension instanceof RailwaySignScreen);
 			} else if (blockEntity.data instanceof BlockCurveSpeedSign.BlockEntity) {
 				openScreen(new CurveSpeedSignScreen(blockPos, ((BlockCurveSpeedSign.BlockEntity) blockEntity.data).getConfig()), screen -> screen instanceof CurveSpeedSignScreen);
+			} else if (blockEntity.data instanceof BlockVRSpeedRouteSign.BlockEntity) {
+				openScreen(new VRSpeedRouteSignScreen(blockPos, ((BlockVRSpeedRouteSign.BlockEntity) blockEntity.data).getText()), screen -> screen instanceof VRSpeedRouteSignScreen);
 			} else if (blockEntity.data instanceof BlockLiftTrackFloor.BlockEntity) {
 				openScreen(new LiftTrackFloorScreen(blockPos, (BlockLiftTrackFloor.BlockEntity) blockEntity.data), screenExtension -> screenExtension instanceof LiftTrackFloorScreen);
 			} else if (blockEntity.data instanceof BlockDriverKeyDispenser.BlockEntity) {

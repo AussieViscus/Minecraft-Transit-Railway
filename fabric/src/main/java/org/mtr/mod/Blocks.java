@@ -150,6 +150,7 @@ public final class Blocks {
 		SIGNAL_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "signal_pole"), () -> new Block(new BlockStationColorPole(false)), CreativeModeTabs.RAILWAY_FACILITIES);
 		CURVE_SPEED_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign"), () -> new Block(new BlockCurveSpeedSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		CURVE_SPEED_SIGN_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign_pole"), () -> new Block(new BlockCurveSpeedSignPole(createDefaultBlockSettings(false))), CreativeModeTabs.RAILWAY_FACILITIES);
+		VR_SPEED_ROUTE_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_speed_route_sign"), () -> new Block(new BlockVRSpeedRouteSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 
 		// name
 		STATION_NAME_ENTRANCE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "station_name_entrance"), () -> new Block(new BlockStationNameEntrance(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
@@ -391,6 +392,7 @@ public final class Blocks {
 	public static final BlockRegistryObject SIGNAL_POLE;
 	public static final BlockRegistryObject CURVE_SPEED_SIGN;
 	public static final BlockRegistryObject CURVE_SPEED_SIGN_POLE;
+	public static final BlockRegistryObject VR_SPEED_ROUTE_SIGN;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_1;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_2;
 	public static final BlockRegistryObject STATION_COLOR_ANDESITE;

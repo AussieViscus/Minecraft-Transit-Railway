@@ -1,0 +1,15 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		"IBI",
+		"P P"
+	],
+	"key": {
+		"I": { "tag": "c:iron_ingots" },
+		"B": { "tag": "c:blue_dyes" },
+		"P": { "item": "minecraft:iron_bars" }
+	},
+	"result": {
+		"item": "mtr:vr_speed_route_sign"
+	}
+}

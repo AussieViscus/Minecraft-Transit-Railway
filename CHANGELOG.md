@@ -35,6 +35,8 @@ For a station at the entrance, leave the platform rail unmarked and enable CBTC 
 
 **Curve speed signs** (`6e003b59`) give drivers a visual instruction. Use the brush to edit the digits, colour, arrow and upper plate. The sign has no effect on automatic braking.
 
+**VR Speed & Route Sign** is a separate blue sign in Railway Facilities. Place it with two blocks of clearance. The twin posts and panel turn together in the same 22.5° steps as signals. Use the MTR brush on either half to preview and save one to four letters or digits, such as `150` or `A007`. The text is for drivers and leaves train speeds and routes unchanged.
+
 **Siding templates** (`eeeed177`). In Railway Dashboard, choose **Templates** beside **Edit** to reuse a formation, speed and acceleration settings, timing and driving controls. The picker checks transport mode, missing cars and train length. Applying a template keeps the destination siding number. Editing the vehicle preserves unsaved siding settings. Back up `config/mtr-siding-templates.json` to keep the local library across worlds.
 
 ## Trains and sounds
