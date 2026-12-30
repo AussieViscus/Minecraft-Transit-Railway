@@ -14,6 +14,7 @@ import org.mtr.mod.Blocks;
 import org.mtr.mod.Init;
 import org.mtr.mod.overhead.OverheadSupport;
 import org.mtr.mod.overhead.OverheadSupport.Kind;
+import org.mtr.mod.overhead.OverheadSupport.Lane;
 import org.mtr.mod.overhead.OverheadWire;
 import org.mtr.mod.overhead.OverheadContact;
 
@@ -89,6 +90,14 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 	@Override
 	public boolean isTranslucent2(BlockState state, BlockView world, BlockPos pos) {
 		return true;
+	}
+
+	// Open steelwork hides no adjacent face. Chunk meshes have only a
+	// local block view, which may not include the root of a wide truss.
+	@Nonnull
+	@Override
+	public VoxelShape getCullingShape2(BlockState state, BlockView view, BlockPos pos) {
+		return VoxelShapes.empty();
 	}
 
 	@Nonnull
@@ -243,6 +252,15 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			if (support.farReach != support.reach) tag.putDouble("far_reach", support.farReach);
 			tag.putDouble("shift_0", support.shift0);
 			tag.putDouble("shift_1", support.shift1);
+			if (support.kind.lanes > 2) {
+				for (int i = 0; i < support.kind.lanes; i++) {
+					final Lane lane = support.lane(i);
+					tag.putDouble("distance_" + i, lane.distance);
+					tag.putDouble("level_" + i, lane.level);
+					tag.putDouble("along_" + i, lane.along);
+					if (i >= 2) tag.putDouble("shift_" + i, lane.shift);
+				}
+			}
 			if (support.kind.isGantry()) tag.putInt("beam_height", support.beamHeight);
 			tag.putBoolean("assembled", assembled);
 			final long[] offsets = new long[links.size()];
@@ -250,7 +268,7 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			int lanes = 0;
 			final long[] channels = new long[links.size()];
 			// Keep the legacy arrays byte-compatible. Only a turnout on a
-			// manual 3/4-track gantry needs the additional 20 slots.
+			// 3/4-track gantry needs the additional 20 slots.
 			final long[] extra = new long[links.size()];
 			boolean extended = false, wide = false;
 			for (Map.Entry<Integer, OverheadContact> entry : contacts.entrySet()) {
@@ -291,9 +309,14 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			// Pre-shortening saves have their beam sections and signal stacks
 			// two blocks higher. Keep the owner, sockets and removal in sync.
 			final int height = tag.getInt("beam_height");
+			// Existing manual trusses have only the uniform spacing field.
+			final Lane[] geometry = new Lane[support.kind.lanes > 2 && tag.contains("distance_0") ? support.kind.lanes : 0];
+			for (int i = 0; i < geometry.length; i++) {
+				geometry[i] = new Lane(tag.getDouble("distance_" + i), tag.getDouble("level_" + i), tag.getDouble("along_" + i), tag.getDouble("shift_" + i));
+			}
 			final OverheadSupport loaded = new OverheadSupport(support.kind, foot, tag.getDouble("cross_x"), tag.getDouble("cross_z"),
 					tag.getDouble("spacing"), tag.getDouble("rise"), tag.getDouble("shift_0"), tag.getDouble("shift_1"),
-					height == 0 && tag.getBoolean("assembled") ? OverheadSupport.LEGACY_BEAM : height, tag.getDouble("reach"), tag.getDouble("far_reach"));
+					height == 0 && tag.getBoolean("assembled") ? OverheadSupport.LEGACY_BEAM : height, tag.getDouble("reach"), tag.getDouble("far_reach"), geometry);
 			if (loaded.valid() && position.equals(loaded.block)) setGeometry(loaded);
 			assembled = tag.getBoolean("assembled");
 			links.clear();

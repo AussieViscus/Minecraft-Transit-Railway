@@ -26,7 +26,8 @@ final class OverheadJunction {
 	private static final double LEGACY_EQUAL_BAYS = 144;
 	private static final double EPS = 0.02;
 	private final OverheadPath track;
-	@Nullable private final OverheadPath adjacent;
+	private final OverheadTracks tracks;
+	private final boolean single;
 	private final OverheadClearance clearance;
 	private final NavigableSet<Double> cuts = new TreeSet<>();
 	private final List<Range> open = new ArrayList<>();
@@ -40,35 +41,42 @@ final class OverheadJunction {
 	private final Set<Position> feet = new HashSet<>();
 	private boolean junction;
 
-	OverheadJunction(Map<Position, ? extends Map<Position, Rail>> graph, OverheadPath track, @Nullable OverheadPath adjacent, DoubleUnaryOperator primary) {
-		this.track = track;
-		this.adjacent = adjacent;
+	OverheadJunction(Map<Position, ? extends Map<Position, Rail>> graph, OverheadTracks tracks) {
+		this.tracks = tracks;
+		track = tracks.first;
+		single = tracks.paths.size() == 1;
 		cuts.add(0D);
 		cuts.add(track.length);
-		final Map<Position, Double> first = survey(graph, track, DoubleUnaryOperator.identity());
-		if (adjacent != null) {
-			final Map<Position, Double> second = survey(graph, adjacent, primary);
-			// Look only for physical paths joining the two requested roads.
-			// A turnout to a yard or a siding is wired when explicitly picked.
-			for (Map.Entry<Position, Double> vertex : first.entrySet()) {
-				final Position node = vertex.getKey();
-				for (Map.Entry<Position, Rail> exit : graph.get(node).entrySet()) {
-					if (first.containsKey(exit.getKey()) || !OverheadPath.train(exit.getValue())) continue;
-					final Edge edge = new Edge(exit.getKey(), new Edge(node, null, null), exit.getValue());
-					final OverheadPath path = crossing(graph, edge, first, second);
-					if (path == null) continue;
-					final double start = vertex.getValue();
-					final double end = second.get(path.edges.get(path.edges.size() - 1).pos);
-					if (!betweenRoads(path, start, end)) continue;
-					junction = true;
-					cut(start);
-					cut(end);
-					diagonals.add(new Crossover(path, start, end));
-					open.add(new Range(start, end));
-				}
+		Map<Position, Double> first = survey(graph, track, DoubleUnaryOperator.identity());
+		for (int i = 1; i < tracks.paths.size(); i++) {
+			final int lane = i;
+			final Map<Position, Double> second = survey(graph, tracks.paths.get(i), d -> tracks.primary(lane, d));
+			crossovers(graph, first, second, i - 1);
+			first = second;
+		}
+		clearance = new OverheadClearance(graph, tracks.paths);
+	}
+
+	// Only follow physical connections between consecutive selected roads.
+	// Unselected turnouts and sidings still participate in clearance checks.
+	private void crossovers(Map<Position, ? extends Map<Position, Rail>> graph, Map<Position, Double> first, Map<Position, Double> second, int lane) {
+		for (Map.Entry<Position, Double> vertex : first.entrySet()) {
+			final Position node = vertex.getKey();
+			for (Map.Entry<Position, Rail> exit : graph.get(node).entrySet()) {
+				if (first.containsKey(exit.getKey()) || !OverheadPath.train(exit.getValue())) continue;
+				final Edge edge = new Edge(exit.getKey(), new Edge(node, null, null), exit.getValue());
+				final OverheadPath path = crossing(graph, edge, first, second);
+				if (path == null) continue;
+				final double start = vertex.getValue();
+				final double end = second.get(path.end());
+				if (!betweenRoads(path, start, end, lane)) continue;
+				junction = true;
+				cut(start);
+				cut(end);
+				diagonals.add(new Crossover(path, start, end));
+				open.add(new Range(start, end));
 			}
 		}
-		clearance = new OverheadClearance(graph, track, adjacent);
 	}
 
 	private Map<Position, Double> survey(Map<Position, ? extends Map<Position, Rail>> graph, OverheadPath path, DoubleUnaryOperator primary) {
@@ -85,7 +93,7 @@ final class OverheadJunction {
 			junction = true;
 			if (a) cut(start);
 			if (b) cut(end);
-			if (adjacent == null && turns(graph, edge)) {
+			if (single && turns(graph, edge)) {
 				if (a) entry = edge;
 				if (shortReverse(edge, edge) || b && entry != null && shortReverse(entry, edge)) tooTight = true;
 				if (b && entry != null) {
@@ -184,11 +192,14 @@ final class OverheadJunction {
 		return across > 4.5 && run < 1.32 * across;
 	}
 
-	private boolean betweenRoads(OverheadPath path, double start, double end) {
+	private boolean betweenRoads(OverheadPath path, double start, double end, int lane) {
+		final OverheadPath road = tracks.paths.get(lane);
+		start = tracks.distance(lane, start);
+		end = tracks.distance(lane, end);
 		final double sign = Math.signum(end - start);
 		final Edge first = path.edges.get(0), last = path.edges.get(path.edges.size() - 1);
 		if (shortReverse(first, last)) {
-			final Vector t = track.tangent(start);
+			final Vector t = road.tangent(start);
 			final Angle heading = first.rail.getStartAngle(first.previous.pos);
 			if (sign * (t.x * heading.cos + t.z * heading.sin) > 0.96) tooTight = true;
 			return false;
@@ -197,9 +208,9 @@ final class OverheadJunction {
 		for (int i = 0; i <= Math.ceil(path.length / 2); i++) {
 			final double fraction = i / Math.ceil(path.length / 2);
 			final double d = start + (end - start) * fraction;
-			final Vector t = track.tangent(d);
+			final Vector t = road.tangent(d);
 			final Vector s = path.tangent(path.length * fraction);
-			final Vector p = track.at(d), q = path.at(path.length * fraction);
+			final Vector p = road.at(d), q = path.at(path.length * fraction);
 			if (sign * (t.x * s.x + t.z * s.z) < (fraction == 0 || fraction == 1 ? 0.96 : 0.15) ||
 					Math.abs(p.y - q.y) > 1.2 || p.distanceTo(q) > TRACK_CENTRES + 2) return false;
 		}
@@ -239,7 +250,7 @@ final class OverheadJunction {
 		return near != null && Math.abs(near - d) < 1E-5;
 	}
 
-	Plan assemble(List<OverheadSupport> first, List<OverheadSupport> second, List<Double> distances, boolean reverse, DoubleUnaryOperator parallel) {
+	Plan assemble(List<OverheadSupport> first, List<OverheadSupport> second, List<Double> distances, boolean reverse) {
 		if (tooTight) return new Plan(Failure.TOO_TIGHT);
 		if (clearance.full || diagonals.size() > 128) return new Plan(Failure.TOO_LONG);
 		final List<Integer> retained = new ArrayList<>();
@@ -250,10 +261,10 @@ final class OverheadJunction {
 				boolean skip = !clearance.clear(first.get(i), !junction) || !second.isEmpty() && !clearance.clear(second.get(i), !junction);
 				// Keep clear through portals and outside rows on their normal
 				// spacing. They can carry the diagonal with a second arm.
-				if (first.get(i).kind == Kind.CENTRE || adjacent == null) {
+				if (first.get(i).kind == Kind.CENTRE || single) {
 					for (Range range : open) if (range.inside(d)) skip = true;
 				}
-				if (adjacent == null) {
+				if (single) {
 					// Leave room for a centred pair of wires either side of a
 					// sharp inflection. Keep the last clear site before it.
 					if (track.sharpReverse(d - 6.5, d + 6.5)) skip = true;
@@ -292,7 +303,7 @@ final class OverheadJunction {
 				i = Math.max(0, i - 2);
 			} else return new Plan(Failure.NO_CLEARANCE);
 		}
-		if (!row(first, retained, distances, reverse, parallel, false) || !second.isEmpty() && !row(second, retained, distances, reverse, parallel, true)) {
+		if (!row(first, retained, distances, reverse, false) || !second.isEmpty() && !row(second, retained, distances, reverse, true)) {
 			return new Plan(Failure.NO_CLEARANCE);
 		}
 		for (Crossover crossing : diagonals) {
@@ -306,12 +317,20 @@ final class OverheadJunction {
 	private boolean canSpan(List<OverheadSupport> first, List<OverheadSupport> second, List<Double> distances, int last, int next) {
 		for (int i = next; i < distances.size(); i++) {
 			final double d = distances.get(i);
-			if (d - distances.get(last) > MAX_OPEN || first.get(last).foot.distanceTo(first.get(i).foot) >= MAX_LINK - 5) break;
-			if (required(d)) return true; // checked by row(), never skipped
-			if (adjacent == null && track.sharpReverse(d - 6.5, d + 6.5)) continue;
-			if (clearance.safe(first.get(i)) != null && (second.isEmpty() || clearance.safe(second.get(i)) != null)) return true;
+			if (d - distances.get(last) > MAX_OPEN) break;
+			if (!required(d) && single && track.sharpReverse(d - 6.5, d + 6.5)) continue;
+			// On a skewed truss the clear leg may be several tracks away
+			// from its nominal position. Keep an intermediate site if a
+			// longer bay would put either actual root out of linking range.
+			if (canLink(first, last, i) && (second.isEmpty() || canLink(second, last, i))) return true;
+			if (required(d)) break;
 		}
 		return false;
+	}
+
+	private boolean canLink(List<OverheadSupport> row, int last, int next) {
+		final OverheadSupport a = clearance.safe(row.get(last)), b = clearance.safe(row.get(next));
+		return a != null && b != null && a.foot.distanceTo(b.foot) <= MAX_LINK - 2;
 	}
 
 	private boolean overlap(OverheadSupport a, OverheadSupport b) {
@@ -328,7 +347,7 @@ final class OverheadJunction {
 		return false;
 	}
 
-	private boolean row(List<OverheadSupport> raw, List<Integer> retained, List<Double> distances, boolean reverse, DoubleUnaryOperator parallel, boolean second) {
+	private boolean row(List<OverheadSupport> raw, List<Integer> retained, List<Double> distances, boolean reverse, boolean second) {
 		final List<OverheadSupport> row = new ArrayList<>();
 		int previous = -1;
 		OverheadSupport last = null;
@@ -342,22 +361,27 @@ final class OverheadJunction {
 			if (support == null) return false;
 			// The primary row already linked both through lanes between
 			// consecutive shared sites. At a transition each outside mast
-			// still needs its own link to the nearest registration.
+			// still needs a link to the registration on its own rail.
 			if (last != null && !(shared && last.kind.paired())) {
-				final OverheadSupport before = last;
-				if (before.foot.distanceTo(support.foot) > MAX_LINK) return false;
+				if (last.foot.distanceTo(support.foot) > MAX_LINK) return false;
 				final double start = distances.get(previous), end = distances.get(i);
 				final boolean merged = i > previous + 1;
-				before.connections(support, (a, b) -> {
-					final Vector origin = before.wire(a), target = support.wire(b);
-					final boolean other = adjacent != null && origin.distanceTo(track.at(start).add(0, CONTACT, 0)) > 2;
+				int links = 0;
+				// A skewed beam can put the nearer clamp over the wrong rail.
+				// Match both ends against the same surveyed path instead.
+				for (int lane = 0; lane < tracks.paths.size(); lane++) {
+					final OverheadPath path = tracks.paths.get(lane);
+					final double from = tracks.distance(lane, start), to = tracks.distance(lane, end);
+					final int a = registration(last, path.at(from)), b = registration(support, path.at(to));
+					if (a < 0 || b < 0) continue;
+					final Vector origin = last.wire(a), target = support.wire(b);
 					final OverheadWire wire;
-					if (branch((start + end) / 2)) wire = shape(track, start, end, origin, target, true);
-					else if (!merged) wire = OverheadWire.STRAIGHT;
-					else if (other) wire = shape(adjacent, parallel.applyAsDouble(start), parallel.applyAsDouble(end), origin, target, false);
-					else wire = shape(track, start, end, origin, target, false);
-					spans.add(new Span(before, a, support, b, wire));
-				});
+					if (branch((start + end) / 2)) wire = shape(path, from, to, origin, target, true);
+					else wire = merged ? shape(path, from, to, origin, target, false) : OverheadWire.STRAIGHT;
+					spans.add(new Span(last, a, support, b, wire));
+					links++;
+				}
+				if (links != Math.min(last.kind.lanes, support.kind.lanes)) return false;
 			}
 			if (!shared) {
 				stations.add(new Station(distances.get(i), support));
@@ -369,6 +393,12 @@ final class OverheadJunction {
 		if (reverse) Collections.reverse(row);
 		if (!row.isEmpty()) runs.add(Collections.unmodifiableList(row));
 		return true;
+	}
+
+	private static int registration(OverheadSupport support, Vector rail) {
+		final Vector contact = rail.add(0, CONTACT, 0);
+		final int lane = support.laneAt(contact);
+		return support.alignment(lane).distanceTo(contact) < 0.16 ? lane : -1;
 	}
 
 	private boolean branch(double d) {
@@ -408,7 +438,7 @@ final class OverheadJunction {
 	@Nullable
 	private Pickup registration(Crossover crossing, Station station) {
 		final OverheadSupport host = station.support;
-		if (arms.getOrDefault(host, 0) >= (host.kind == Kind.GANTRY ? 2 : 1)) return null;
+		if (arms.getOrDefault(host, 0) >= host.kind.limit() - host.kind.firstArm()) return null;
 		final OverheadPath path = crossing.path;
 		final double fraction = (station.distance - crossing.start) / (crossing.end - crossing.start);
 		final Vector axis = new Vector(host.dz, 0, -host.dx);

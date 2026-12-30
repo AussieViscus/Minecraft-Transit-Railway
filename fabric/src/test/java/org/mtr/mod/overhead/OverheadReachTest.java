@@ -176,7 +176,7 @@ class OverheadReachTest {
 			if (!kind.isGantry()) continue;
 			for (int n = 0; n < 16; n++) {
 				final OverheadSupport s = manual(kind, p(-41, 37), 22.5F * n);
-				assertEquals(6 * kind.tracks, s.width(), 1E-8);
+				assertEquals(6 * kind.tracks + (kind.wideCentre() ? 1 : 0), s.width(), 1E-8);
 				assertTrue(s.beamCells().size() > 4 * kind.tracks);
 				final Map<Position, Position> parent = new HashMap<>();
 				for (Section section : s.sections()) assertNull(parent.put(section.position, Section.parent(section.position, section.part)));

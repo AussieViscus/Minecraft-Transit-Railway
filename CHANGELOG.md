@@ -41,7 +41,7 @@ For a station at the entrance, leave the platform rail unmarked and enable CBTC 
 
 ## Trains and sounds
 
-**Driver's seat**. In either cab of the Balance HCMT, X'Trapolis, Siemens, Comeng or VLocity, right-click the driver's chair to sit facing the desk. Look up in first person to lean towards the windscreen and see a gantry signal three or four blocks beyond the stopping node. Tap **Left Shift** (Sneak) to stand in the cab. Release it before holding Sneak again to leave the train. Driving still uses the usual driver key.
+In either cab of the [Balance](tools/victrains/BALANCE.md) HCMT, X'Trapolis, Siemens, Comeng or VLocity, right-click the driver's chair to sit facing the desk. The updated seats sit a little higher and closer to the desk. The HCMT blind is also higher. Look up in first person to lean towards the windscreen and see a gantry signal three or four blocks beyond the stopping node. Tap **Left Shift** (Sneak) to stand in the cab. Release it before holding Sneak again to leave the train. Driving still uses the usual driver key.
 
 | Milestone | What changed |
 | --- | --- |
@@ -52,7 +52,7 @@ For a station at the entrance, leave the platform rail unmarked and enable CBTC 
 
 ## Construction
 
-- **[Overhead wiring](tools/victrains/OVERHEAD.md) and [crossovers](tools/victrains/JUNCTIONS-2.md)** (`fe6477fc`, `fdb1ddf1`). The wiring tool follows laid track, including turnouts and crossovers, for up to 2,048 blocks. For two tracks, select the rail you will click. The automatic tool supports powered two-track gantries. Place three- and four-track gantries and unwired Regional gantries manually.
+- The **[overhead wiring tool](tools/victrains/README.md#overhead-wiring)** follows laid track, including turnouts and crossovers, for up to 2,048 blocks. Two outside masts, a shared centre mast and powered gantries can follow staggered curves. Powered gantries detect two to four tracks automatically or use an exact count. Both powered and Regional four-track gantries have a wider variant with an extra block between the middle tracks. Regional gantries are placed manually.
 - **[Infrastructure](tools/victrains/INFRASTRUCTURE.md)** (`1ee756f1`). Victorian platform edges and paving adjust adjacent escalator landings. The Bridge & Tunnel Tool follows rails for decks, track beds and bores. Signals can mount on structure faces.
 - **[Bridge approaches and tunnels](tools/victrains/PERFORMANCE.md#bridge-and-tunnel-tool)** (`4fb41501`, `b4db1419`). Choose **On ground** to start a bridge at a bank. Fitted bores have lower ceilings. End slabs close the gap to the bank and brackets support upright signal poles on slopes. These visual fittings appear on existing spans without adding solid blocks.
 - **[VR Platform Builder](examples/VR-Platform-Builder.md)** (`2eab8638`). Select opposite corners for a single-sided or island platform. Set the platform rail and travel direction first to align screen doors with the seven-car HCMT. A full train has 21 door pairs per side. Use Balance or another pack with the same raised HCMT.
@@ -65,4 +65,4 @@ For a station at the entrance, leave the platform rail unmarked and enable CBTC 
 
 Follow the [local build instructions](README.md#building) for the desired Minecraft version. Gradle writes the Fabric and Forge JARs to `build/release/`. The [GitHub Actions Build workflow](.github/workflows/build.yml) also accepts manual runs for Minecraft 1.20.1. It builds the selected branch or tag. Local edits require a local build until pushed.
 
-Install one base MTR JAR for the loader and Minecraft version. Match the server and clients in multiplayer. Keep the resource pack ZIP separate in `resourcepacks`. Back up worlds before switching to a revision that predates blocks or saved settings in use.
+Install one base MTR JAR for the loader and Minecraft version. Match the server and clients in multiplayer. Keep the resource pack folder or ZIP separate in `resourcepacks`. Back up worlds before switching to a revision that predates blocks or saved settings in use.

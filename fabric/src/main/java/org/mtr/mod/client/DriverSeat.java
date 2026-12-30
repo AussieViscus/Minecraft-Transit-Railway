@@ -13,12 +13,14 @@ public final class DriverSeat {
 	private static final double REACH = 2.5;
 
 	static {
-		// Cushion centre, cab partition, drop from standing and furthest eye position from the cushion.
-		register("melbourne_hcmt_9001_cab_1", "melbourne_hcmt_9901_cab_2", 0.115, 10.267, 9.070, 0.25, 1.055);
-		register("mtr_custom_train_melbourne_siemens_front_cab_1", "mtr_custom_train_melbourne_siemens_back_cab_2", 0.356, 10.344, 9.655, 0.25, 1.285);
-		register("mtr_custom_train_melbourne_comeng_front_cab_1", "mtr_custom_train_melbourne_comeng_back_cab_2", 0.570, 11.039, 9.852, 0.25, 1.325);
-		register("mtr_custom_train_melbourne_xtrapolis_front_cab_1", "mtr_custom_train_melbourne_xtrapolis_back_cab_2", 0, 11.282, 10.714, 0.25, 0.83);
-		register("vline_vlocity_front", "vline_vlocity_rear", 0, 10.197, 9.125, 0.36, 0.48);
+		// Cushion centre, cab partition, drop from standing and maximum
+		// forward eye coordinate. Keep the lean inside the glazing when
+		// sliding the driving chair closer to the desk.
+		register("melbourne_hcmt_9001_cab_1", "melbourne_hcmt_9901_cab_2", 0.115, 10.387, 9.070, 0.20, 11.322);
+		register("mtr_custom_train_melbourne_siemens_front_cab_1", "mtr_custom_train_melbourne_siemens_back_cab_2", 0.356, 10.454, 9.655, 0.20, 11.629);
+		register("mtr_custom_train_melbourne_comeng_front_cab_1", "mtr_custom_train_melbourne_comeng_back_cab_2", 0.570, 11.149, 9.852, 0.20, 12.364);
+		register("mtr_custom_train_melbourne_xtrapolis_front_cab_1", "mtr_custom_train_melbourne_xtrapolis_back_cab_2", 0, 11.372, 10.714, 0.20, 12.112);
+		register("vline_vlocity_front", "vline_vlocity_rear", 0, 10.277, 9.125, 0.31, 10.677);
 	}
 
 	final double x;
@@ -28,9 +30,9 @@ public final class DriverSeat {
 	private final double partition;
 	private final double lean;
 
-	private static void register(String front, String rear, double x, double z, double partition, double drop, double lean) {
-		SEATS.put(front, new DriverSeat(-1, x, z, partition, drop, lean));
-		SEATS.put(rear, new DriverSeat(1, x, z, partition, drop, lean));
+	private static void register(String front, String rear, double x, double z, double partition, double drop, double maxEyeZ) {
+		SEATS.put(front, new DriverSeat(-1, x, z, partition, drop, maxEyeZ - z));
+		SEATS.put(rear, new DriverSeat(1, x, z, partition, drop, maxEyeZ - z));
 	}
 
 	private DriverSeat(int facing, double x, double z, double partition, double drop, double lean) {
@@ -55,9 +57,9 @@ public final class DriverSeat {
 		final Vector eye = new Vector(0, eyeHeight, 0).rotateX(-pitch).add(playerX - x, 0, playerZ - z).multiply(1, 1, facing);
 		final Vector direction = look.rotateY(-yaw).rotateX(-pitch).multiply(1, 1, facing);
 		// Separate the base, cushion/armrests and backrest so a click above the cushion still reaches the desk.
-		return intersects(eye, direction, 0.20, 0, 0.42, -0.2, 0.2) ||
-				intersects(eye, direction, 0.34, 0.32, 0.69, -0.31, 0.30) ||
-				intersects(eye, direction, 0.28, 0.42, drop > 0.3 ? 1.2 : 1.48, -0.38, -0.10);
+		return intersects(eye, direction, 0.20, 0, 0.47, -0.2, 0.2) ||
+				intersects(eye, direction, 0.34, 0.37, 0.74, -0.31, 0.30) ||
+				intersects(eye, direction, 0.28, 0.47, drop > 0.3 ? 1.25 : 1.53, -0.38, -0.10);
 	}
 
 	private static boolean intersects(Vector eye, Vector direction, double halfWidth, double minY, double maxY, double minZ, double maxZ) {

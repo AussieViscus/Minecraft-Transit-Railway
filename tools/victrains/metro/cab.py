@@ -97,7 +97,7 @@ def controls(c, v):
 
 def driver(m, c, v):
     x = v.cab_x
-    z = v.seat_z
+    z = v.seat_z + (0.09 if v.x else 0.11)
     f = v.floor
     m.group = "cab"
     # Seat slide, air pedestal, height adjustment handwheel and head restraint.
@@ -107,10 +107,11 @@ def driver(m, c, v):
     for y0, y1, r, t in [
         (0.038, 0.113, 0.217, "carbon"),
         (0.098, 0.279, 0.128, "under"),
-        (0.253, 0.383, 0.078, "steel"),
-        (0.345, 0.393, 0.191, "black"),
+        (0.253, 0.433, 0.078, "steel"),
+        (0.395, 0.443, 0.191, "black"),
     ]:
         m.pipe(c[t], [(x, f + y0, z), (x, f + y1, z)], r, 14)
+    f += 0.05  # Raise the moving assembly while leaving the slide on the floor.
     m.box(c["doorseal"], (x, f + 0.379, z), (0.521, 0.059, 0.487), 0.019)
     m.box(c["arm"], (x, f + 0.443, z), (0.506, 0.483, 0.113), 0.072, 3, front=c["driver"], right=X, up=AFT)
     m.box(c["grip"], (x, f + 0.831, z - 0.27), (0.519, 0.858, 0.132), 0.098, 3, up=unit((0, 1, -0.117)))
@@ -136,6 +137,7 @@ def driver(m, c, v):
     m.box(c["grip"], (x + 0.091, f + 0.354, z + 0.314), (0.113, 0.029, 0.043), 0.01)
     if v.c:
         # The Alstom cab has a small auxiliary seat on the offside.
+        f, z = v.floor, v.seat_z
         m.box(c["arm"], (-0.831, f + 0.444, z - 0.221), (0.465, 0.407, 0.099), 0.063, front=c["cloth0"], up=AFT)
         m.box(c["seatback0"], (-0.831, f + 0.783, z - 0.448), (0.468, 0.689, 0.118), 0.055, front=c["cloth0"])
         m.pipe(c["seal"], [(-0.831, f, z - 0.221), (-0.831, f + 0.421, z - 0.221)], 0.068, 8)

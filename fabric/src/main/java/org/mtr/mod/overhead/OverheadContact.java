@@ -24,8 +24,8 @@ public final class OverheadContact {
 	public boolean fits(OverheadSupport host) {
 		final double x = across(host);
 		if (!Double.isFinite(angle) || !(Math.abs(point.y - host.foot.y - OverheadSupport.CONTACT) < 1.1) || !(Math.abs(along(host)) <= 2.4)) return false;
+		if (host.kind.isGantry()) return host.kind.isWired() && x > 1 && x < host.width() - 1;
 		switch (host.kind) {
-			case GANTRY: case GANTRY_3: case GANTRY_4: return x > 1 && x < host.width() - 1;
 			case LEFT: return x > 1 && x <= 12;
 			case RIGHT: return x < -1 && x >= -12;
 			case CENTRE: return Math.abs(x) > 2 && Math.abs(x) < 5;

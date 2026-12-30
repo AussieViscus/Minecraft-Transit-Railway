@@ -122,6 +122,15 @@ public final class OverheadConstruction {
 	 * can put a shared foot one cell off the nominal three-block offset. */
 	@Nullable
 	private OverheadSupport existing(OverheadSupport proposed, int lane) {
+		// A middle lane can lie well beyond the normal leg search, especially
+		// where a single mast survey meets a skewed four-track truss.
+		final Vector wire = proposed.alignment(lane);
+		final BlockView view = new BlockView(world.data);
+		for (int height : new int[]{BEAM, LEGACY_BEAM}) {
+			final BlockPos beam = Init.positionToBlockPos(blockAt(wire.add(0, height - CONTACT, 0)));
+			final OverheadSupport match = existing(proposed, lane, view, beam);
+			if (match != null) return match;
+		}
 		final OverheadSupport normal = existing(proposed, lane, OFFSET);
 		if (normal != null) return normal;
 		// A previous junction survey can have shifted a foot farther out.
@@ -147,26 +156,31 @@ public final class OverheadConstruction {
 			final int z = index / 3 - 1;
 			for (int side = 0; side < 2; side++) {
 				final BlockPos pos = Init.positionToBlockPos((side == 0 ? left : right).offset(x, 1, z));
-				final BlockPos root = BlockOverheadSection.root(view, pos);
-				if (root == null) continue;
-				final BlockOverhead.BlockEntity entity = BlockOverhead.get(world, root);
-				if (entity == null || !entity.support().kind.isWired()) continue;
-				final OverheadSupport support = adjustments.getOrDefault(entity.support().block, entity.support());
-				// Never claim a neighbouring track just because a foot is close.
-				final double dot = support.dx * proposed.dx + support.dz * proposed.dz;
-				final int indexOnSupport = support.laneAt(wire);
-				if (Math.abs(dot) <= 0.97 || support.alignment(indexOnSupport).distanceTo(wire) >= 0.16) continue;
-				// At a straight-to-curve join the curve supplies the clamp
-				// offset, whichever run was built first. The mast stays put.
-				final double shift = proposed.shift(lane) * (dot < 0 ? -1 : 1);
-				if (Math.abs(shift) <= Math.abs(support.shift(indexOnSupport)) + 1E-6) return support;
-				final OverheadSupport adjusted = new OverheadSupport(support.kind, support.foot, support.dx, support.dz, support.spacing,
-						support.rise, indexOnSupport == 0 ? shift : support.shift0, indexOnSupport == 1 ? shift : support.shift1, support.beamHeight, support.reach, support.farReach);
-				adjustments.put(support.block, adjusted);
-				return adjusted;
+				final OverheadSupport match = existing(proposed, lane, view, pos);
+				if (match != null) return match;
 			}
 		}
 		return null;
+	}
+
+	@Nullable
+	private OverheadSupport existing(OverheadSupport proposed, int lane, BlockView view, BlockPos pos) {
+		final BlockPos root = BlockOverheadSection.root(view, pos);
+		if (root == null) return null;
+		final BlockOverhead.BlockEntity entity = BlockOverhead.get(world, root);
+		if (entity == null || !entity.support().kind.isWired()) return null;
+		final OverheadSupport support = adjustments.getOrDefault(entity.support().block, entity.support());
+		final Vector wire = proposed.alignment(lane);
+		final double dot = support.dx * proposed.dx + support.dz * proposed.dz;
+		final int index = support.laneAt(wire);
+		if (Math.abs(dot) < 0.65 || support.alignment(index).distanceTo(wire) >= 0.16) return null;
+		// At a straight-to-curve join keep the larger adjustment, regardless
+		// of build order or which end owns the existing beam.
+		final double shift = proposed.shift(lane) * (dot < 0 ? -1 : 1);
+		if (Math.abs(shift) <= Math.abs(support.shift(index)) + 1E-6) return support;
+		final OverheadSupport adjusted = support.withShift(index, shift);
+		adjustments.put(support.block, adjusted);
+		return adjusted;
 	}
 
 	private OverheadSupport add(OverheadSupport support) {
@@ -191,22 +205,28 @@ public final class OverheadConstruction {
 			}
 			return new OverheadSupport[]{add(support)};
 		}
-		final OverheadSupport right = existing(support, 1);
-		if (left == null && right == null) {
-			add(support);
-			return new OverheadSupport[]{support, support};
+		final OverheadSupport[] parts = new OverheadSupport[support.kind.lanes];
+		parts[0] = left;
+		boolean reuse = left != null;
+		for (int lane = 1; lane < parts.length; lane++) {
+			parts[lane] = existing(support, lane);
+			reuse |= parts[lane] != null;
 		}
-		// One of a pair of singles already exists. Complete the other side
-		// with one outside pole, then transition to the requested type.
-		final OverheadSupport[] pair = {left, right};
-		for (int lane = 0; lane < 2; lane++) {
-			if (pair[lane] != null) continue;
-			final double side = lane == 0 ? -OFFSET : OFFSET;
+		if (!reuse) {
+			Arrays.fill(parts, add(support));
+			return parts;
+		}
+		// A previous survey may only cover part of the group. Complete
+		// the missing lanes with individual posts at this transition.
+		for (int lane = 0; lane < parts.length; lane++) {
+			if (parts[lane] != null) continue;
+			final boolean near = lane * 2 < parts.length;
+			final double side = near ? -OFFSET : OFFSET;
 			final Vector foot = support.alignment(lane).add(side * support.dx, -CONTACT, side * support.dz);
-			final OverheadSupport single = plan.safe(new OverheadSupport(lane == 0 ? Kind.LEFT : Kind.RIGHT, foot, support.dx, support.dz, TRACK_CENTRES, 0, support.shift(lane), 0));
-			if (single != null) pair[lane] = add(single);
+			final OverheadSupport single = plan.safe(new OverheadSupport(near ? Kind.LEFT : Kind.RIGHT, foot, support.dx, support.dz, TRACK_CENTRES, 0, support.shift(lane), 0));
+			if (single != null) parts[lane] = add(single);
 		}
-		return pair;
+		return parts;
 	}
 
 	/** Resolve auxiliary slots after reusing real-world structures. A portal

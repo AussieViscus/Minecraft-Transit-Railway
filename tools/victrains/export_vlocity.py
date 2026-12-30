@@ -339,6 +339,21 @@ def boards(parts, kind, center_x):
     return result
 
 
+def adjust_driver_seat(parts):
+    """Slide the seven driver chair components forward and extend the pedestal."""
+    interior = next(part for part in parts if part['source'] == 'interior')
+    positions = interior['positions']
+    # Bounds in physical car coordinates after scaling and the rail-head lift.
+    chair = {i for i, (x, y, z) in enumerate(positions)
+             if abs(x) < .32 and 1.335 < y < 2.51 and -10.45 < z < -9.90}
+    # Refuse to stretch any neighbouring part if the source mesh changes.
+    if len(chair) != 532 or any(len({i in chair for i, _, _ in corners}) > 1 for _, corners in interior['faces']):
+        raise ValueError('VLocity driver chair topology changed')
+    for i in chair:
+        x, y, z = positions[i]
+        positions[i] = (x, y + (.05 if y > 1.4 else 0), z - .08)
+
+
 def write_obj(path, parts):
     lines=['# VLocity; metres. Raw OBJ X/Z are negated to compensate the MTR OBJ loader.',
            '# export-report.json and preview geometry use physical vehicle coordinates.', 'mtllib vlocity.mtl']
@@ -523,6 +538,8 @@ def main():
         # default 3D rail head. Boarding surfaces and displays follow the body;
         # the bogies below receive the same lift without being resized.
         scale_geometry(parts,floor_y,y_offset=RAIL_Y_OFFSET)
+        if cab:
+            adjust_driver_seat(parts)
         for door in doors:scale_door(door,floor_y,y_offset=RAIL_Y_OFFSET)
         for display in displays:scale_display(display,floor_y,y_offset=RAIL_Y_OFFSET)
         if cab:

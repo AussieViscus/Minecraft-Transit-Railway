@@ -11,7 +11,7 @@ class OverheadMeshTest {
 	private static final Position ORIGIN = new Position(0, 0, 0);
 
 	private static OverheadSupport post(Kind kind, int z, boolean reverse) {
-		final int x = kind == Kind.CENTRE ? 3 : kind == Kind.RIGHT ? 9 : reverse && kind.isGantry() ? kind.tracks * 6 - 3 : -3;
+		final int x = kind == Kind.CENTRE ? 3 : kind == Kind.RIGHT ? 9 : reverse && kind.isGantry() ? kind.tracks * 6 + (kind.wideCentre() ? 1 : 0) - 3 : -3;
 		return OverheadSupport.manual(kind, ORIGIN.offset(x, 0, z), reverse ? 0 : 180);
 	}
 

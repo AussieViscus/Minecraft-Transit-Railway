@@ -18,10 +18,14 @@ public final class OverheadSupport {
 	public static final double MESSENGER = CONTACT + 1.30;
 	public static final double FEEDER = 6.90;
 	public static final double OFFSET = 3;
-	public static final double MAX_REACH = 6;
-	// Only a portal can span a neighbouring road to reach the next verge.
-	public static final double MAX_PORTAL_REACH = MAX_REACH + 2 * OFFSET;
 	public static final double TRACK_CENTRES = 2 * OFFSET;
+	public static final double MAX_REACH = 6;
+	// A two-track portal can reach across two more tracks to a safe
+	// verge without adding any registrations over the unselected tracks.
+	public static final double MAX_PORTAL_REACH = MAX_REACH + 2 * TRACK_CENTRES;
+	static final double MAX_GAP = TRACK_CENTRES + 1.25;
+	// Even a diagonal legacy truss must fit the 72-step section lookup.
+	static final double MAX_WIDTH = 2 * MAX_REACH + 3 * MAX_GAP;
 	public static final int BEAM = 9;
 	public static final int LEGACY_BEAM = 11;
 	static final double MAX_SHIFT = 0.28;
@@ -34,7 +38,8 @@ public final class OverheadSupport {
 
 	public enum Kind {
 		LEFT(1, true), RIGHT(1, true), CENTRE(2, true), GANTRY(2, true), REGIONAL(2, false),
-		GANTRY_3(3, true), GANTRY_4(4, true), REGIONAL_3(3, false), REGIONAL_4(4, false);
+		GANTRY_3(3, true), GANTRY_4(4, true), REGIONAL_3(3, false), REGIONAL_4(4, false),
+		GANTRY_4_WIDE(4, true), REGIONAL_4_WIDE(4, false);
 
 		public final String id = "vr_overhead_" + name().toLowerCase(Locale.ROOT);
 		public final int tracks, lanes;
@@ -46,6 +51,14 @@ public final class OverheadSupport {
 
 		public boolean isGantry() {
 			return tracks > 1 && this != CENTRE;
+		}
+
+		public boolean wideCentre() {
+			return this == GANTRY_4_WIDE || this == REGIONAL_4_WIDE;
+		}
+
+		double maxReach() {
+			return isGantry() && isWired() ? MAX_PORTAL_REACH - (tracks - 2) * TRACK_CENTRES : MAX_REACH;
 		}
 
 		public boolean isWired() {
@@ -71,6 +84,35 @@ public final class OverheadSupport {
 		public final String id = name().toLowerCase(Locale.ROOT);
 	}
 
+	/** Auto is also the default on wiring tools saved before this option existed. */
+	public enum GantryTracks {
+		AUTO(0), TWO(2), THREE(3), FOUR(4);
+
+		public final int count;
+
+		GantryTracks(int count) {
+			this.count = count;
+		}
+
+		public static GantryTracks fromCount(int count) {
+			for (GantryTracks choice : values()) if (choice.count == count) return choice;
+			return AUTO;
+		}
+	}
+
+	/** Measured relative to the first track and the truss. Rounding rail
+	 * nodes on a diagonal can also stagger an inner clamp along the line. */
+	public static final class Lane {
+		public final double distance, level, along, shift;
+
+		public Lane(double distance, double level, double along, double shift) {
+			this.distance = distance;
+			this.level = level;
+			this.along = along;
+			this.shift = shift;
+		}
+	}
+
 	public final Kind kind;
 	public final int beamHeight;
 	public final Vector foot;
@@ -82,6 +124,7 @@ public final class OverheadSupport {
 	/** Signed offsets of the contact clamps along the two arms. */
 	public final double shift0, shift1;
 	public final Position block;
+	private final Lane[] lanes;
 
 	public OverheadSupport(Kind kind, Vector foot, double dx, double dz, double spacing, double rise) {
 		this(kind, foot, dx, dz, spacing, rise, 0, 0);
@@ -99,13 +142,18 @@ public final class OverheadSupport {
 		this(kind, foot, dx, dz, spacing, rise, shift0, shift1, beamHeight, reach, reach);
 	}
 
-	public OverheadSupport(Kind kind, Vector foot, double dx, double dz, double spacing, double rise, double shift0, double shift1, int beamHeight, double reach, double farReach) {
+	public OverheadSupport(Kind kind, Vector foot, double dx, double dz, double spacing, double rise, double shift0, double shift1, int beamHeight, double reach, double farReach, Lane... measured) {
 		this.kind = kind;
-		this.reach = kind == Kind.CENTRE || !kind.isWired() || kind.tracks > 2 || reach == 0 ? OFFSET : reach;
-		this.farReach = kind == Kind.GANTRY && farReach != 0 ? farReach : this.reach;
+		this.reach = kind == Kind.CENTRE || !kind.isWired() || reach == 0 ? OFFSET : reach;
+		this.farReach = kind.isGantry() && kind.isWired() && farReach != 0 ? farReach : this.reach;
 		this.beamHeight = kind.isGantry() && beamHeight == LEGACY_BEAM ? LEGACY_BEAM : BEAM;
-		this.shift0 = shift0;
-		this.shift1 = shift1;
+		lanes = new Lane[Math.max(2, kind.tracks)];
+		for (int i = 0; i < lanes.length; i++) {
+			lanes[i] = measured.length == lanes.length ? measured[i] : new Lane(i * spacing + (kind.wideCentre() && i >= 2 ? 1 : 0),
+					kind.paired() ? (i / (kind.lanes - 1D) - 0.5) * rise : 0, 0, i == 0 ? shift0 : i == 1 ? shift1 : 0);
+		}
+		this.shift0 = lanes[0].shift;
+		this.shift1 = lanes[1].shift;
 		this.foot = foot;
 		final double norm = Math.hypot(dx, dz);
 		this.dx = dx / norm;
@@ -113,6 +161,30 @@ public final class OverheadSupport {
 		this.spacing = spacing;
 		this.rise = rise;
 		block = blockAt(foot);
+	}
+
+	static OverheadSupport gantry(Kind kind, Vector[] points, double[] shifts, double dx, double dz) {
+		final Vector first = points[0], last = points[points.length - 1];
+		final double rise = last.y - first.y;
+		final Vector foot = first.add(-dx * OFFSET, rise / 2, -dz * OFFSET);
+		final Lane[] lanes = new Lane[points.length];
+		for (int i = 0; i < points.length; i++) {
+			final double x = points[i].x - first.x, z = points[i].z - first.z;
+			lanes[i] = new Lane(x * dx + z * dz, points[i].y - foot.y, x * dz - z * dx, shifts[i]);
+		}
+		final double spacing = lanes[lanes.length - 1].distance / (lanes.length - 1);
+		return new OverheadSupport(kind, foot, dx, dz, spacing, rise, 0, 0, BEAM, OFFSET, OFFSET, lanes).portal(OFFSET, OFFSET);
+	}
+
+	public Lane lane(int lane) {
+		return lanes[lane];
+	}
+
+	public OverheadSupport withShift(int lane, double shift) {
+		final Lane[] adjusted = lanes.clone();
+		final Lane old = lanes[lane];
+		adjusted[lane] = new Lane(old.distance, old.level, old.along, shift);
+		return new OverheadSupport(kind, foot, dx, dz, spacing, rise, 0, 0, beamHeight, reach, farReach, adjusted);
 	}
 
 	public static OverheadSupport manual(Kind kind, Position position, float playerYaw) {
@@ -126,11 +198,20 @@ public final class OverheadSupport {
 	}
 
 	public boolean valid() {
+		for (int i = 0; i < lanes.length; i++) {
+			final Lane lane = lanes[i];
+			if (!(Math.abs(lane.shift) <= MAX_SHIFT && Math.abs(lane.level) <= 0.8 && Math.abs(lane.along) <= 1.25)) return false;
+			if (i == 0 ? lane.distance != 0 : !validGap(lane.distance - lanes[i - 1].distance)) return false;
+		}
+		final double max = kind.maxReach();
 		return Double.isFinite(dx) && Double.isFinite(dz) && Double.isFinite(foot.y) &&
 				Math.abs(foot.x) < 30000000 && Math.abs(foot.z) < 30000000 &&
-				Math.abs(spacing - TRACK_CENTRES) <= 1.25 && Math.abs(rise) <= 0.8 &&
-				reach >= OFFSET && reach <= (kind == Kind.GANTRY ? MAX_PORTAL_REACH : MAX_REACH) &&
-				farReach >= OFFSET && farReach <= MAX_PORTAL_REACH && Math.abs(shift0) <= MAX_SHIFT && Math.abs(shift1) <= MAX_SHIFT;
+				validGap(spacing) && Math.abs(rise) <= 0.8 &&
+				reach >= OFFSET && reach <= max && farReach >= OFFSET && farReach <= max && width() <= MAX_WIDTH;
+	}
+
+	static boolean validGap(double gap) {
+		return gap >= 4 && gap <= MAX_GAP;
 	}
 
 	double mastTop() {
@@ -138,11 +219,11 @@ public final class OverheadSupport {
 	}
 
 	public double width() {
-		return (Math.max(2, kind.tracks) - 1) * spacing + reach + farReach;
+		return lanes[lanes.length - 1].distance + reach + farReach;
 	}
 
 	double railMidpoint() {
-		return reach + (kind.tracks - 1) * spacing / 2;
+		return reach + lanes[kind.tracks - 1].distance / 2;
 	}
 
 	/** A neighbouring single might already use this median foot. */
@@ -152,21 +233,28 @@ public final class OverheadSupport {
 
 	/** Move the steel clear without moving the track datum, contact or grade. */
 	OverheadSupport setback(Kind type, double distance) {
-		if (type == Kind.GANTRY) return portal(distance, distance);
+		if (type.isGantry()) return portal(distance, distance);
 		final double across = type == Kind.RIGHT ? -distance : distance;
 		final Vector base = point(centre(0) - across, 0, 0);
 		return new OverheadSupport(type, base, dx, dz, spacing, rise, shift0, shift1, beamHeight, distance);
 	}
 
-	/** Leave both registrations fixed. Either leg can stand outside
+	/** Leave all registrations fixed. Either leg can stand outside
 	 * a neighbouring turnout without widening the other side as well. */
 	OverheadSupport portal(double left, double right) {
 		final Vector base = point(centre(0) - left, 0, 0);
-		final Vector outer = point(centre(0) + spacing + right, 0, 0);
+		final double span = lanes[lanes.length - 1].distance;
+		final Vector outer = point(centre(0) + span + right, 0, 0);
+		final Kind type = kind == Kind.CENTRE ? Kind.GANTRY : kind;
 		if (blockAt(base).compareTo(blockAt(outer)) > 0) {
-			return new OverheadSupport(Kind.GANTRY, outer, -dx, -dz, spacing, -rise, -shift1, -shift0, beamHeight, right, left);
+			final Lane[] reversed = new Lane[lanes.length];
+			for (int i = 0; i < lanes.length; i++) {
+				final Lane lane = lanes[lanes.length - i - 1];
+				reversed[i] = new Lane(span - lane.distance, lane.level, -lane.along, -lane.shift);
+			}
+			return new OverheadSupport(type, outer, -dx, -dz, spacing, -rise, 0, 0, beamHeight, right, left, reversed);
 		}
-		return new OverheadSupport(Kind.GANTRY, base, dx, dz, spacing, rise, shift0, shift1, beamHeight, left, right);
+		return new OverheadSupport(type, base, dx, dz, spacing, rise, 0, 0, beamHeight, left, right, lanes);
 	}
 
 	public Vector point(double across, double high, double along) {
@@ -178,38 +266,36 @@ public final class OverheadSupport {
 	}
 
 	public double shift(int lane) {
-		return lane == 0 ? shift0 : lane == 1 ? shift1 : 0;
+		return lanes[lane].shift;
 	}
 
 	private double centre(int lane) {
 		switch (kind) {
 			case CENTRE: return (lane == 0 ? -0.5 : 0.5) * spacing;
-			case GANTRY: case GANTRY_3: case GANTRY_4: return reach + lane * spacing;
 			case RIGHT: return -reach;
-			default: return reach;
+			default: return reach + lanes[lane].distance;
 		}
 	}
 
 	public double level(int lane) {
-		return kind.paired() ? (lane / (kind.lanes - 1D) - 0.5) * rise : 0;
+		return lanes[lane].level;
 	}
 
 	public double feederOffset(int lane) {
 		switch (kind) {
 			case CENTRE: return lane == 0 ? -0.63 : 0.63;
-			case GANTRY: case GANTRY_3: case GANTRY_4: return lane * 2 < kind.lanes ? -0.63 : width() + 0.63;
 			case RIGHT: return 0.63;
-			default: return -0.63;
+			default: return kind.isGantry() && lane * 2 >= kind.lanes ? width() + 0.63 : -0.63;
 		}
 	}
 
 	/** Reference point over the rail centre before any bend adjustment. */
 	public Vector alignment(int lane) {
-		return point(centre(lane), level(lane) + CONTACT, 0);
+		return point(centre(lane), level(lane) + CONTACT, lanes[lane].along);
 	}
 
 	public Vector wire(int lane) {
-		return point(across(lane), level(lane) + CONTACT, 0);
+		return point(across(lane), level(lane) + CONTACT, lanes[lane].along);
 	}
 
 	/** A VR indicator below the shorter truss can occupy the usual
@@ -242,7 +328,7 @@ public final class OverheadSupport {
 	double drop(int lane) {
 		if (kind.tracks <= 2) return railMidpoint();
 		final int left = lane < 2 ? 0 : kind.tracks - 2;
-		return reach + (left + 0.5) * spacing;
+		return (centre(left) + centre(left + 1)) / 2;
 	}
 
 	public Vector feeder(int lane) {
@@ -317,8 +403,11 @@ public final class OverheadSupport {
 	public boolean matches(OverheadSupport other) {
 		if (kind.tracks != other.kind.tracks || kind.isWired() != other.kind.isWired() || kind.isGantry() != other.kind.isGantry() || !block.equals(other.block)) return false;
 		final boolean flip = dx * other.dx + dz * other.dz < 0 && kind.paired();
-		return (!kind.isGantry() || Math.abs(width() - other.width()) < 0.06) && foot.distanceTo(other.foot) < 0.06 && wire(0).distanceTo(other.wire(flip ? kind.lanes - 1 : 0)) < 0.06 &&
-				(!kind.paired() || wire(1).distanceTo(other.wire(flip ? kind.lanes - 2 : 1)) < 0.06);
+		if (kind.isGantry() && (kind != other.kind || Math.abs(width() - other.width()) >= 0.06) || foot.distanceTo(other.foot) >= 0.06) return false;
+		for (int lane = 0; lane < kind.lanes; lane++) {
+			if (wire(lane).distanceTo(other.wire(flip ? kind.lanes - lane - 1 : lane)) >= 0.06) return false;
+		}
+		return true;
 	}
 
 	/** One placed item owns all of these hit targets. Every invisible section

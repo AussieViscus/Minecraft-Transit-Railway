@@ -148,6 +148,14 @@ public final class BlockOverheadSection extends BlockExtension {
 		return true;
 	}
 
+	// Open steelwork hides no adjacent face. Chunk meshes have only a
+	// local block view, which may not include the root of a wide truss.
+	@Nonnull
+	@Override
+	public VoxelShape getCullingShape2(BlockState state, BlockView view, BlockPos pos) {
+		return VoxelShapes.empty();
+	}
+
 	@Nonnull
 	@Override
 	public VoxelShape getOutlineShape2(BlockState state, BlockView view, BlockPos pos, ShapeContext context) {

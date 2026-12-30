@@ -12,6 +12,7 @@ import org.mtr.mod.block.BlockOverheadSection;
 import org.mtr.mod.block.OverheadConstruction;
 import org.mtr.mod.data.SignalNetwork;
 import org.mtr.mod.overhead.OverheadLayout;
+import org.mtr.mod.overhead.OverheadSupport.GantryTracks;
 import org.mtr.mod.overhead.OverheadSupport.Mode;
 
 import javax.annotation.Nonnull;
@@ -29,6 +30,7 @@ public final class ItemOverheadConnector extends ItemExtension {
 	private static final String YAW = "overhead_yaw";
 	private static final String MODE = "overhead_mode";
 	private static final String RIGHT = "overhead_right";
+	private static final String TRACKS = "overhead_gantry_tracks";
 
 	public ItemOverheadConnector(ItemSettings settings) {
 		super(settings.maxCount(1));
@@ -42,13 +44,24 @@ public final class ItemOverheadConnector extends ItemExtension {
 		return tag != null && tag.getBoolean(RIGHT);
 	}
 
-	public static void choose(PlayerEntity player, ItemStack stack, Mode choice, boolean right) {
+	public static GantryTracks tracks(@Nullable CompoundTag tag) {
+		return tag == null ? GantryTracks.AUTO : GantryTracks.fromCount(tag.getInt(TRACKS));
+	}
+
+	private static MutableText layout(@Nullable CompoundTag tag) {
+		if (mode(tag) != Mode.GANTRY) return text(mode(tag).id);
+		final GantryTracks choice = tracks(tag);
+		return choice == GantryTracks.AUTO ? text("gantry_auto") : text("gantry_count", choice.count);
+	}
+
+	public static void choose(PlayerEntity player, ItemStack stack, Mode choice, boolean right, GantryTracks tracks) {
 		if (player.isSpectator() || !(stack.getItem().data instanceof ItemOverheadConnector)) return;
 		final CompoundTag tag = stack.getOrCreateTag();
 		clear(tag);
 		tag.putInt(MODE, choice.ordinal());
 		tag.putBoolean(RIGHT, right);
-		status(player, "choice", text(choice.id).data, text(right ? "right" : "left").data);
+		tag.putInt(TRACKS, tracks.count);
+		status(player, "choice", layout(tag).data, text(right ? "right" : "left").data);
 	}
 
 	private static void clear(CompoundTag tag) {
@@ -75,7 +88,7 @@ public final class ItemOverheadConnector extends ItemExtension {
 				status(user, "cleared");
 			}
 		} else if (world.isClient()) {
-			org.mtr.mod.screen.OverheadScreen.open(hand == Hand.OFF_HAND, mode(stack.getTag()), right(stack.getTag()));
+			org.mtr.mod.screen.OverheadScreen.open(hand == Hand.OFF_HAND, mode(stack.getTag()), right(stack.getTag()), tracks(stack.getTag()));
 		}
 	}
 
@@ -119,7 +132,7 @@ public final class ItemOverheadConnector extends ItemExtension {
 				final OverheadConstruction works = new OverheadConstruction(world, player);
 				report(player, works, works.manual(first, pos, player.isSneaking()));
 			} else {
-				survey(world, player, first, pos, mode(tag), right(tag), yaw);
+				survey(world, player, first, pos, mode(tag), right(tag), yaw, tracks(tag));
 			}
 		} else {
 			clear(tag);
@@ -127,13 +140,13 @@ public final class ItemOverheadConnector extends ItemExtension {
 			tag.putString(DIMENSION, dimension);
 			tag.putBoolean(MANUAL, root != null);
 			tag.putDouble(YAW, EntityHelper.getYaw(new Entity(player.data)));
-			if (root == null) status(player, "node", text(mode(tag).id).data, text(right(tag) ? "right" : "left").data);
+			if (root == null) status(player, "node", layout(tag).data, text(right(tag) ? "right" : "left").data);
 			else status(player, "support");
 		}
 		return ActionResult.SUCCESS;
 	}
 
-	private static void survey(World world, PlayerEntity player, BlockPos from, BlockPos to, Mode mode, boolean right, float yaw) {
+	private static void survey(World world, PlayerEntity player, BlockPos from, BlockPos to, Mode mode, boolean right, float yaw, GantryTracks tracks) {
 		if (!player.isCreative() || player.isSpectator()) {
 			status(player, "creative");
 			return;
@@ -147,11 +160,13 @@ public final class ItemOverheadConnector extends ItemExtension {
 		final org.mtr.core.data.Position start = Init.blockPosToPosition(from);
 		final org.mtr.core.data.Position end = Init.blockPosToPosition(to);
 		network.run(() -> {
-			final OverheadLayout.Plan plan = network.planOverhead(start, end, mode, right, yaw);
+			final OverheadLayout.Plan plan = network.planOverhead(start, end, mode, right, yaw, tracks);
 			server.execute(() -> {
 				if (!player.isAlive() || player.getEntityWorld().data != world.data || player.isSpectator() || !player.isCreative()) return;
 				if (plan.failure != null) {
-					status(player, plan.failure.name().toLowerCase(Locale.ROOT));
+					if (plan.failure == OverheadLayout.Failure.NO_PARALLEL && mode == Mode.GANTRY && tracks != GantryTracks.AUTO) {
+						status(player, "missing_tracks", tracks.count);
+					} else status(player, plan.failure.name().toLowerCase(Locale.ROOT));
 					return;
 				}
 				if (!node(world, from) || !node(world, to) || !world.canPlayerModifyAt(player, from) || !world.canPlayerModifyAt(player, to)) {
@@ -174,7 +189,7 @@ public final class ItemOverheadConnector extends ItemExtension {
 	@Override
 	public void addTooltips(ItemStack stack, @Nullable World world, List<MutableText> tooltip, TooltipContext options) {
 		final CompoundTag tag = stack.getTag();
-		tooltip.add(text("choice", text(mode(tag).id).data, text(right(tag) ? "right" : "left").data).formatted(TextFormatting.AQUA));
+		tooltip.add(text("choice", layout(tag).data, text(right(tag) ? "right" : "left").data).formatted(TextFormatting.AQUA));
 		if (tag != null && tag.contains(POSITION)) {
 			tooltip.add(text("selected", BlockPos.fromLong(tag.getLong(POSITION)).toShortString()).formatted(TextFormatting.GOLD));
 		}

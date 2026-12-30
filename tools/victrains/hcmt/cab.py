@@ -11,7 +11,7 @@ from math import atan, cos, degrees, pi, sin, tau
 import numpy as np
 from PIL import Image, ImageDraw
 
-from .art import bitmap, ramp, rgb
+from .art import BLIND_BOTTOM, BLIND_RAIL, GLASS_HIGH as HIGH, GLASS_LOW as LOW, bitmap, ramp, rgb
 from .mesh import X, add, cross, lerp, scale, sub, unit
 
 JOIN = 10.530
@@ -143,7 +143,6 @@ SETBACK = (
     (2, 1),
 )
 ROOF = ((0, 3.810), (0.54, 3.806), (0.90, 3.793), (1.21, 3.763), (1.34, 3.73))
-LOW, HIGH = 2.064, 3.094
 BOARD_Y = 3.325
 BOARD_Z = 11.425
 BOARD_PITCH = degrees(atan(0.5))
@@ -520,7 +519,7 @@ def loft(mesh, colours, glass):
     for h in (LOW, HIGH):
         mesh.pipe(c["rubber"], [surface(lerp(h, PANE) * i / 6, h, 0.004) for i in range(-6, 7)], 0.011)
     # Anti-glare roller and lower aluminium stiffener behind the screen.
-    for y0, y1, tile in [(2.804, 3.095, glass["inside"]), (2.79, 2.804, c["silver"])]:
+    for y0, y1, tile in [(BLIND_RAIL, HIGH + 0.001, glass["inside"]), (BLIND_BOTTOM, BLIND_RAIL, c["silver"])]:
         mesh.group = "cab_glass" if tile.material == "glass" else "lining"
         q = [surface(u, y, -0.066) for u, y in ((-0.791, y0), (0.791, y0), (0.791, y1), (-0.791, y1))]
         mesh.face(tile, q)

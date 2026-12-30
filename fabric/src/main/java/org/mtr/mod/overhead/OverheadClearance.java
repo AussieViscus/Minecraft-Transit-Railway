@@ -28,10 +28,13 @@ final class OverheadClearance {
 	boolean full;
 
 	OverheadClearance(Map<Position, ? extends Map<Position, Rail>> graph, OverheadPath track, @Nullable OverheadPath adjacent) {
-		paired = adjacent != null;
+		this(graph, adjacent == null ? Collections.singletonList(track) : Arrays.asList(track, adjacent));
+	}
+
+	OverheadClearance(Map<Position, ? extends Map<Position, Rail>> graph, List<OverheadPath> paths) {
+		paired = paths.size() > 1;
 		final Set<Rail> running = new HashSet<>();
-		include(track, running);
-		if (adjacent != null) include(adjacent, running);
+		for (OverheadPath path : paths) include(path, running);
 		// Inspect physical rails, including unconnected crossings with both
 		// endpoints outside this survey. Never use a bounding box as the
 		// final collision test on a curve or grade.
@@ -191,7 +194,8 @@ final class OverheadClearance {
 			final OverheadSupport nominal = requested.portal(OFFSET, OFFSET);
 			final double near = leg(nominal, false);
 			final double far = leg(nominal, true);
-			if (near > 0 && far > 0) return nominal.portal(near, far);
+			if (near > 0 && far > 0 && nominal.width() + near + far - 2 * OFFSET <= OverheadSupport.MAX_WIDTH) return nominal.portal(near, far);
+			if (type.tracks > 2) return null;
 			// A third road can occupy the outside feet while the median is free.
 			final OverheadSupport centre = requested.setback(Kind.CENTRE, -requested.spacing / 2);
 			if (clear(centre)) return centre;
@@ -200,7 +204,9 @@ final class OverheadClearance {
 	}
 
 	private double leg(OverheadSupport portal, boolean far) {
-		for (double d = OFFSET; d <= OverheadSupport.MAX_PORTAL_REACH; d += 0.5) {
+		// Try the narrow median first. On a translated bend there may
+		// be less than half a block of usable space between trains.
+		for (double d = OFFSET; d <= portal.kind.maxReach(); d += d < MAX_REACH ? 0.25 : 0.5) {
 			final double across = far ? portal.width() + d - OFFSET : OFFSET - d;
 			if (clear(portal.point(across, 0, 0), portal.beamHeight + 1, false)) return d;
 		}

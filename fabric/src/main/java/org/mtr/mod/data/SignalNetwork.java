@@ -137,8 +137,8 @@ public final class SignalNetwork {
 		});
 	}
 
-	public OverheadLayout.Plan planOverhead(Position from, Position to, OverheadSupport.Mode mode, boolean right, float yaw) {
-		return OverheadLayout.select(simulator.positionsToRail, from, to, mode, right, yaw);
+	public OverheadLayout.Plan planOverhead(Position from, Position to, OverheadSupport.Mode mode, boolean right, float yaw, OverheadSupport.GantryTracks tracks) {
+		return OverheadLayout.select(simulator.positionsToRail, from, to, mode, right, yaw, tracks);
 	}
 
 	public void run(Runnable task) {

@@ -48,7 +48,11 @@ class OverheadJunctionTest {
 	}
 
 	private Plan plan(Position a, Position b, Mode mode, boolean right, float yaw) {
-		final Plan plan = OverheadLayout.plan(graph, a, b, mode, right, yaw);
+		return plan(a, b, mode, right, yaw, GantryTracks.AUTO);
+	}
+
+	private Plan plan(Position a, Position b, Mode mode, boolean right, float yaw, GantryTracks count) {
+		final Plan plan = OverheadLayout.plan(graph, a, b, mode, right, yaw, count);
 		assertNull(plan.failure, mode.toString());
 		final Set<Position> occupied = new HashSet<>();
 		for (List<OverheadSupport> run : plan.runs) {
@@ -276,8 +280,8 @@ class OverheadJunctionTest {
 	}
 
 	private Plan repeat(int finish, Mode mode) {
-		final Plan p = plan(at(0, -10), at(0, finish), mode, true, 180);
-		final Plan q = plan(at(6, finish), at(6, -10), mode, true, 0);
+		final Plan p = plan(at(0, -10), at(0, finish), mode, true, 180, GantryTracks.TWO);
+		final Plan q = plan(at(6, finish), at(6, -10), mode, true, 0, GantryTracks.TWO);
 		assertEquals(p.spans.size(), q.spans.size());
 		for (Span s : p.spans) {
 			assertTrue(q.spans.stream().anyMatch(r -> s.a.matches(r.a) && s.b.matches(r.b) &&

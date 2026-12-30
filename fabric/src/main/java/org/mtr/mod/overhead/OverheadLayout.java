@@ -84,41 +84,44 @@ public final class OverheadLayout {
 		}
 	}
 
+	private final OverheadTracks tracks;
 	private final OverheadPath track;
-	@Nullable private final OverheadPath adjacent;
 	private final Mode mode;
 	private final boolean right;
 	private final int facing;
-	private final double startSkew, endSkew;
+	private final Kind gantry;
 
-	private OverheadLayout(OverheadPath track, @Nullable OverheadPath adjacent, Mode mode, boolean right, int facing) {
-		this.track = track;
-		this.adjacent = adjacent;
+	private OverheadLayout(List<OverheadPath> paths, Mode mode, boolean right, int facing) {
+		tracks = new OverheadTracks(paths);
+		track = tracks.first;
 		this.mode = mode;
 		this.right = right;
 		this.facing = facing;
-		startSkew = adjacent == null ? 0 : skew(track.at(0), adjacent.at(0), track.tangent(0));
-		endSkew = adjacent == null ? 0 : skew(track.at(track.length), adjacent.at(adjacent.length), track.tangent(track.length));
-	}
-
-	private static double skew(Vector p, Vector other, Vector tangent) {
-		return (other.x - p.x) * tangent.x + (other.z - p.z) * tangent.z;
+		gantry = tracks.gantry();
 	}
 
 	/** The tool identifies the rail being clicked. The geometrical solver
 	 * below takes the side to search for its neighbour. A single track
 	 * still uses the player's choice for the mast itself. */
 	public static Plan select(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw) {
-		return plan(graph, from, to, mode, mode == Mode.SINGLE ? right : !right, yaw);
+		return select(graph, from, to, mode, right, yaw, GantryTracks.AUTO);
+	}
+
+	public static Plan select(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw, GantryTracks count) {
+		return plan(graph, from, to, mode, mode == Mode.SINGLE ? right : !right, yaw, count);
 	}
 
 	/** Side is relative to the player's first click, even if the second click
 	 * is behind the player or the rail was originally built in reverse. */
 	public static Plan plan(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw) {
-		return plan(graph, from, to, mode, right, yaw, true);
+		return plan(graph, from, to, mode, right, yaw, GantryTracks.AUTO);
 	}
 
-	private static Plan plan(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw, boolean allowDiagonal) {
+	public static Plan plan(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw, GantryTracks count) {
+		return plan(graph, from, to, mode, right, yaw, count, true);
+	}
+
+	private static Plan plan(Map<Position, ? extends Map<Position, Rail>> graph, Position from, Position to, Mode mode, boolean right, float yaw, GantryTracks count, boolean allowDiagonal) {
 		final double limit = allowDiagonal ? OverheadPath.CROSSING_DISTANCE : OverheadPath.MAX_DISTANCE;
 		if (Math.hypot(from.getX() - to.getX(), from.getZ() - to.getZ()) > limit) return new Plan(Failure.TOO_LONG);
 		// Place the short final bay at the same end on a repeat survey from
@@ -132,31 +135,39 @@ public final class OverheadLayout {
 		final double angle = Math.toRadians(yaw);
 		final double dot = Math.cos(angle) * tangent.z - Math.sin(angle) * tangent.x;
 		final int facing = Math.abs(dot) < 1E-6 ? (reverse ? -1 : 1) : (dot < 0 ? -1 : 1);
-		if (allowDiagonal && track.length > OverheadJunction.MAX_OPEN &&
+		if (allowDiagonal && (mode != Mode.GANTRY || count.count <= 2) && track.length > OverheadJunction.MAX_OPEN &&
 				(OverheadJunction.switchEnds(graph, track) || OverheadJunction.diverges(graph, track))) {
 			final Plan branch = diagonal(graph, start, end, track, mode, reverse);
 			if (branch != null) return branch;
 		}
 		if (track.length > OverheadPath.MAX_DISTANCE) return new Plan(Failure.TOO_LONG);
-		if (mode == Mode.SINGLE) return new OverheadLayout(track, null, mode, right, facing).solve(graph, reverse);
+		if (mode == Mode.SINGLE) return new OverheadLayout(Collections.singletonList(track), mode, right, facing).solve(graph, reverse);
 
 		final int side = right ? facing : -facing;
-		final Position a = parallelNode(graph, start, track.tangent(0), side);
-		final Position b = parallelNode(graph, end, track.tangent(track.length), side);
-		if (a == null || b == null) {
-			// A diverging road picked directly has no parallel mate on its
-			// far side. Use its two shared anchors even in a paired mode.
-			if (OverheadJunction.diverges(graph, track)) return new OverheadLayout(track, null, Mode.SINGLE, right, facing).solve(graph, reverse);
+		final boolean auto = mode == Mode.GANTRY && count == GantryTracks.AUTO;
+		final int requested = mode != Mode.GANTRY ? 2 : auto ? 4 : count.count;
+		final List<OverheadPath> paths = new ArrayList<>();
+		paths.add(track);
+		while (paths.size() < requested) {
+			final OverheadPath next = OverheadTracks.neighbour(graph, paths.get(paths.size() - 1), side);
+			if (next == null) break;
+			paths.add(next);
+		}
+		if (paths.size() < (auto ? 2 : requested)) {
+			// A diverging road picked directly may have no parallel mate.
+			if (paths.size() == 1 && (mode != Mode.GANTRY || count == GantryTracks.AUTO) && OverheadJunction.diverges(graph, track)) {
+				return new OverheadLayout(Collections.singletonList(track), Mode.SINGLE, right, facing).solve(graph, reverse);
+			}
 			return new Plan(Failure.NO_PARALLEL);
 		}
-		final boolean swap = a.compareTo(start) < 0 || b.compareTo(start) < 0;
-		final boolean flip = swap && b.compareTo(a) < 0;
-		final OverheadPath adjacent = OverheadPath.find(graph, flip ? b : a, flip ? a : b);
-		if (adjacent == null) return new Plan(Failure.NO_PARALLEL);
-		if (!swap) return new OverheadLayout(track, adjacent, mode, right, facing).solve(graph, reverse);
-		final OverheadPath other = flip ? OverheadPath.find(graph, end, start) : track;
-		if (other == null) return new Plan(Failure.NO_RAIL);
-		return new OverheadLayout(adjacent, other, mode, !right, flip ? -facing : facing).solve(graph, reverse ^ flip);
+		// Canonicalise both the starting end and the outer rail. This keeps
+		// all portals and short tail bays identical when surveyed in reverse.
+		final OverheadPath far = paths.get(paths.size() - 1);
+		final boolean swap = far.start().compareTo(start) < 0 || far.end().compareTo(start) < 0;
+		final boolean flip = swap && far.end().compareTo(far.start()) < 0;
+		if (swap) Collections.reverse(paths);
+		if (flip) paths.replaceAll(OverheadPath::reversed);
+		return new OverheadLayout(paths, mode, right ^ swap, flip ? -facing : facing).solve(graph, reverse ^ flip);
 	}
 
 	/** A long diagonal selected on its own must use the same clamps as a
@@ -175,7 +186,7 @@ public final class OverheadLayout {
 			final Position oppositeStart = parallelNode(graph, start, heading, side);
 			final Position oppositeEnd = parallelNode(graph, end, path.tangent(path.length), -side);
 			if (oppositeStart == null || oppositeEnd == null || start.equals(oppositeEnd) || end.equals(oppositeStart)) continue;
-			final Plan through = plan(graph, start, oppositeEnd, mode == Mode.SINGLE ? Mode.OUTSIDE : mode, side > 0, along, false);
+			final Plan through = plan(graph, start, oppositeEnd, mode == Mode.SINGLE ? Mode.OUTSIDE : mode, side > 0, along, GantryTracks.TWO, false);
 			if (through.failure != null) continue;
 			for (int i = 0; i < through.spans.size(); i++) {
 				final Span first = through.spans.get(i);
@@ -221,59 +232,31 @@ public final class OverheadLayout {
 		return best;
 	}
 
-	/** Recover the matching chainage on the first road for a switch
-	 * vertex on the second, including staggered diagonal rail nodes. */
-	private double primary(double along) {
-		if (adjacent == null || along <= 0) return 0;
-		if (along >= adjacent.length) return track.length;
-		double low = 0, high = track.length;
-		for (int i = 0; i < 30; i++) {
-			final double mid = (low + high) / 2;
-			if (parallel(mid, track.at(mid), track.tangent(mid)) < along) low = mid;
-			else high = mid;
-		}
-		return (low + high) / 2;
-	}
-
-	private double parallel(double distance, Vector p, Vector t) {
-		if (adjacent == null) return distance;
-		final double fraction = distance / track.length;
-		final double skew = startSkew + (endSkew - startSkew) * fraction;
-		return adjacent.alongside(fraction, p.add(t.x * skew, 0, t.z * skew), t);
-	}
-
 	private Frame frame(double distance) {
-		final Vector p = track.at(distance);
+		final int count = tracks.paths.size();
+		final Vector[] points = new Vector[count];
+		final double[] shifts = new double[count];
 		final Vector t = track.tangent(distance);
-		final double nx = -t.z * facing;
-		final double nz = t.x * facing;
-		final double shift = track.registration(distance, p, nx, nz);
-		if (adjacent == null) return new Frame(p, null, nx, nz, TRACK_CENTRES, shift, 0);
-		// Diagonal node centres on the integer grid may be slightly staggered
-		// along the rails. Carry that skew smoothly from end to end so the
-		// adjacent contact never jumps longitudinally at a survey boundary.
-		final double d = parallel(distance, p, t);
-		final Vector other = adjacent.at(d);
-		final double otherShift = adjacent.registration(d, other, nx, nz);
-		final Vector left = right ? p : other;
-		final Vector rightPoint = right ? other : p;
-		final double x = rightPoint.x - left.x;
-		final double z = rightPoint.z - left.z;
-		final double width = Math.hypot(x, z);
-		final double projection = nx * x + nz * z;
-		return new Frame(left, rightPoint, x / width, z / width, projection >= width * 0.977 ? width : -1,
-				right ? shift : otherShift, right ? otherShift : shift);
+		final double nx = -t.z * facing, nz = t.x * facing;
+		for (int i = 0; i < count; i++) {
+			final int lane = right ? i : count - 1 - i;
+			final OverheadPath road = tracks.paths.get(i);
+			final double d = tracks.distance(i, distance);
+			points[lane] = road.at(d);
+			shifts[lane] = road.registration(d, points[lane], nx, nz);
+		}
+		return new Frame(points, shifts, nx, nz);
 	}
 
 	private Plan solve(Map<Position, ? extends Map<Position, Rail>> graph, boolean reverse) {
-		final OverheadJunction junction = new OverheadJunction(graph, track, adjacent, this::primary);
+		final OverheadJunction junction = new OverheadJunction(graph, tracks);
 		final List<Double> distances = new ArrayList<>();
 		distances.add(0D);
 		final List<OverheadSupport> first = new ArrayList<>();
 		final List<OverheadSupport> second = new ArrayList<>();
 		Frame start = frame(0);
 		if (!start.valid()) return new Plan(Failure.NOT_PARALLEL);
-		start.place(mode, right, first, second);
+		start.place(first, second);
 		double distance = 0;
 		while (distance < track.length - 1E-6) {
 			if (first.size() >= MAX_FRAMES) return new Plan(Failure.TOO_LONG);
@@ -312,47 +295,60 @@ public final class OverheadLayout {
 					step *= 0.85;
 				}
 			}
-			end.place(mode, right, first, second);
+			end.place(first, second);
 			distance += step;
 			distances.add(distance);
 			start = end;
 		}
 		if (first.size() < 2) return new Plan(Failure.TOO_TIGHT);
-		return junction.assemble(first, second, distances, reverse, d -> parallel(d, track.at(d), track.tangent(d)));
+		return junction.assemble(first, second, distances, reverse);
 	}
 
-	private static final class Frame {
-		private final Vector a;
-		@Nullable private final Vector b;
-		private final double nx, nz, width, shiftA, shiftB;
+	private final class Frame {
+		private final Vector[] points;
+		private final double[] shifts;
+		private final double nx, nz, width, projection;
 
-		Frame(Vector a, @Nullable Vector b, double nx, double nz, double width, double shiftA, double shiftB) {
-			this.shiftA = shiftA;
-			this.shiftB = shiftB;
-			this.a = a;
-			this.b = b;
-			this.nx = nx;
-			this.nz = nz;
-			this.width = width;
+		Frame(Vector[] points, double[] shifts, double normalX, double normalZ) {
+			this.points = points;
+			this.shifts = shifts;
+			final Vector a = points[0], b = points[points.length - 1];
+			final double x = b.x - a.x, z = b.z - a.z;
+			width = Math.hypot(x, z);
+			nx = points.length == 1 ? normalX : x / width;
+			nz = points.length == 1 ? normalZ : z / width;
+			projection = nx * normalX + nz * normalZ;
 		}
 
 		boolean valid() {
-			return Double.isFinite(nx) && Double.isFinite(nz) && Math.abs(width - TRACK_CENTRES) <= 1.25 &&
-					(b == null || Math.abs(b.y - a.y) <= 0.8);
+			if (!Double.isFinite(projection) || projection < OverheadTracks.MIN_NORMAL) return false;
+			for (int i = 1; i < points.length; i++) {
+				final Vector a = points[i - 1], b = points[i];
+				final double gap = (b.x - a.x) * nx + (b.z - a.z) * nz;
+				final double along = (b.x - points[0].x) * nz - (b.z - points[0].z) * nx;
+				if (!validGap(gap) || Math.abs(along) > 1.25 || Math.abs(b.y - points[0].y) > 0.8) return false;
+			}
+			return true;
 		}
 
 		double spanTo(Frame end) {
-			final double length = Math.hypot(a.x - end.a.x, a.z - end.a.z);
-			return b == null ? length : Math.max(length, Math.hypot(b.x - end.b.x, b.z - end.b.z));
+			double longest = 0;
+			for (int i = 0; i < points.length; i++) {
+				longest = Math.max(longest, Math.hypot(points[i].x - end.points[i].x, points[i].z - end.points[i].z));
+			}
+			return longest;
 		}
 
 		boolean withinContact(Frame start, Frame end) {
-			return fits(a, start.a, end.a, shiftA) && (b == null || fits(b, start.b, end.b, shiftB));
+			for (int i = 0; i < points.length; i++) {
+				if (!fits(points[i], start.points[i], end.points[i], shifts[i])) return false;
+			}
+			return true;
 		}
 
 		// At a curve transition two parallel tracks advance by different
 		// distances. Measure perpendicular to each chord independently.
-		private static boolean fits(Vector v, Vector a, Vector b, double shift) {
+		private boolean fits(Vector v, Vector a, Vector b, double shift) {
 			final double dx = b.x - a.x;
 			final double dz = b.z - a.z;
 			final double squared = dx * dx + dz * dz;
@@ -362,24 +358,16 @@ public final class OverheadLayout {
 					Math.abs(a.y + (b.y - a.y) * u - v.y) <= VERTICAL_ERROR;
 		}
 
-		void place(Mode mode, boolean right, List<OverheadSupport> first, List<OverheadSupport> second) {
+		void place(List<OverheadSupport> first, List<OverheadSupport> second) {
 			if (mode == Mode.SINGLE) {
-				first.add(single(a, right, shiftA));
-			} else if (b != null) {
-				if (mode == Mode.OUTSIDE) {
-					first.add(single(a, false, shiftA));
-					second.add(single(b, true, shiftB));
-				} else if (mode == Mode.CENTRE) {
-					first.add(new OverheadSupport(Kind.CENTRE, Vector.getAverage(a, b), nx, nz, width, b.y - a.y, shiftA, shiftB));
-				} else {
-					// The same portal can be selected from either of the two tracks.
-					// Give it a stable root so adjacent runs share an end structure.
-					final Vector left = a.add(-nx * OFFSET, (b.y - a.y) / 2, -nz * OFFSET);
-					final Vector outer = b.add(nx * OFFSET, (a.y - b.y) / 2, nz * OFFSET);
-					final boolean flip = blockAt(left).compareTo(blockAt(outer)) > 0;
-					first.add(flip ? new OverheadSupport(Kind.GANTRY, outer, -nx, -nz, width, a.y - b.y, -shiftB, -shiftA) :
-							new OverheadSupport(Kind.GANTRY, left, nx, nz, width, b.y - a.y, shiftA, shiftB));
-				}
+				first.add(single(points[0], right, shifts[0]));
+			} else if (mode == Mode.OUTSIDE) {
+				first.add(single(points[0], false, shifts[0]));
+				second.add(single(points[1], true, shifts[1]));
+			} else if (mode == Mode.CENTRE) {
+				first.add(new OverheadSupport(Kind.CENTRE, Vector.getAverage(points[0], points[1]), nx, nz, width, points[1].y - points[0].y, shifts[0], shifts[1]));
+			} else {
+				first.add(OverheadSupport.gantry(gantry, points, shifts, nx, nz));
 			}
 		}
 

@@ -14,6 +14,16 @@ For the previous **Junctions** release with five fleet sound profiles, HCMT auto
 
 For the seven-car **HCMT Metro Tunnel edition**, see [HCMT installation, research and build notes](HCMT.md).
 
+## Overhead wiring
+
+In Creative, right-click the **VR Overhead Wiring Tool** in the air. For powered gantries, choose **Gantry tracks** first. **Auto** follows up to four adjacent tracks. **2**, **3** and **4** use exactly that many, including the one you click. If there are fewer continuous tracks, the tool leaves the run unchanged.
+
+Face along the line. Choose **Left** or **Right** beside **Signal gantry** to identify the outer track you will click. To wire just the first pair of four tracks, choose **2** and **Left**, then click two nodes on the leftmost track. The tool looks to your right. Use the same convention for **Two outside masts** and **Shared centre mast**, which always follow a pair.
+
+Adjacent tracks can start side by side and have the same bend offset, even when the far nodes no longer line up at right angles to the rails. The tool follows each connected path and checks the spacing through the curve. Split the run at a junction if the number of through tracks changes.
+
+For four tracks on six-block centres, leave seven blocks between the two middle track centres to get the wider powered gantry automatically. The wide version also appears in Railway Facilities for manual placement, alongside its unwired Regional counterpart.
+
 ## Resource pack sources
 
 The current [Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) contains the complete pack. Copy the folder containing `pack.mcmeta` and `assets` into Minecraft's `resourcepacks` directory. The platform artwork generator can measure this folder directly. Gradle builds the mod independently of the pack.

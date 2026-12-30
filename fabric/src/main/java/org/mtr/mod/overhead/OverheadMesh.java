@@ -272,7 +272,8 @@ public final class OverheadMesh {
 			if (!support.kind.isWired()) return;
 			for (int lane = 0; lane < support.kind.lanes; lane++) {
 				final double arm = support.across(lane);
-				cantilever(lane < 2 ? pole : farPole, arm, support.messengerOffset(lane, hanging), support.level(lane), lane % 2 == 0 || Math.abs(support.rise) > 0.001);
+				cantilever(lane < 2 ? pole : farPole, arm, support.messengerOffset(lane, hanging), support.level(lane), support.lane(lane).along,
+						lane % 2 == 0 || Math.abs(support.level(lane) - support.level(lane - 1)) > 0.001);
 				if (lane != 0 && lane != support.kind.lanes - 1) continue;
 				final double fx = support.feederOffset(lane);
 				feeder(gantry && lane > 0 ? support.width() : 0, fx, centre);
@@ -398,7 +399,7 @@ public final class OverheadMesh {
 			}
 		}
 
-		private void cantilever(double pole, double contact, double offset, double level, boolean mount) {
+		private void cantilever(double pole, double contact, double offset, double level, double along, boolean mount) {
 			final double target = contact + offset;
 			final int side = target > pole ? 1 : -1;
 			final double high = MESSENGER + level;
@@ -409,12 +410,14 @@ public final class OverheadMesh {
 				sleeve(pole, high + 0.435, 0.265);
 				sleeve(pole, high - 0.397, 0.265);
 			}
-			rod(ZINC, pole + side * 0.115, high + 0.438, 0, target + side * 0.105, high + 0.438, 0, 0.071);
-			rod(WEB, pole, high - 0.394, 0, target - side * 0.598, high + 0.438, 0, 0.065);
-			rod(STEEL, pole, high + 0.603, 0, target - side * 0.645, high + 0.454, 0, 0.021);
-			box(BRACKET, target - side * 0.592, high + 0.438, 0, 0.108, 0.103, 0.104);
-			insulator(target, high + 0.212);
-			box(CLAMP, target, high + 0.014, 0, 0.093, 0.074, 0.123);
+			final double reach = Math.abs(target - pole);
+			final double brace = reach > 0.598 ? along * (1 - 0.598 / reach) : 0;
+			rod(ZINC, pole + side * 0.115, high + 0.438, 0, target + side * 0.105, high + 0.438, along, 0.071);
+			rod(WEB, pole, high - 0.394, 0, target - side * 0.598, high + 0.438, brace, 0.065);
+			rod(STEEL, pole, high + 0.603, 0, target - side * 0.645, high + 0.454, brace, 0.021);
+			box(BRACKET, target - side * 0.592, high + 0.438, brace, 0.108, 0.103, 0.104);
+			insulatorAt(target, high + 0.212, along);
+			box(CLAMP, target, high + 0.014, along, 0.093, 0.074, 0.123);
 			// The registration tube is insulated at the mast. Its short,
 			// cranked steady arm bears on the top of the contact clamp.
 			final double steady = low + 0.29;
@@ -430,8 +433,8 @@ public final class OverheadMesh {
 			box(BRACKET, knuckle, steady, 0, 0.11, 0.098, 0.09);
 			rod(STEEL, knuckle, steady, 0, knuckle, low + 0.092, 0, 0.037);
 			rod(STEEL, knuckle, low + 0.092, 0, knuckle + side * 0.218, low + 0.184, 0, 0.034);
-			rod(BRACKET, knuckle + side * 0.218, low + 0.184, 0, contact, low + 0.048, 0, 0.033);
-			box(CLAMP, contact, low + 0.049, 0, 0.076, 0.049, 0.098);
+			rod(BRACKET, knuckle + side * 0.218, low + 0.184, 0, contact, low + 0.048, along, 0.033);
+			box(CLAMP, contact, low + 0.049, along, 0.076, 0.049, 0.098);
 		}
 
 		private void insulator(double x, double y) {

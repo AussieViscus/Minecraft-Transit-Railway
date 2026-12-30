@@ -36,6 +36,23 @@ final class OverheadPath {
 		}
 	}
 
+	Position start() {
+		return edges.get(0).previous.pos;
+	}
+
+	Position end() {
+		return edges.get(edges.size() - 1).pos;
+	}
+
+	OverheadPath reversed() {
+		Edge edge = new Edge(end(), null, null);
+		for (int i = edges.size() - 1; i >= 0; i--) {
+			final Edge next = edges.get(i);
+			edge = new Edge(next.previous.pos, edge, next.rail);
+		}
+		return new OverheadPath(edge);
+	}
+
 	boolean sharpReverse(double from, double to) {
 		for (double d : reversals) if (d >= from && d <= to) return true;
 		return false;

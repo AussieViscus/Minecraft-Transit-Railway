@@ -26,11 +26,23 @@ class DriverSeatTest {
 			assertEquals(-front.z, rear.z);
 			assertEquals(-front.x, rear.x);
 			assertEquals(front.drop, rear.drop);
-			assertTrue(front.drop >= 0.25 && front.drop <= 0.4);
+			assertEquals(pair[0].equals("vline_vlocity_front") ? 0.31 : 0.20, front.drop, 1E-6);
 		}
 		for (String id : new String[]{"", "vline_vlocity_middle", "melbourne_hcmt_9101_trailer", "melbourne_hcmt_9001_cab_1_copy",
 				"mtr_custom_train_melbourne_comeng_carriage_trailer", "mtr_custom_train_vline_sprinter_red_cab_3", "m_train_cab_1"}) {
 			assertNull(DriverSeat.forCar(id));
+		}
+	}
+
+	@Test
+	void drivingEyesStartOverTheCushionAndStayInsideTheGlazingAtFullLean() {
+		final double[] cushion = {10.387, 10.454, 11.149, 11.372, 10.277};
+		final double[] furthestEye = {11.322, 11.629, 12.364, 12.112, 10.677};
+		for (int i = 0; i < CABS.length; i++) for (String id : CABS[i]) {
+			final DriverSeat seat = DriverSeat.forCar(id);
+			assertEquals(cushion[i], seat.z * seat.facing, 1E-6, id);
+			final double lean = seat.cameraShift(0, 0, seat.yaw(0), -60);
+			assertEquals(furthestEye[i], (seat.z + lean) * seat.facing, 1E-6, id);
 		}
 	}
 

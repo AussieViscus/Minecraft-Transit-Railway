@@ -4,6 +4,12 @@
 
 Copy the [MTR_VicTrains_RP-Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into your instance's `resourcepacks` folder. Check that `pack.mcmeta` sits directly inside the copied folder. Select Balance in Minecraft and disable the previous VicTrains pack. This sound update works with the [Yard mod](YARD.md) and later builds.
 
+## Driving position
+
+Use the [matching mod build](../../CHANGELOG.md#building-the-mod) so the chair, click target and driver's view line up. The driver's chair sits 0.05 blocks higher and 0.08–0.12 blocks closer to the desk at both ends of the HCMT, Siemens Nexas, Comeng, X'Trapolis 100 and VLocity. The lower edge of the HCMT sunblind is 0.25 blocks higher.
+
+Right-click the driver's chair to sit. Look up to lean forward for a closer signal, then tap **Left Shift** to stand.
+
 ## Compare the sounds directly
 
 Play the [main HCMT tone](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_hcmt/async.ogg) in isolation or listen in game for the two quieter tones that move with speed. Compare the [Siemens Nexas](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_siemens/async.ogg), [X'Trapolis 100](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_xtrap100/rise.ogg) and [Comeng](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/assets/mtr/sounds/victrains_comeng/traction_dc.ogg) traction sounds. To compare the previous mix, enable [Clarity](CLARITY.md) in place of Balance.
@@ -12,7 +18,7 @@ Play the [main HCMT tone](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/ass
 
 - The HCMT retains the 952.5 Hz whine. Less pitch wobble, gentler saturation and quieter surrounding noise let the main tone come through. Lower motor and gear sounds now build earlier as power comes on. The fixed braking whine fades in below **12 km/h**. The same speed threshold applies to all three braking rates in **On board**.
 - Only the HCMT has the automatic motor pulses. Use the brush to turn on **CBTC Enabled** for the [track section](../../CHANGELOG.md#train-operation). At steady speed under ATO, two seconds of traction alternate with two seconds of coast. Leaving CBTC, taking manual control or changing speed or target cancels the pulses.
-- The HCMT idle, gear, wheel and airflow Ogg files and both coast tables match Clarity byte for byte. Every VLocity file, train model, texture and display configuration also matches.
+- The HCMT idle, gear, wheel and airflow Ogg files and both coast tables match Clarity byte for byte. VLocity sounds and display configurations are unchanged.
 - The Siemens and X'Trapolis inverter tones have less pitch variation. The Comeng's DC motor has clearer shaft and brush sounds. The doors retain each fleet's warning pitch and cadence. The 56 revised files use 48 kHz mono Vorbis at quality 10.
 
 ## Checks and limits

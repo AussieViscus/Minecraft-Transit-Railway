@@ -1,5 +1,7 @@
 # VicTrains | Junctions 2
 
+This guide describes the Junctions 2 release. The [current wiring tool](README.md#overhead-wiring) can also follow staggered curves and place powered gantries over three or four tracks.
+
 ## Install
 
 1. Back up the world and close Minecraft. For multiplayer, update the server and each client together.

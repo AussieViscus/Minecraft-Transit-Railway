@@ -8,6 +8,10 @@ from PIL import Image, ImageColor, ImageFont
 
 from .mesh import Tile
 
+# Heights shared by the exterior reflection and the physical roller blind.
+GLASS_LOW, GLASS_HIGH = 2.064, 3.094
+BLIND_BOTTOM, BLIND_RAIL = 3.040, 3.050
+
 # Keep colour swatches and printed lettering in one atlas to minimise draw calls.
 INK = {
     "void": "0b1018",
@@ -187,10 +191,11 @@ def glass(folder):
             if wind:
                 # Seen from the platform, the roller blind and its aluminium lower rail
                 # are reflected in the laminated glass. The inside uses a separate UV.
-                shade = (y < 0.282) & (abs(x - 0.5) < 0.45)
+                height = GLASS_HIGH - y * (GLASS_HIGH - GLASS_LOW)
+                shade = (height > BLIND_RAIL) & (abs(x - 0.5) < 0.45)
                 tone[shade] = ramp(x[shade], [(0, "506072"), (0.52, "70849a"), (1, "47596e")])
                 opacity[shade] = 228
-                rail = (y >= 0.282) & (y < 0.295) & (abs(x - 0.5) < 0.45)
+                rail = (height <= BLIND_RAIL) & (height > BLIND_BOTTOM) & (abs(x - 0.5) < 0.45)
                 tone[rail] = rgb("d0d5d8")
                 opacity[rail] = 236
                 tone += (9 * np.exp(-np.square((x - 0.47 * y - 0.301) / 0.124)))[:, :, None]

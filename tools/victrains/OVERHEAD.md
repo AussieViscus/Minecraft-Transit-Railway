@@ -1,5 +1,7 @@
 # VicTrains · Victorian overhead wiring
 
+This guide describes the original Overhead release. In the [current wiring tool](README.md#overhead-wiring), **Left** and **Right** identify the outer rail you click for a multi-track layout.
+
 This edition adds Victorian overhead line equipment, working signal mounts and HCMT passenger trip screens. The wiring is decorative. Trains run under it using the existing MTR rails and driving controls.
 
 ## Install
