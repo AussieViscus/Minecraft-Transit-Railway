@@ -7,6 +7,7 @@ import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.BlockEntityExtension;
 import org.mtr.mapping.mapper.BlockExtension;
 import org.mtr.mapping.mapper.BlockWithEntity;
+import org.mtr.mapping.mapper.EntityHelper;
 import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mapping.tool.HolderBase;
 import org.mtr.mod.BlockEntityTypes;
@@ -51,7 +52,10 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 	@Override
 	public BlockState getPlacementState2(ItemPlacementContext context) {
 		final BlockPos pos = context.getBlockPos();
-		final OverheadSupport support = OverheadSupport.manual(kind, Init.blockPosToPosition(pos), context.getPlayerYaw());
+		final PlayerEntity player = context.getPlayer();
+		final OverheadSupport support = player != null && player.isSneaking() ?
+				OverheadSupport.atYaw(kind, Init.blockPosToPosition(pos), context.getPlayerYaw()) :
+				OverheadSupport.manual(kind, Init.blockPosToPosition(pos), context.getPlayerYaw());
 		if (!OverheadConstruction.roomForSections(context.getWorld(), context.getPlayer(), support)) return null;
 		return getDefaultState2().with(new Property<>(ROTATION.data), Math.floorMod(Math.round(context.getPlayerYaw() / 22.5F), 16));
 	}
@@ -71,8 +75,9 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 		entity.profiles.clear();
 		entity.contacts = Collections.emptyMap();
 		entity.assembled = false;
-		entity.setGeometry(OverheadSupport.manual(kind, Init.blockPosToPosition(pos), IBlock.getStatePropertySafe(state, ROTATION) * 22.5F));
 		final PlayerEntity player = placer != null && PlayerEntity.isInstance(placer) ? PlayerEntity.cast(placer) : null;
+		final float yaw = player != null && player.isSneaking() ? EntityHelper.getYaw(new Entity(player.data)) : IBlock.getStatePropertySafe(state, ROTATION) * 22.5F;
+		entity.setGeometry(OverheadSupport.atYaw(kind, Init.blockPosToPosition(pos), yaw));
 		OverheadConstruction.installSections(world, player, entity);
 	}
 
@@ -111,6 +116,7 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 	@Override
 	public void addTooltips(ItemStack stack, @Nullable BlockView world, List<MutableText> tooltip, TooltipContext options) {
 		tooltip.add(TextHelper.translatable("tooltip.mtr." + kind.id).formatted(TextFormatting.GRAY));
+		tooltip.add(TextHelper.translatable("tooltip.mtr.vr_overhead_precise").formatted(TextFormatting.GRAY));
 		if (kind.isGantry()) tooltip.add(TextHelper.translatable("tooltip.mtr.vr_signal_gantry").formatted(TextFormatting.GRAY));
 		tooltip.add(TextHelper.translatable(kind.isWired() ? "tooltip.mtr.vr_overhead_support" : "gui.mtr.overhead_unwired").formatted(TextFormatting.DARK_AQUA));
 	}
@@ -252,7 +258,7 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			if (support.farReach != support.reach) tag.putDouble("far_reach", support.farReach);
 			tag.putDouble("shift_0", support.shift0);
 			tag.putDouble("shift_1", support.shift1);
-			if (support.kind.lanes > 2) {
+			if (support.kind.paired()) {
 				for (int i = 0; i < support.kind.lanes; i++) {
 					final Lane lane = support.lane(i);
 					tag.putDouble("distance_" + i, lane.distance);
@@ -310,7 +316,7 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 			// two blocks higher. Keep the owner, sockets and removal in sync.
 			final int height = tag.getInt("beam_height");
 			// Existing manual trusses have only the uniform spacing field.
-			final Lane[] geometry = new Lane[support.kind.lanes > 2 && tag.contains("distance_0") ? support.kind.lanes : 0];
+			final Lane[] geometry = new Lane[support.kind.paired() && tag.contains("distance_0") ? support.kind.lanes : 0];
 			for (int i = 0; i < geometry.length; i++) {
 				geometry[i] = new Lane(tag.getDouble("distance_" + i), tag.getDouble("level_" + i), tag.getDouble("along_" + i), tag.getDouble("shift_" + i));
 			}

@@ -283,8 +283,8 @@ final class OverheadJunction {
 				final OverheadSupport a = clearance.safe(left), b = clearance.safe(right);
 				if (a != null && b != null && !a.block.equals(b.block)) continue;
 				final Vector p = left.alignment(0).add(0, -CONTACT, 0), q = right.alignment(0).add(0, -CONTACT, 0);
-				final OverheadSupport centre = new OverheadSupport(Kind.CENTRE, Vector.getAverage(p, q), left.dx, left.dz,
-						Math.hypot(q.x - p.x, q.z - p.z), q.y - p.y, left.shift0, right.shift0);
+				final OverheadSupport centre = OverheadSupport.paired(Kind.CENTRE, new Vector[]{p, q},
+						new double[]{left.shift0, right.shift0}, left.dx, left.dz);
 				final OverheadSupport shared = clearance.safe(centre);
 				if (shared == null) continue;
 				first.set(i, shared);
@@ -354,7 +354,7 @@ final class OverheadJunction {
 		for (int i : retained) {
 			OverheadSupport requested = raw.get(i);
 			if (!turnouts.isEmpty() && requested.shift0 != 0 && branch(distances.get(i))) {
-				requested = new OverheadSupport(requested.kind, requested.foot, requested.dx, requested.dz, requested.spacing, requested.rise);
+				for (int lane = 0; lane < requested.kind.lanes; lane++) requested = requested.withShift(lane, 0);
 			}
 			final boolean shared = second && requested.kind.paired();
 			final OverheadSupport support = shared ? requested : available(requested);

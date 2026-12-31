@@ -74,6 +74,71 @@ class OverheadTracksTest {
 	}
 
 	@Test
+	void mastsAndBeamsUseTheLocalHeadingEvenWhenAllEndpointsAreTranslated() {
+		for (int z : new int[]{0, 6, 13, 19}) rail(p(0, z), Angle.E, p(135, z + 25), Angle.NWW);
+		for (Mode mode : Mode.values()) {
+			for (GantryTracks count : mode == Mode.GANTRY ? GantryTracks.values() : new GantryTracks[]{GantryTracks.AUTO}) {
+				final Plan run = select(p(0, 0), p(135, 25), mode, false, -90, count);
+				for (int r = 0; r < run.runs.size(); r++) {
+					final OverheadPath path = Objects.requireNonNull(OverheadPath.find(graph, p(0, r * 6), p(135, 25 + r * 6)));
+					int intermediate = 0;
+					for (OverheadSupport support : run.runs.get(r)) {
+						// A portal may store either foot first. Find the registration
+						// on the selected road independently of its stored order.
+						double d = -1;
+						for (int i = 0; i < support.kind.lanes; i++) {
+							final Vector point = support.alignment(i).add(0, -CONTACT, 0);
+							// At the two nodes the rail supplies an exact heading.
+							// Don't approximate it with a one-sided sample nearby.
+							final double along = point.distanceTo(path.at(0)) < 1E-6 ? 0 : point.distanceTo(path.at(path.length)) < 1E-6 ?
+									path.length : path.alongside(0.5, point, path.tangent(path.length / 2));
+							if (point.distanceTo(path.at(along)) < 0.001) d = along;
+						}
+						assertTrue(d >= 0, "Missing registration on the reference rail");
+						final Vector tangent = path.tangent(d);
+						assertEquals(0, support.dx * tangent.x + support.dz * tangent.z, 1E-5, mode + " at " + d);
+						if (Math.abs(Math.IEEEremainder(Math.toDegrees(Math.atan2(support.dz, support.dx)), 22.5)) > 0.5) intermediate++;
+						if (d > 25 && d < path.length - 25) {
+							for (int i = 0; i < support.kind.lanes; i++) assertEquals(0, support.lane(i).along, 0.0002);
+						}
+					}
+					assertTrue(intermediate >= 4, "Curve was snapped to the rail node headings");
+				}
+				if (mode == Mode.OUTSIDE || mode == Mode.SINGLE) continue;
+				final List<OverheadSupport> row = run.runs.get(0);
+				final OverheadSupport end = row.get(row.size() - 1);
+				assertTrue(Math.abs(end.lane(0).along) > 1);
+				assertEquals(-end.lane(0).along, end.lane(end.kind.lanes - 1).along, 1E-7);
+				for (int z : new int[]{0, 6, 13, 19}) {
+					if (z == 13 && end.kind.lanes < 3 || z == 19 && end.kind.lanes < 4) continue;
+					final Vector node = new Vector(135.5, 40 + CONTACT, 25.5 + z);
+					assertEquals(0, end.alignment(end.laneAt(node)).distanceTo(node), 1E-6);
+				}
+			}
+		}
+	}
+
+	@Test
+	void precisionPlacementIsOptionalAndKeepsEveryDiagonalBeamCellConnected() {
+		for (Kind kind : Kind.values()) {
+			for (double yaw = -179.75; yaw < 180; yaw += 7.25) {
+				final OverheadSupport s = atYaw(kind, p(7, -12), yaw);
+				assertTrue(s.valid());
+				assertEquals(-Math.cos(Math.toRadians(yaw)), s.dx, 1E-10);
+				assertEquals(-Math.sin(Math.toRadians(yaw)), s.dz, 1E-10);
+				final OverheadSupport normal = manual(kind, p(7, -12), (float) yaw);
+				assertEquals(0, Math.IEEEremainder(Math.toDegrees(Math.atan2(normal.dz, normal.dx)), 22.5), 1E-8);
+				final Set<Position> occupied = new HashSet<>();
+				occupied.add(s.block);
+				for (Section section : s.sections()) {
+					assertTrue(occupied.contains(Section.parent(section.position, section.part)));
+					assertTrue(occupied.add(section.position));
+				}
+			}
+		}
+	}
+
+	@Test
 	void roundedOffsetsWorkAtEveryRailHeadingOnLeftAndRightBends() {
 		final Angle[] angles = Angle.values();
 		for (Angle start : angles) {

@@ -13,6 +13,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DeckApronTest {
 	@Test
+	void staggeredApronFollowsBothBedEndsAndTurnsAtTheShoulders() {
+		for (boolean exit : new boolean[]{false, true}) for (double stagger : new double[]{-2, 2}) {
+			final Frame f = new Frame(0, new Vector(0.5, 65, 0.5), 0, 1, 3, 0, 4.5, stagger);
+			final StructureMesh mesh = new StructureMesh(f.centre);
+			DeckApron.bridge(mesh, f, exit, Collections.emptySet());
+			final boolean[] covered = new boolean[3];
+			mesh.finish().draw(false, (v, index, material, face, colour) -> {
+				if (face != 2) return;
+				for (int j = 0; j < 4; j++) {
+					final int a = index + j * 3;
+					final double z = v[a + 2];
+					final double end = Math.max(-1, Math.min(1, z / f.gap())) * stagger / 2;
+					final double outside = (exit ? 1 : -1) * (v[a] - end);
+					assertTrue(outside >= -1E-6);
+					assertEquals(-0.01 - 0.025 * outside, v[a + 1], 1E-6);
+					covered[z < -2 ? 0 : z > 2 ? 2 : 1] = true;
+				}
+			});
+			assertArrayEquals(new boolean[]{true, true, true}, covered);
+		}
+	}
+
+	@Test
 	void apronCoversOnlyTheOutsideFractionOfEveryIntersectedEndCell() {
 		for (int degrees = 0; degrees < 360; degrees += 5) {
 			final double t = Math.toRadians(degrees);

@@ -22,6 +22,10 @@ Face along the line. Choose **Left** or **Right** beside **Signal gantry** to id
 
 Adjacent tracks can start side by side and have the same bend offset, even when the far nodes no longer line up at right angles to the rails. The tool follows each connected path and checks the spacing through the curve. Split the run at a junction if the number of through tracks changes.
 
+Poles and gantries turn continuously through the bend. Each outside arm follows its own rail. A shared mast or gantry sits square to the run, with the arms reaching forwards or back to keep the wires over staggered end nodes. For manual placement, hold **Sneak** while placing a pole or gantry to use your exact facing. Release it for the usual angle steps.
+
+Signals attached to a gantry follow its angle. [Bridge and tunnel mounts](INFRASTRUCTURE.md#attach-a-vr-signal) follow the local track direction too. Ordinary signals still use 22.5° steps. Existing builds keep their saved positions. Rebuild an older run and place its signals again to apply the new angles.
+
 For four tracks on six-block centres, leave seven blocks between the two middle track centres to get the wider powered gantry automatically. The wide version also appears in Railway Facilities for manual placement, alongside its unwired Regional counterpart.
 
 ## Resource pack sources

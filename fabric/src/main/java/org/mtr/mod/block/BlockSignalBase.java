@@ -30,6 +30,9 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 	public static final EnumProperty<EnumBooleanInverted> IS_22_5 = EnumProperty.of("is_22_5", EnumBooleanInverted.class);
 	public static final EnumProperty<EnumBooleanInverted> IS_45 = EnumProperty.of("is_45", EnumBooleanInverted.class);
 	public static final IntegerProperty POWER = IntegerProperty.of("power", 0, 15);
+	// Retain the ordinary 16-way model and its item orientation. A signal
+	// placed on a support also needs its rail height, even on a straight.
+	static final BooleanProperty ALIGNED = BooleanProperty.of("aligned");
 
 	private static final int COOLDOWN_1 = 15000;
 	private static final int COOLDOWN_2 = COOLDOWN_1 + 15000;
@@ -50,6 +53,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 	public BlockSignalBase(BlockSettings blockSettings) {
 		super(blockSettings);
+		setDefaultState2(getDefaultState2().with(new Property<>(ALIGNED.data), false));
 	}
 
 	@Nonnull
@@ -67,7 +71,23 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 	@Override
 	public BlockState getPlacementState2(ItemPlacementContext ctx) {
-		return placementFacing(ctx.getPlayerYaw());
+		final SignalMount mount = SignalMount.placement(ctx, this);
+		if (mount == null) return placementFacing(ctx.getPlayerYaw());
+		return placementFacing(mount.yaw(ctx.getPlayerYaw())).with(new Property<>(ALIGNED.data), true);
+	}
+
+	public static boolean isAligned(BlockState state) {
+		return IBlock.getStatePropertySafe(state, ALIGNED);
+	}
+
+	public static BlockState modelState(BlockState state) {
+		return state.with(new Property<>(ALIGNED.data), false);
+	}
+
+	@Nonnull
+	@Override
+	public BlockRenderType getRenderType2(BlockState state) {
+		return isAligned(state) ? BlockRenderType.getEntityblockAnimatedMapped() : BlockRenderType.getModelMapped();
 	}
 
 	protected final BlockState placementFacing(float yaw) {
@@ -91,6 +111,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		properties.add(IS_22_5);
 		properties.add(IS_45);
 		properties.add(POWER);
+		properties.add(ALIGNED);
 	}
 
 	public void power(World world, BlockState state, BlockPos pos, int level) {
@@ -104,8 +125,17 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		return IBlock.getStatePropertySafe(state, DirectionHelper.FACING).asRotation() + (IBlock.getStatePropertySafe(state, BlockSignalBase.IS_22_5).booleanValue ? 22.5F : 0) + (IBlock.getStatePropertySafe(state, BlockSignalBase.IS_45).booleanValue ? 45 : 0);
 	}
 
+	public static float getAngle(World world, BlockPos pos) {
+		final BlockState state = world.getBlockState(pos);
+		if (isAligned(state)) {
+			final BlockEntity entity = world.getBlockEntity(pos);
+			if (entity != null && entity.data instanceof BlockEntityBase) return ((BlockEntityBase) entity.data).angle(world);
+		}
+		return getAngle(state);
+	}
+
 	public static boolean isViewingBack(BlockState state, BlockPos pos, PlayerEntity player) {
-		final double angle = Math.toRadians(getAngle(state));
+		final double angle = Math.toRadians(isAligned(state) ? getAngle(player.getEntityWorld(), pos) : getAngle(state));
 		// The renderer puts the front lenses on local negative Z and rotates the model by -angle.
 		final double dx = player.getX() - (pos.getX() + 0.5);
 		final double dz = player.getZ() - (pos.getZ() + 0.5);
@@ -146,6 +176,8 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		private float nodeSearchAngle = Float.NaN;
 		private int nodeSearchY = Integer.MIN_VALUE;
 		private long lastMountCheck = Long.MIN_VALUE;
+		private long mountTick = Long.MIN_VALUE;
+		@Nullable private SignalMount mount;
 
 		private final IntAVLTreeSet signalColors1 = new IntAVLTreeSet();
 		private final IntAVLTreeSet signalColors2 = new IntAVLTreeSet();
@@ -163,6 +195,27 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		public long getEditToken() {
 			final World world = getWorld2();
 			return world != null && world.isClient() ? syncedEditToken : editToken;
+		}
+
+		/** Share a single survey lookup between the housing, lights, support
+		 * mesh and rail search. A late-loading truss can restore its angle. */
+		@Nullable
+		public SignalMount mount(World world) {
+			final long tick = world.getTime();
+			if (tick != mountTick) {
+				mountTick = tick;
+				final SignalMount current = SignalMount.find(world, getPos2(), getCachedState2());
+				if (current == null || !current.same(mount)) mount = current;
+			}
+			return mount;
+		}
+
+		public float angle(World world) {
+			final BlockState state = getCachedState2();
+			final float model = getAngle(state);
+			final SignalMount support = isAligned(state) ? mount(world) : null;
+			// Keep the correction close to the baked variant across north.
+			return support == null ? model : model + (float) Math.IEEEremainder(support.yaw(model) - model, 360);
 		}
 
 		// Minecraft 1.16 checks the squared distance on the block entity itself.

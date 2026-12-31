@@ -14,7 +14,7 @@ public final class BridgeSignalFoot {
 
 	public static void add(StructureMesh mesh, StructureSpan span, double x, double bottom, double z, boolean barePole) {
 		final Frame f = span.nearest(x, z);
-		final double across = (x - f.centre.x) * f.nx + (z - f.centre.z) * f.nz;
+		final double across = f.across(x, z);
 		final int side = across < 0 ? -1 : 1;
 		final double edge = Math.abs(across) - f.width();
 		final double y = f.point(across, 0).y;

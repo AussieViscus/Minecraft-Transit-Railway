@@ -19,6 +19,7 @@
 		"DriverSeatPoseMixin",
 		"RailNodeChunkMixin",
 		"SignalModelSelectorMixin",
+		"render.SignalModelRendererMixin",
 		"compat.MagicSidingSpeedLabelMixin",
 		"PlayerRendererOffsetMixin"
 	],

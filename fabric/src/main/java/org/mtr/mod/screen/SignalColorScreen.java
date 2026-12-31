@@ -45,7 +45,7 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 		final ClientWorld clientWorld = minecraftClient.getWorldMapped();
 		dimension = clientWorld == null ? "" : Init.getWorldId(new World(clientWorld.data));
 		if (clientWorld != null) {
-			final float angle = BlockSignalBase.getAngle(clientWorld.getBlockState(blockPos));
+			final float angle = signal.angle(new World(clientWorld.data));
 			final RenderSignalBase.AspectState aspectState = RenderSignalBase.getAspectState(blockPos, angle + (isBackSide ? 180 : 0) + 90);
 			if (aspectState != null) detectedColors.addAll(aspectState.detectedColors);
 		}

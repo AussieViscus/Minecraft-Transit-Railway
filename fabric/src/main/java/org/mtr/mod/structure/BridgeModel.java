@@ -122,7 +122,7 @@ final class BridgeModel extends StructureModel {
 			// Keep the whole crosshead level. Interpolating the height of
 			// the two outer corners across the beam leaves a gap over one
 			// column when the inside and outside tracks rise differently.
-			final Frame cap = f.rise == 0 ? f : new Frame(f.s, f.centre.add(0, -Math.abs(f.rise)/2, 0), f.nx, f.nz, f.half, 0, f.margin);
+			final Frame cap = f.rise == 0 ? f : new Frame(f.s, f.centre.add(0, -Math.abs(f.rise)/2, 0), f.nx, f.nz, f.half, 0, f.margin, f.stagger);
 			bearings(f, cap);
 			if (settings.pier == Pier.STEEL) trestle(cap);
 			else crosshead(cap);

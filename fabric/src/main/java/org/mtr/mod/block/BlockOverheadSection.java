@@ -59,10 +59,10 @@ public final class BlockOverheadSection extends BlockExtension {
 	/** Search at rail level on a face bracket, a wall or a continuous
 	 * vertical stack touching a portal. Keep the signal's own X/Z. */
 	static BlockPos signalOrigin(World world, BlockPos pos) {
-		if (world.getBlockState(pos).getBlock().data instanceof BlockVictorianSignal) {
+		if (world.getBlockState(pos).getBlock().data instanceof BlockSignalBase) {
 			final BlockEntity entity = world.getBlockEntity(pos);
-			if (entity != null && entity.data instanceof BlockVictorianSignal.BlockEntity) {
-				final SignalMount mount = ((BlockVictorianSignal.BlockEntity) entity.data).mount(world);
+			if (entity != null && entity.data instanceof BlockSignalBase.BlockEntityBase) {
+				final SignalMount mount = ((BlockSignalBase.BlockEntityBase) entity.data).mount(world);
 				if (mount != null) return pos.up(mount.trackY - pos.getY());
 			}
 		}
@@ -80,7 +80,7 @@ public final class BlockOverheadSection extends BlockExtension {
 		return pos;
 	}
 
-	private static boolean socket(BlockState state) {
+	static boolean socket(BlockState state) {
 		return state.isOf(Blocks.SIGNAL_POLE.get()) || state.getBlock().data instanceof BlockSignalBase ||
 				state.getBlock().data instanceof BlockVictorianSignalExtension;
 	}

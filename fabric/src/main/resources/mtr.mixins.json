@@ -3,7 +3,6 @@
 	"minVersion": "0.8",
 	"package": "org.mtr.mixin",
 	"compatibilityLevel": "JAVA_8",
-	"refmap": "mtr.refmap.json",
 	"mixins": [
 		"PlayerTeleportationStateAccessor",
 		"signal.MainAccessor",
@@ -19,6 +18,7 @@
 		"DriverSeatPoseMixin",
 		"RailNodeChunkMixin",
 		"SignalModelSelectorMixin",
+		"render.SignalModelRendererMixin",
 		"render.BatchManagerAccessor",
 		"render.GraphicsHolderMixin",
 		"render.MaterialPropertiesMixin",

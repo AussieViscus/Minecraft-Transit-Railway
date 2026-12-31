@@ -2,6 +2,10 @@ import org.apache.tools.ant.filters.ReplaceTokens
 import org.mtr.core.Generator
 import org.mtr.core.WebserverSetup
 import org.mtr.mod.BuildTools
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.tree.ClassNode
+
+import java.util.jar.JarFile
 
 plugins {
 	id "fabric-loom" version "1.10-SNAPSHOT"
@@ -12,7 +16,9 @@ final BuildTools buildTools = new BuildTools(minecraftVersion, "fabric", project
 loom {
 	accessWidenerPath = file("src/main/resources/mtr.accesswidener")
 	runConfigs.configureEach { ideConfigGenerated = true }
-	mixin { setDefaultRefmapName("mtr.refmap.json") }
+	// Resolve inherited Minecraft methods while remapping the jar. The
+	// legacy annotation processor can leave WorldChunk.setBlockState named.
+	mixin { useLegacyMixinAp = false }
 }
 
 dependencies {
@@ -133,6 +139,29 @@ remapJar {
 	mustRunAfter(shadowJar)
 	inputFile = file(shadowJar.archivePath)
 }
+
+// Development launches use Yarn names. Inspect the actual release selector
+// before publishing a jar, including when building for Quilt.
+def verifyChunkMixin = tasks.register("verifyChunkMixin") {
+	def outputJar = tasks.named("remapJar").flatMap { it.archiveFile }
+	inputs.file(outputJar)
+	doLast {
+		new JarFile(outputJar.get().asFile).withCloseable { jar ->
+			def chunk = new ClassNode()
+			jar.getInputStream(jar.getJarEntry("org/mtr/mixin/RailNodeChunkMixin.class")).withCloseable { stream ->
+				new ClassReader(stream).accept(chunk, ClassReader.SKIP_CODE)
+			}
+			def hook = chunk.methods.find { it.name == 'mtr$onBlockChanged' }
+			def inject = hook?.visibleAnnotations?.find { it.desc == "Lorg/spongepowered/asm/mixin/injection/Inject;" }
+			def targets = inject?.values?.collate(2)?.find { it[0] == "method" }?.getAt(1)
+			if (targets != ["method_12010(Lnet/minecraft/class_2338;Lnet/minecraft/class_2680;Z)Lnet/minecraft/class_2680;"]) {
+				throw new GradleException("WorldChunk.setBlockState was not mapped to its runtime method in the Fabric jar. Found ${targets}")
+			}
+		}
+	}
+}
+
+check.dependsOn(verifyChunkMixin)
 
 test {
 	useJUnitPlatform()

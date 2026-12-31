@@ -14,39 +14,53 @@ import static org.mtr.mod.overhead.OverheadSupport.*;
 final class OverheadTracks {
 	// A six-block grid offset projects to 4.24 blocks after a 45° bend.
 	// Allow for an extra block of rounding between two diagonal nodes.
-	private static final double MIN_ACROSS = TRACK_CENTRES / Math.sqrt(2) - 1;
-	static final double MIN_NORMAL = MIN_ACROSS / TRACK_CENTRES;
+	static final double MIN_ACROSS = TRACK_CENTRES / Math.sqrt(2) - 1;
+	private static final double MIN_NORMAL = MIN_ACROSS / TRACK_CENTRES;
 	final List<OverheadPath> paths;
 	final OverheadPath first;
 	private final double[] startSkew, endSkew;
+	private final double startRun, endRun;
 
 	OverheadTracks(List<OverheadPath> paths) {
 		this.paths = paths;
 		first = paths.get(0);
 		startSkew = new double[paths.size()];
 		endSkew = new double[paths.size()];
+		double start = 0, end = 0;
 		for (int i = 1; i < paths.size(); i++) {
 			final OverheadPath path = paths.get(i);
 			startSkew[i] = skew(first.at(0), path.at(0), first.tangent(0));
 			endSkew[i] = skew(first.at(first.length), path.at(path.length), first.tangent(first.length));
+			start = Math.max(start, Math.abs(startSkew[i]));
+			end = Math.max(end, Math.abs(endSkew[i]));
 		}
+		// Give all lanes the same transition. Even the farthest road
+		// must continue to advance while a staggered end comes into line.
+		startRun = Math.max(OverheadLayout.SPAN, 3 * start);
+		endRun = Math.max(OverheadLayout.SPAN, 3 * end);
 	}
 
 	private static double skew(Vector p, Vector other, Vector tangent) {
 		return (other.x - p.x) * tangent.x + (other.z - p.z) * tangent.z;
 	}
 
-	/** Project onto each rail separately. Carry the measured longitudinal
-	 * stagger through the survey so the exact end nodes are always used. */
+	/** Intersect the adjacent rail with the perpendicular to the running
+	 * line. Only carry the node stagger near a tie-in, where a perpendicular
+	 * can miss the end of the neighbouring rail altogether. */
 	double distance(int lane, double d) {
 		if (lane == 0) return d;
 		final OverheadPath path = paths.get(lane);
 		if (d <= 0) return 0;
 		if (d >= first.length) return path.length;
 		final double fraction = d / first.length;
-		final double offset = startSkew[lane] + (endSkew[lane] - startSkew[lane]) * fraction;
+		final double offset = startSkew[lane] * taper(d, startRun) + endSkew[lane] * taper(first.length - d, endRun);
 		final Vector t = first.tangent(d);
 		return path.alongside(fraction, first.at(d).add(t.x * offset, 0, t.z * offset), t);
+	}
+
+	private double taper(double distance, double run) {
+		final double u = Math.max(0, 1 - distance / Math.min(run, first.length));
+		return u * u * (3 - 2 * u);
 	}
 
 	/** Invert the projection for a switch on any of the other roads. */
@@ -129,8 +143,8 @@ final class OverheadTracks {
 			final Vector a = first.at(d), b = other.at(along);
 			final Vector t = first.tangent(d), u = other.tangent(along);
 			final double x = b.x - a.x, z = b.z - a.z;
-			if (Math.abs(a.y - b.y) > 0.8 || !validGap(Math.hypot(x, z)) ||
-					(z * t.x - x * t.z) * side < MIN_ACROSS || t.x * u.x + t.z * u.z < 0.9) return false;
+			if (Math.abs(a.y - b.y) > 0.8 || !validGap((z * t.x - x * t.z) * side) ||
+					t.x * u.x + t.z * u.z < 0.9) return false;
 		}
 		return true;
 	}

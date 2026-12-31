@@ -38,7 +38,7 @@ public final class StructureSurvey {
 	@Nullable private final OverheadPath other;
 	private StructureSettings settings;
 	private final double[] widening;
-	private final double skewStart, skewEnd;
+	private final OverheadTracks tracks;
 	private final int side;
 
 	private StructureSurvey(OverheadPath track, @Nullable OverheadPath other, StructureSettings settings, int side) {
@@ -47,8 +47,7 @@ public final class StructureSurvey {
 		this.settings = settings;
 		this.side = side;
 		widening = new double[(int) Math.ceil(track.length) + 1];
-		skewStart = other == null ? 0 : skew(track.at(0), other.at(0), track.tangent(0));
-		skewEnd = other == null ? 0 : skew(track.at(track.length), other.at(other.length), track.tangent(track.length));
+		tracks = new OverheadTracks(other == null ? Collections.singletonList(track) : Arrays.asList(track, other));
 	}
 
 	private static double skew(Vector a, Vector b, Vector t) {
@@ -62,10 +61,7 @@ public final class StructureSurvey {
 		final int side = settings.tracks == Tracks.SECOND_RIGHT ? 1 : -1;
 		final OverheadPath other;
 		if (settings.pair()) {
-			final Position a = OverheadLayout.parallelNode(graph, from, track.tangent(0), side);
-			final Position b = OverheadLayout.parallelNode(graph, to, track.tangent(track.length), side);
-			if (a == null || b == null) return new Plan(Failure.NO_PARALLEL);
-			other = OverheadPath.find(graph, a, b);
+			other = OverheadTracks.neighbour(graph, track, side);
 			if (other == null) return new Plan(Failure.NO_PARALLEL);
 		} else {
 			other = null;
@@ -111,16 +107,17 @@ public final class StructureSurvey {
 		final Vector t = track.tangent(d);
 		if (!finite(p) || !finite(t)) return null;
 		if (other == null) return new Frame(d, p, -t.z, t.x, 0, 0, margin(d));
-		final double fraction = d / track.length;
-		final double skew = skewStart + (skewEnd - skewStart) * fraction;
-		final double along = other.alongside(fraction, p.add(t.x * skew, 0, t.z * skew), t);
+		final double along = tracks.distance(1, d);
 		final Vector q = other.at(along);
 		final Vector heading = other.tangent(along);
 		final double x = (q.x - p.x) * side, z = (q.z - p.z) * side;
-		final double gap = Math.hypot(x, z);
-		if (!finite(q) || !finite(heading) || Math.abs(gap - OverheadSupport.TRACK_CENTRES) > 1.25 || Math.abs(q.y - p.y) > 0.8 ||
-				(-t.z * x + t.x * z) < 0.977 * gap || t.x * heading.x + t.z * heading.z < 0.97) return null;
-		return new Frame(d, Vector.getAverage(p, q), x / gap, z / gap, gap / 2, (q.y - p.y) * side, margin(d));
+		final double gap = -t.z * x + t.x * z;
+		if (!finite(q) || !finite(heading) || !StructureSpan.validSeparation(gap) || Math.abs(q.y - p.y) > 0.8 ||
+				t.x * heading.x + t.z * heading.z < 0.97) return null;
+		// Keep both sleeper beds level and square to the curve. Take up
+		// the longitudinal difference in the strip between the tracks.
+		final double stagger = t.x * x + t.z * z;
+		return new Frame(d, Vector.getAverage(p, q), -t.z, t.x, gap / 2, (q.y - p.y) * side, margin(d), Math.abs(stagger) < 1E-6 ? 0 : stagger);
 	}
 
 	private static boolean finite(Vector v) {

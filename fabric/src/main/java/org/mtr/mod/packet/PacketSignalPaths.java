@@ -101,7 +101,7 @@ public final class PacketSignalPaths extends PacketHandler {
 			return;
 		}
 		final SignalRouteSource source = signal.getRouteSource(back);
-		final float angle = BlockSignalBase.getAngle(world.getBlockState(pos)) + (back ? 270 : 90);
+		final float angle = BlockSignalBase.getAngle(world, pos) + (back ? 270 : 90);
 		final Position node = ConfigurableSignalEntity.node(world, pos, angle);
 		final Position junction = source.junction == null ? null : Init.blockPosToPosition(source.junction);
 		final BlockPos origin = junction != null ? source.junction : node == null ? null : Init.positionToBlockPos(node);

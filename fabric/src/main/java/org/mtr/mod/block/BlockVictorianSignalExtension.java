@@ -15,8 +15,9 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 	private static final BooleanProperty FAR = BooleanProperty.of("far");
 
 	public BlockVictorianSignalExtension(BlockSettings settings) {
-		super(settings);
-		setDefaultState2(getDefaultState2().with(new Property<>(FAR.data), false).with(new Property<>(BlockVictorianSignal.SHORT_POLE.data), false));
+		super(settings.dynamicBounds());
+		setDefaultState2(getDefaultState2().with(new Property<>(FAR.data), false).with(new Property<>(BlockVictorianSignal.SHORT_POLE.data), false)
+				.with(new Property<>(BlockSignalBase.ALIGNED.data), false));
 	}
 
 	@Override
@@ -28,6 +29,13 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 		properties.add(FACING);
 		properties.add(BlockSignalBase.IS_22_5);
 		properties.add(BlockSignalBase.IS_45);
+		properties.add(BlockSignalBase.ALIGNED);
+	}
+
+	@Nonnull
+	@Override
+	public BlockRenderType getRenderType2(BlockState state) {
+		return BlockSignalBase.isAligned(state) ? BlockRenderType.getInvisibleMapped() : BlockRenderType.getModelMapped();
 	}
 
 	static BlockState stateFor(BlockVictorianSignal.Variant variant, BlockState root, int distance) {
@@ -39,6 +47,7 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 
 	private static BlockState withOrientation(BlockState state, BlockState source) {
 		return state.with(new Property<>(FACING.data), IBlock.getStatePropertySafe(source, FACING).data)
+				.with(new Property<>(BlockSignalBase.ALIGNED.data), BlockSignalBase.isAligned(source))
 				.with(new Property<>(BlockSignalBase.IS_22_5.data), IBlock.getStatePropertySafe(source, BlockSignalBase.IS_22_5))
 				.with(new Property<>(BlockSignalBase.IS_45.data), IBlock.getStatePropertySafe(source, BlockSignalBase.IS_45));
 	}
@@ -47,7 +56,7 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 		return IBlock.getStatePropertySafe(state, FAR) ? 2 : 1;
 	}
 
-	static boolean matches(BlockState state, BlockVictorianSignal.Variant variant, int distance) {
+	public static boolean matches(BlockState state, BlockVictorianSignal.Variant variant, int distance) {
 		return state.getBlock().data instanceof BlockVictorianSignalExtension && IBlock.getStatePropertySafe(state, VARIANT) == variant && distance(state) == distance;
 	}
 
@@ -123,6 +132,6 @@ public final class BlockVictorianSignalExtension extends BlockExtension implemen
 	@Override
 	public VoxelShape getOutlineShape2(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
 		final BlockVictorianSignal.Variant variant = IBlock.getStatePropertySafe(state, VARIANT);
-		return variant.sectionOutline(state, Math.min(distance(state), variant.extensionCount()));
+		return variant.sectionOutline(state, world, pos, Math.min(distance(state), variant.extensionCount()));
 	}
 }

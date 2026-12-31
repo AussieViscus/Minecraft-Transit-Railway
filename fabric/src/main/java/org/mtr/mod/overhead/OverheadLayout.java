@@ -236,16 +236,20 @@ public final class OverheadLayout {
 		final int count = tracks.paths.size();
 		final Vector[] points = new Vector[count];
 		final double[] shifts = new double[count];
+		final Vector[] headings = new Vector[count];
 		final Vector t = track.tangent(distance);
-		final double nx = -t.z * facing, nz = t.x * facing;
 		for (int i = 0; i < count; i++) {
 			final int lane = right ? i : count - 1 - i;
 			final OverheadPath road = tracks.paths.get(i);
 			final double d = tracks.distance(i, distance);
 			points[lane] = road.at(d);
-			shifts[lane] = road.registration(d, points[lane], nx, nz);
+			// Independent outside arms follow their own rail. A shared
+			// crossbeam uses one normal for all of its registrations.
+			final Vector heading = mode == Mode.OUTSIDE && i != 0 ? road.tangent(d) : t;
+			headings[lane] = heading;
+			shifts[lane] = road.registration(d, points[lane], -heading.z * facing, heading.x * facing);
 		}
-		return new Frame(points, shifts, nx, nz);
+		return new Frame(points, shifts, headings, -t.z * facing, t.x * facing);
 	}
 
 	private Plan solve(Map<Position, ? extends Map<Position, Rail>> graph, boolean reverse) {
@@ -307,26 +311,23 @@ public final class OverheadLayout {
 	private final class Frame {
 		private final Vector[] points;
 		private final double[] shifts;
-		private final double nx, nz, width, projection;
+		private final Vector[] headings;
+		private final double nx, nz;
 
-		Frame(Vector[] points, double[] shifts, double normalX, double normalZ) {
+		Frame(Vector[] points, double[] shifts, Vector[] headings, double nx, double nz) {
 			this.points = points;
 			this.shifts = shifts;
-			final Vector a = points[0], b = points[points.length - 1];
-			final double x = b.x - a.x, z = b.z - a.z;
-			width = Math.hypot(x, z);
-			nx = points.length == 1 ? normalX : x / width;
-			nz = points.length == 1 ? normalZ : z / width;
-			projection = nx * normalX + nz * normalZ;
+			this.headings = headings;
+			this.nx = nx;
+			this.nz = nz;
 		}
 
 		boolean valid() {
-			if (!Double.isFinite(projection) || projection < OverheadTracks.MIN_NORMAL) return false;
+			if (!Double.isFinite(nx) || !Double.isFinite(nz)) return false;
 			for (int i = 1; i < points.length; i++) {
 				final Vector a = points[i - 1], b = points[i];
 				final double gap = (b.x - a.x) * nx + (b.z - a.z) * nz;
-				final double along = (b.x - points[0].x) * nz - (b.z - points[0].z) * nx;
-				if (!validGap(gap) || Math.abs(along) > 1.25 || Math.abs(b.y - points[0].y) > 0.8) return false;
+				if (!validGap(gap) || Math.abs(b.y - points[0].y) > 0.8) return false;
 			}
 			return true;
 		}
@@ -360,20 +361,19 @@ public final class OverheadLayout {
 
 		void place(List<OverheadSupport> first, List<OverheadSupport> second) {
 			if (mode == Mode.SINGLE) {
-				first.add(single(points[0], right, shifts[0]));
+				first.add(single(0, right));
 			} else if (mode == Mode.OUTSIDE) {
-				first.add(single(points[0], false, shifts[0]));
-				second.add(single(points[1], true, shifts[1]));
-			} else if (mode == Mode.CENTRE) {
-				first.add(new OverheadSupport(Kind.CENTRE, Vector.getAverage(points[0], points[1]), nx, nz, width, points[1].y - points[0].y, shifts[0], shifts[1]));
+				first.add(single(0, false));
+				second.add(single(1, true));
 			} else {
-				first.add(OverheadSupport.gantry(gantry, points, shifts, nx, nz));
+				first.add(OverheadSupport.paired(mode == Mode.CENTRE ? Kind.CENTRE : gantry, points, shifts, nx, nz));
 			}
 		}
 
-		private OverheadSupport single(Vector p, boolean right, double shift) {
+		private OverheadSupport single(int lane, boolean right) {
 			final double side = right ? OFFSET : -OFFSET;
-			return new OverheadSupport(right ? Kind.RIGHT : Kind.LEFT, p.add(nx * side, 0, nz * side), nx, nz, TRACK_CENTRES, 0, shift, 0);
+			final double x = -headings[lane].z * facing, z = headings[lane].x * facing;
+			return new OverheadSupport(right ? Kind.RIGHT : Kind.LEFT, points[lane].add(x * side, 0, z * side), x, z, TRACK_CENTRES, 0, shifts[lane], 0);
 		}
 	}
 }

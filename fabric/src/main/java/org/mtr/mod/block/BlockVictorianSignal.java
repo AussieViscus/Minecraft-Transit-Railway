@@ -30,11 +30,11 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		return Variant.OFFSET.headOffset(extended, upper, rotationStep);
 	}
 
-	final Variant variant;
+	public final Variant variant;
 	private final VoxelShape[] outlines = new VoxelShape[16];
 
 	public BlockVictorianSignal(BlockSettings settings, Variant variant) {
-		super(settings, variant.offset ? 2 : 4, 16);
+		super(settings.dynamicBounds(), variant.offset ? 2 : 4, 16);
 		this.variant = variant;
 		setDefaultState2(getDefaultState2().with(new Property<>(EXTENDED.data), false).with(new Property<>(RESTORE_POLE.data), false).with(new Property<>(SHORT_POLE.data), false));
 	}
@@ -71,10 +71,7 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 		final World world = context.getWorld();
 		final BlockView view = new BlockView(world.data);
 		final BlockPos pos = context.getBlockPos();
-		final Direction side = context.getSide();
-		final SignalMount mount = side == Direction.UP || side == Direction.DOWN ? null :
-				SignalMount.at(world, pos, pos.offset(side.getOpposite()), variant);
-		final BlockState root = mount == null ? super.getPlacementState2(context) : placementFacing(mount.yaw(context.getPlayerYaw()));
+		final BlockState root = super.getPlacementState2(context);
 		for (int i = 1; i <= variant.extensionCount(); i++) {
 			final BlockPos other = pos.offset(variant.extensionDirection(), i);
 			final BlockState existing = world.getBlockState(other);
@@ -231,17 +228,30 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	@Nonnull
 	@Override
 	public VoxelShape getOutlineShape2(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-		if (isExtended(state)) return variant.sectionOutline(state, 0);
-		final float angle = getAngle(state);
-		final int index = Math.floorMod(Math.round(angle / 22.5F), outlines.length);
-		if (outlines[index] == null) {
+		if (isExtended(state)) return variant.sectionOutline(state, world, pos, 0);
+		final float model = getAngle(state);
+		final float angle = outlineAngle(state, world, pos);
+		final int index = Math.floorMod(Math.round(model / 22.5F), outlines.length);
+		if (angle != model || outlines[index] == null) {
 			final double sin = Math.sin(Math.toRadians(angle));
 			final double cos = Math.cos(Math.toRadians(angle));
 			final VoxelShape body = super.getOutlineShape2(state, world, pos, context);
 			final VoxelShape front = VoxelShapes.union(body, variant.compactFaceOutline(index, sin, cos));
-			outlines[index] = variant.doubleSided ? VoxelShapes.union(front, variant.compactFaceOutline(index, -sin, -cos)) : front;
+			final VoxelShape shape = variant.doubleSided ? VoxelShapes.union(front, variant.compactFaceOutline(index, -sin, -cos)) : front;
+			if (angle != model) return shape;
+			outlines[index] = shape;
 		}
 		return outlines[index];
+	}
+
+	private static float outlineAngle(BlockState state, BlockView view, BlockPos root) {
+		// Chunk meshing can supply a partial view without the truss owner.
+		// Only perform the live lookup for world interactions.
+		if (isAligned(state) && World.isInstance(view)) {
+			final org.mtr.mapping.holder.BlockEntity entity = view.getBlockEntity(root);
+			if (entity != null && entity.data instanceof BlockEntity) return ((BlockEntity) entity.data).angle(World.cast(view));
+		}
+		return getAngle(state);
 	}
 
 	@Nonnull
@@ -253,21 +263,6 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 	public static final class BlockEntity extends ConfigurableSignalEntity {
 
 		private boolean firstTick = true;
-		private long mountCheck = Long.MIN_VALUE;
-		@Nullable private SignalMount mount;
-
-		/** Only probe the surrounding blocks when the clock advances. The
-		 * renderer keeps a mesh for as long as the mounting stays the same. */
-		@Nullable
-		public SignalMount mount(World world) {
-			final long tick = world.getTime();
-			if (tick != mountCheck) {
-				mountCheck = tick;
-				final SignalMount current = SignalMount.find(world, getPos2(), getCachedState2());
-				if (current == null || !current.same(mount)) mount = current;
-			}
-			return mount;
-		}
 
 		public BlockEntity(Variant variant, BlockPos pos, BlockState state) {
 			super(BlockEntityTypes.VICTORIAN_SIGNALS.get(variant).get(), variant.doubleSided, variant.layout, pos, state);
@@ -440,18 +435,21 @@ public final class BlockVictorianSignal extends BlockSignalLightBase {
 			return hasIndicators() ? 2 : 1;
 		}
 
-		VoxelShape sectionOutline(BlockState state, int distanceFromRoot) {
-			final float angle = getAngle(state);
-			final int index = Math.floorMod(Math.round(angle / 22.5F), 16);
+		VoxelShape sectionOutline(BlockState state, BlockView view, BlockPos pos, int distanceFromRoot) {
+			final float model = getAngle(state);
+			final float angle = outlineAngle(state, view, pos.offset(extensionDirection().getOpposite(), distanceFromRoot));
+			final int index = Math.floorMod(Math.round(model / 22.5F), 16);
 			// Count down from the top head, independent of where the player anchored the signal.
 			final int section = extendsUp ? extensionCount() - distanceFromRoot : distanceFromRoot;
 			final boolean shortPole = IBlock.getStatePropertySafe(state, SHORT_POLE);
 			final VoxelShape[] half = sectionOutlines[section][shortPole ? 1 : 0];
-			if (half[index] == null) {
+			if (angle != model || half[index] == null) {
 				final double sin = Math.sin(Math.toRadians(angle));
 				final double cos = Math.cos(Math.toRadians(angle));
 				final VoxelShape front = VoxelShapes.union(poleOutline(section, shortPole), faceOutline(section, index, sin, cos));
-				half[index] = doubleSided ? VoxelShapes.union(front, faceOutline(section, index, -sin, -cos)) : front;
+				final VoxelShape shape = doubleSided ? VoxelShapes.union(front, faceOutline(section, index, -sin, -cos)) : front;
+				if (angle != model) return shape;
+				half[index] = shape;
 			}
 			return half[index];
 		}

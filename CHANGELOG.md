@@ -52,6 +52,8 @@ In either cab of the [Balance](tools/victrains/BALANCE.md) HCMT, X'Trapolis, Sie
 
 ## Construction
 
+- **Curved overhead and signal placement**. The wiring tool turns poles and gantries with the local rail direction. Hold **Sneak** for exact manual rotation. The Bridge & Tunnel Tool follows pairs of curves made with the same X and Z offsets. Signals on gantries and bridge or tunnel mounts follow the structure. Freestanding signals retain 22.5° steps.
+
 - The **[overhead wiring tool](tools/victrains/README.md#overhead-wiring)** follows laid track, including turnouts and crossovers, for up to 2,048 blocks. Two outside masts, a shared centre mast and powered gantries can follow staggered curves. Powered gantries detect two to four tracks automatically or use an exact count. Both powered and Regional four-track gantries have a wider variant with an extra block between the middle tracks. Regional gantries are placed manually.
 - **[Infrastructure](tools/victrains/INFRASTRUCTURE.md)** (`1ee756f1`). Victorian platform edges and paving adjust adjacent escalator landings. The Bridge & Tunnel Tool follows rails for decks, track beds and bores. Signals can mount on structure faces.
 - **[Bridge approaches and tunnels](tools/victrains/PERFORMANCE.md#bridge-and-tunnel-tool)** (`4fb41501`, `b4db1419`). Choose **On ground** to start a bridge at a bank. Fitted bores have lower ceilings. End slabs close the gap to the bank and brackets support upright signal poles on slopes. These visual fittings appear on existing spans without adding solid blocks.
@@ -62,6 +64,8 @@ In either cab of the [Balance](tools/victrains/BALANCE.md) HCMT, X'Trapolis, Sie
 [Yard](tools/victrains/YARD.md) and the [performance update](tools/victrains/PERFORMANCE.md) prepare vehicle models during loading and reuse work for rendering trains, displays and rails. This trades startup time and graphics memory for fewer pauses on entering busy sidings. To load models on demand, restart the client with `-Dmtr.disableVehiclePreload=true`. The published comparisons cover particular test scenes on Fabric 1.20.1 and Quilt.
 
 ## Building the mod
+
+**Quilt startup fix.** Some Fabric builds for Minecraft 1.20.1 crashed before the main menu with a `RailNodeChunkMixin` error about `setBlockState`. Loom now writes the runtime method name directly into the JAR. The Fabric build checks the packaged method name and signature before copying the release.
 
 Follow the [local build instructions](README.md#building) for the desired Minecraft version. Gradle writes the Fabric and Forge JARs to `build/release/`. The [GitHub Actions Build workflow](.github/workflows/build.yml) also accepts manual runs for Minecraft 1.20.1. It builds the selected branch or tag. Local edits require a local build until pushed.
 

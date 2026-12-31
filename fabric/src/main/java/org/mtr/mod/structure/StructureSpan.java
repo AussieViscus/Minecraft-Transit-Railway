@@ -22,6 +22,7 @@ public final class StructureSpan {
 	// the excavation already present in a world from a newly cut bore.
 	private static final long COMPACT_SHELL = 1L << 32;
 	private static final long GROUND_START = 1L << 33;
+	private static final long STAGGERED = 1L << 34;
 	private static final double FITTED_CROWN = 6;
 	private final boolean legacyBore;
 
@@ -67,6 +68,12 @@ public final class StructureSpan {
 		return frames[frames.length - 1];
 	}
 
+	/** A diagonal projection can narrow the median, but the two level
+	 * sleeper beds still need a positive space between their shoulders. */
+	public static boolean validSeparation(double width) {
+		return width > 2 * BED_HALF_WIDTH + 1E-4 && width <= OverheadSupport.TRACK_CENTRES + 1.25;
+	}
+
 	/** Only the two ends of a survey can share excavated cells with
 	 * another survey. Interior spans need no additional chunk loads. */
 	public boolean touchesEnd() {
@@ -96,16 +103,14 @@ public final class StructureSpan {
 		return last();
 	}
 
-	/** Closest point on the sampled centreline, in plan. */
+	/** The cross-section under a fitting, including its own side's
+	 * longitudinal offset near a staggered end. */
 	public Frame nearest(double x, double z) {
 		Frame best = frames[0];
 		double score = Double.POSITIVE_INFINITY;
 		for (int i = 1; i < frames.length; i++) {
-			final Frame a = frames[i - 1], b = frames[i];
-			final double dx = b.centre.x - a.centre.x, dz = b.centre.z - a.centre.z;
-			final double t = ((x - a.centre.x) * dx + (z - a.centre.z) * dz) / (dx*dx + dz*dz);
-			final Frame f = a.lerp(b, Math.max(0, Math.min(1, t)));
-			final double d = Math.hypot(x - f.centre.x, z - f.centre.z);
+			final Frame f = frames[i - 1].project(frames[i], x, z);
+			final double d = Math.abs(f.along(x, z));
 			if (d < score) {
 				best = f;
 				score = d;
@@ -159,8 +164,11 @@ public final class StructureSpan {
 	/** Store doubles relative to the anchor. No dependence on live rail
 	 * objects or their lifetime. Keep sub-pixel alignment at large X/Z. */
 	public long[] encode() {
-		final long[] values = new long[frames.length * FIELDS + 3];
+		boolean staggered = false;
+		for (Frame frame : frames) staggered |= frame.stagger != 0;
+		final long[] values = new long[frames.length * (staggered ? FIELDS + 1 : FIELDS) + 3];
 		values[0] = (settings.encode() & ~StructureSettings.GROUND_FLAG) |
+				(staggered ? STAGGERED : 0) |
 				(settings.fittedBore() && !legacyBore ? COMPACT_SHELL : 0) |
 				(settings.bridgeStart == BridgeStart.GROUND ? GROUND_START : 0);
 		values[1] = support;
@@ -170,32 +178,35 @@ public final class StructureSpan {
 			for (double value : new double[]{f.s, f.centre.x - anchor.getX(), f.centre.y - anchor.getY(), f.centre.z - anchor.getZ(), f.nx, f.nz, f.half, f.rise, f.margin}) {
 				values[i++] = Double.doubleToLongBits(value);
 			}
+			if (staggered) values[i++] = Double.doubleToLongBits(f.stagger);
 		}
 		return values;
 	}
 
 	@Nullable
 	public static StructureSpan decode(Position pos, long[] data, int[] foundations) {
-		if (data.length < 3 + FIELDS * 2 || data.length > 3 + FIELDS * MAX_FRAMES || (data.length - 3) % FIELDS != 0) return null;
-		if (data[0] >>> 34 != 0) return null;
+		if (data.length < 3 || data[0] >>> 35 != 0) return null;
+		final boolean staggered = (data[0] & STAGGERED) != 0;
+		final int fields = staggered ? FIELDS + 1 : FIELDS;
+		if (data.length < 3 + fields * 2 || data.length > 3 + fields * MAX_FRAMES || (data.length - 3) % fields != 0) return null;
 		final StructureSettings settings = StructureSettings.decode((int) data[0] | ((data[0] & GROUND_START) != 0 ? StructureSettings.GROUND_FLAG : 0));
 		final double length = Double.longBitsToDouble(data[2]);
-		final Frame[] frames = new Frame[(data.length - 3) / FIELDS];
+		final Frame[] frames = new Frame[(data.length - 3) / fields];
 		if (settings == null || !(length > 0 && length <= 2048.01) || data[1] < -1 || data[1] >= frames.length) return null;
 		if (foundations.length != 0 && (data[1] < 0 || settings.tunnel() || settings.pier == Pier.NONE ||
 				foundations.length != (settings.pier == Pier.STEEL ? 4 : settings.pair() ? 2 : 1))) return null;
 		for (int bottom : foundations) if (bottom > pos.getY() || bottom < pos.getY() - 512) return null;
 		for (int i = 0; i < frames.length; i++) {
-			final double[] v = new double[FIELDS];
-			for (int j = 0; j < FIELDS; j++) {
-				v[j] = Double.longBitsToDouble(data[i * FIELDS + j + 3]);
+			final double[] v = new double[FIELDS + 1];
+			for (int j = 0; j < fields; j++) {
+				v[j] = Double.longBitsToDouble(data[i * fields + j + 3]);
 				if (!Double.isFinite(v[j])) return null;
 			}
 			if (v[0] < 0 || v[0] > length + 1E-6 || Math.abs(v[1]) > 10 || Math.abs(v[2]) > 12 || Math.abs(v[3]) > 10 ||
 					Math.abs(Math.hypot(v[4], v[5]) - 1) > 0.001 || Math.abs(v[7]) > 0.8 || v[8] < HALF_WIDTH || v[8] > HALF_WIDTH + 2 ||
-					(settings.pair() ? Math.abs(v[6] - 3) > 0.625 : v[6] != 0 || v[7] != 0) ||
+					(settings.pair() ? !validSeparation(2 * v[6]) || Math.abs(v[9]) > 7.25 : v[6] != 0 || v[7] != 0 || staggered) ||
 					i > 0 && v[0] <= frames[i - 1].s) return null;
-			frames[i] = new Frame(v[0], new Vector(pos.getX() + v[1], pos.getY() + v[2], pos.getZ() + v[3]), v[4], v[5], v[6], v[7], v[8]);
+			frames[i] = new Frame(v[0], new Vector(pos.getX() + v[1], pos.getY() + v[2], pos.getZ() + v[3]), v[4], v[5], v[6], v[7], v[8], v[9]);
 		}
 		if ((data[0] & COMPACT_SHELL) != 0 && !settings.fittedBore()) return null;
 		final StructureSpan span = new StructureSpan(settings, frames, length, (int) data[1], foundations, settings.fittedBore() && (data[0] & COMPACT_SHELL) == 0);
@@ -203,7 +214,7 @@ public final class StructureSpan {
 	}
 
 	public static final class Frame {
-		public final double s, nx, nz, half, rise, margin;
+		public final double s, nx, nz, half, rise, margin, stagger;
 		public final Vector centre;
 
 		public Frame(double s, Vector centre, double nx, double nz, double half, double rise) {
@@ -211,8 +222,13 @@ public final class StructureSpan {
 		}
 
 		public Frame(double s, Vector centre, double nx, double nz, double half, double rise, double margin) {
+			this(s, centre, nx, nz, half, rise, margin, 0);
+		}
+
+		public Frame(double s, Vector centre, double nx, double nz, double half, double rise, double margin, double stagger) {
 			this.s = s;
 			this.margin = margin;
+			this.stagger = stagger;
 			this.centre = centre;
 			this.nx = nx;
 			this.nz = nz;
@@ -229,11 +245,43 @@ public final class StructureSpan {
 			return Math.max(0, half - BED_HALF_WIDTH);
 		}
 
+		/** At a staggered tie-in the plan of the roof must turn at the
+		 * same shoulders as the floor. Otherwise a corner can have a roof
+		 * with no invert (or vice versa) in the excavation. */
+		public int roofPanels(Frame next) {
+			return stagger == 0 && next.stagger == 0 ? 1 : 3;
+		}
+
+		public Vector roofEdge(int edge, int panels, double up) {
+			if (edge == 0 || edge == panels) return point(edge == 0 ? -half : half, up);
+			final int side = edge == 1 ? -1 : 1;
+			return point(side * gap(), up + side * (gap() / half - 1) * rise / 2);
+		}
+
+		// Confine the change in level and longitudinal offset to the
+		// service strip. A sleeper bed is level over its entire width.
+		private double side(double across) {
+			return half == 0 ? 0 : Math.max(-1, Math.min(1, across / gap())) / 2;
+		}
+
+		public double across(double x, double z) {
+			return (x - centre.x) * nx + (z - centre.z) * nz;
+		}
+
+		double along(double x, double z) {
+			return (x - centre.x) * nz - (z - centre.z) * nx - side(across(x, z)) * stagger;
+		}
+
+		Frame project(Frame next, double x, double z) {
+			final double start = along(x, z);
+			if (start <= 0) return this;
+			final double end = next.along(x, z);
+			return end >= 0 ? next : lerp(next, start / (start - end));
+		}
+
 		public Vector point(double across, double up) {
-			// Confine any difference in elevation to the service strip.
-			// A track on a shorter radius must still have a level sleeper bed.
-			final double dy = rise == 0 ? 0 : Math.max(-1, Math.min(1, across / gap())) * rise / 2;
-			return centre.add(across * nx, dy + up, across * nz);
+			final double side = side(across);
+			return centre.add(across * nx + side * stagger * nz, side * rise + up, across * nz - side * stagger * nx);
 		}
 
 		public Vector local(double across, double up, double along) {
@@ -244,7 +292,8 @@ public final class StructureSpan {
 			final double x = nx + (b.nx - nx) * t, z = nz + (b.nz - nz) * t;
 			final double n = Math.hypot(x, z);
 			return new Frame(s + (b.s - s) * t, centre.add((b.centre.x - centre.x) * t, (b.centre.y - centre.y) * t, (b.centre.z - centre.z) * t),
-					x / n, z / n, half + (b.half - half) * t, rise + (b.rise - rise) * t, margin + (b.margin - margin) * t);
+					x / n, z / n, half + (b.half - half) * t, rise + (b.rise - rise) * t, margin + (b.margin - margin) * t,
+					stagger + (b.stagger - stagger) * t);
 		}
 	}
 }

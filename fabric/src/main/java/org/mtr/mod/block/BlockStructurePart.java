@@ -8,6 +8,7 @@ import org.mtr.mod.Blocks;
 import org.mtr.mod.Items;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.List;
 
 /** Collision, lights and click targets for the continuous span model.
@@ -16,6 +17,7 @@ public class BlockStructurePart extends BlockExtension implements DirectionHelpe
 	// 0..16: fractional deck height above the cell reserved under a rail.
 	static final int WALL = 17, ROOF = 18, LIGHT = 19, PARAPET = 20, COLUMN = 21, GIRDER = 22, WALL_LIGHT = 23;
 	static final IntegerProperty PART = IntegerProperty.of("part", 0, WALL_LIGHT);
+	private static final Direction[] SIDES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 
 	public BlockStructurePart() {
 		super(Blocks.createDefaultBlockSettings(true, BlockStructurePart::emission).nonOpaque());
@@ -36,6 +38,27 @@ public class BlockStructurePart extends BlockExtension implements DirectionHelpe
 		if (!(state.getBlock().data instanceof BlockStructurePart)) return false;
 		final int part = IBlock.getStatePropertySafe(state, PART);
 		return part == WALL || part == WALL_LIGHT;
+	}
+
+	static boolean deck(BlockState state) {
+		if (!(state.getBlock().data instanceof BlockStructurePart)) return false;
+		final int part = IBlock.getStatePropertySafe(state, PART);
+		return part <= 16 || part == PARAPET;
+	}
+
+	// Pick a single owner at a staircase corner. Prefer the outward face
+	// of the parapet, but a click on its short return is valid too.
+	@Nullable
+	static BlockPos deckSide(World world, BlockPos post) {
+		BlockPos other = null;
+		for (Direction direction : SIDES) {
+			final BlockPos neighbour = post.offset(direction);
+			final BlockState state = world.getBlockState(neighbour);
+			if (!deck(state)) continue;
+			if (IBlock.getStatePropertySafe(state, FACING) == direction.getOpposite()) return neighbour;
+			other = neighbour;
+		}
+		return other;
 	}
 
 	static BlockState state(boolean anchor, int part, Direction facing) {

@@ -126,6 +126,10 @@ public final class OverheadConstruction {
 		// where a single mast survey meets a skewed four-track truss.
 		final Vector wire = proposed.alignment(lane);
 		final BlockView view = new BlockView(world.data);
+		// A staggered terminal clamp need not be directly under its beam
+		// or either foot. A repeated survey knows the exact owner already.
+		final OverheadSupport owner = existing(proposed, lane, view, Init.positionToBlockPos(proposed.block));
+		if (owner != null) return owner;
 		for (int height : new int[]{BEAM, LEGACY_BEAM}) {
 			final BlockPos beam = Init.positionToBlockPos(blockAt(wire.add(0, height - CONTACT, 0)));
 			final OverheadSupport match = existing(proposed, lane, view, beam);
@@ -137,6 +141,16 @@ public final class OverheadConstruction {
 		for (double reach = OFFSET + 2; reach <= MAX_PORTAL_REACH + 1; reach += 2) {
 			final OverheadSupport extended = existing(proposed, lane, reach);
 			if (extended != null) return extended;
+		}
+		// A narrower continuation may meet a wider truss with a different
+		// centre. Trace the short length of the projecting arm back to the
+		// beam. The exact rail registration still has to match.
+		for (double d = 0.5; d <= OverheadSupport.maxStagger(4) + 0.5; d += 0.5) {
+			for (int side = -1; side <= 1; side += 2) {
+				final Position cell = blockAt(wire.add(proposed.dz * d * side, BEAM - CONTACT, -proposed.dx * d * side));
+				final OverheadSupport match = existing(proposed, lane, view, Init.positionToBlockPos(cell));
+				if (match != null) return match;
+			}
 		}
 		return null;
 	}

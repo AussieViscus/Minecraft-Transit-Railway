@@ -163,17 +163,23 @@ public final class OverheadSupport {
 		block = blockAt(foot);
 	}
 
-	static OverheadSupport gantry(Kind kind, Vector[] points, double[] shifts, double dx, double dz) {
+	/** The beam is square to the track even when its end nodes are staggered.
+	 * Centre it between the two outer clamps so neither arm has to carry
+	 * the entire longitudinal offset. */
+	static OverheadSupport paired(Kind kind, Vector[] points, double[] shifts, double dx, double dz) {
 		final Vector first = points[0], last = points[points.length - 1];
 		final double rise = last.y - first.y;
-		final Vector foot = first.add(-dx * OFFSET, rise / 2, -dz * OFFSET);
+		final double stagger = ((last.x - first.x) * dz - (last.z - first.z) * dx) / 2;
+		final Vector foot = kind == Kind.CENTRE ? Vector.getAverage(first, last) :
+				first.add(-dx * OFFSET + dz * stagger, rise / 2, -dz * OFFSET - dx * stagger);
 		final Lane[] lanes = new Lane[points.length];
 		for (int i = 0; i < points.length; i++) {
 			final double x = points[i].x - first.x, z = points[i].z - first.z;
-			lanes[i] = new Lane(x * dx + z * dz, points[i].y - foot.y, x * dz - z * dx, shifts[i]);
+			lanes[i] = new Lane(x * dx + z * dz, points[i].y - foot.y, x * dz - z * dx - stagger, shifts[i]);
 		}
 		final double spacing = lanes[lanes.length - 1].distance / (lanes.length - 1);
-		return new OverheadSupport(kind, foot, dx, dz, spacing, rise, 0, 0, BEAM, OFFSET, OFFSET, lanes).portal(OFFSET, OFFSET);
+		final OverheadSupport frame = new OverheadSupport(kind, foot, dx, dz, spacing, rise, 0, 0, BEAM, OFFSET, OFFSET, lanes);
+		return kind == Kind.CENTRE ? frame : frame.portal(OFFSET, OFFSET);
 	}
 
 	public Lane lane(int lane) {
@@ -188,7 +194,11 @@ public final class OverheadSupport {
 	}
 
 	public static OverheadSupport manual(Kind kind, Position position, float playerYaw) {
-		final double yaw = Math.round(playerYaw / 22.5) * Math.PI / 8;
+		return atYaw(kind, position, Math.round(playerYaw / 22.5) * 22.5);
+	}
+
+	public static OverheadSupport atYaw(Kind kind, Position position, double degrees) {
+		final double yaw = Math.toRadians(degrees);
 		return new OverheadSupport(kind, new Vector(position.getX() + 0.5, position.getY(), position.getZ() + 0.5),
 				-Math.cos(yaw), -Math.sin(yaw), TRACK_CENTRES, 0);
 	}
@@ -200,7 +210,7 @@ public final class OverheadSupport {
 	public boolean valid() {
 		for (int i = 0; i < lanes.length; i++) {
 			final Lane lane = lanes[i];
-			if (!(Math.abs(lane.shift) <= MAX_SHIFT && Math.abs(lane.level) <= 0.8 && Math.abs(lane.along) <= 1.25)) return false;
+			if (!(Math.abs(lane.shift) <= MAX_SHIFT && Math.abs(lane.level) <= 0.8 && Math.abs(lane.along) <= maxStagger(kind.tracks))) return false;
 			if (i == 0 ? lane.distance != 0 : !validGap(lane.distance - lanes[i - 1].distance)) return false;
 		}
 		final double max = kind.maxReach();
@@ -211,7 +221,13 @@ public final class OverheadSupport {
 	}
 
 	static boolean validGap(double gap) {
-		return gap >= 4 && gap <= MAX_GAP;
+		return gap >= OverheadTracks.MIN_ACROSS && gap <= MAX_GAP;
+	}
+
+	public static double maxStagger(int tracks) {
+		// At most half of the group span can lie on either side of
+		// the beam. The node search bounds each successive offset.
+		return (tracks - 1) * MAX_GAP / 2;
 	}
 
 	double mastTop() {
@@ -236,7 +252,7 @@ public final class OverheadSupport {
 		if (type.isGantry()) return portal(distance, distance);
 		final double across = type == Kind.RIGHT ? -distance : distance;
 		final Vector base = point(centre(0) - across, 0, 0);
-		return new OverheadSupport(type, base, dx, dz, spacing, rise, shift0, shift1, beamHeight, distance);
+		return new OverheadSupport(type, base, dx, dz, spacing, rise, shift0, shift1, beamHeight, distance, distance, lanes);
 	}
 
 	/** Leave all registrations fixed. Either leg can stand outside

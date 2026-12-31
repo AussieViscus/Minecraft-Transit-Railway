@@ -15,6 +15,7 @@ import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.BlockVictorianSignal;
+import org.mtr.mod.block.BlockVictorianSignalExtension;
 import org.mtr.mod.block.IBlock;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
@@ -61,7 +62,10 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 			RenderSignalMount.draw((BlockVictorianSignal.BlockEntity) entity, world, light);
 		}
 
-		final float angle = BlockSignalBase.getAngle(state);
+		final float angle = entity.angle(world);
+		if (BlockSignalBase.isAligned(state)) {
+			drawHousing(graphicsHolder, world, pos, state, BlockSignalBase.getAngle(state) - angle, light, overlay);
+		}
 		final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(0.5 + pos.getX(), pos.getY() + getRenderYOffset(state), 0.5 + pos.getZ());
 		int redstoneLevel = 0;
 		final ObjectArrayList<String> railIds1 = new ObjectArrayList<>();
@@ -120,6 +124,28 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 
 	protected int getRenderYOffset(BlockState state) {
 		return 0;
+	}
+
+	/** Rotate the complete assembly about the stem. The same baked variant
+	 * supplies the lateral lamp offsets. Draw even when there is no node. */
+	private static void drawHousing(GraphicsHolder graphics, World world, BlockPos pos, BlockState state, float correction, int light, int overlay) {
+		final SignalModelRenderer models = (SignalModelRenderer) (Object) graphics;
+		graphics.push();
+		graphics.translate(0.5, 0, 0.5);
+		graphics.rotateYDegrees(correction);
+		graphics.translate(-0.5, 0, -0.5);
+		models.mtr$drawSignal(BlockSignalBase.modelState(state), light, overlay);
+		if (state.getBlock().data instanceof BlockVictorianSignal && BlockVictorianSignal.isExtended(state)) {
+			final BlockVictorianSignal.Variant variant = ((BlockVictorianSignal) state.getBlock().data).variant;
+			final int step = variant.extendsUp ? 1 : -1;
+			for (int i = 1; i <= variant.extensionCount(); i++) {
+				final BlockState part = world.getBlockState(pos.up(step * i));
+				if (!BlockVictorianSignalExtension.matches(part, variant, i) || !BlockSignalBase.isAligned(part)) break;
+				graphics.translate(0, step, 0);
+				models.mtr$drawSignal(BlockSignalBase.modelState(part), light, overlay);
+			}
+		}
+		graphics.pop();
 	}
 
 	protected abstract void render(StoredMatrixTransformations storedMatrixTransformations, T entity, float tickDelta, int occupiedAspect, boolean isBackSide);

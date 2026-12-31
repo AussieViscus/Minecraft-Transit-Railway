@@ -401,39 +401,43 @@ public final class OverheadMesh {
 
 		private void cantilever(double pole, double contact, double offset, double level, double along, boolean mount) {
 			final double target = contact + offset;
-			final int side = target > pole ? 1 : -1;
 			final double high = MESSENGER + level;
 			final double low = CONTACT + level;
-			final double middle = (pole + target) / 2;
+			// Swing both booms about the drop column. A staggered end
+			// registration can be several metres ahead of the beam.
+			final double reach = Math.max(1E-7, Math.hypot(target - pole, along));
+			final double x = (target - pole) / reach, z = along / reach;
 			// Twin stays, upper boom and suspended messenger insulator.
 			if (mount) {
 				sleeve(pole, high + 0.435, 0.265);
 				sleeve(pole, high - 0.397, 0.265);
 			}
-			final double reach = Math.abs(target - pole);
-			final double brace = reach > 0.598 ? along * (1 - 0.598 / reach) : 0;
-			rod(ZINC, pole + side * 0.115, high + 0.438, 0, target + side * 0.105, high + 0.438, along, 0.071);
-			rod(WEB, pole, high - 0.394, 0, target - side * 0.598, high + 0.438, brace, 0.065);
-			rod(STEEL, pole, high + 0.603, 0, target - side * 0.645, high + 0.454, brace, 0.021);
-			box(BRACKET, target - side * 0.592, high + 0.438, brace, 0.108, 0.103, 0.104);
+			final double braceX = target - x * 0.598, braceZ = along - z * 0.598;
+			rod(ZINC, pole + x * 0.115, high + 0.438, z * 0.115, target + x * 0.105, high + 0.438, along + z * 0.105, 0.071);
+			rod(WEB, pole, high - 0.394, 0, braceX, high + 0.438, braceZ, 0.065);
+			rod(STEEL, pole, high + 0.603, 0, target - x * 0.645, high + 0.454, along - z * 0.645, 0.021);
+			box(BRACKET, braceX, high + 0.438, braceZ, 0.108, 0.103, 0.104);
 			insulatorAt(target, high + 0.212, along);
 			box(CLAMP, target, high + 0.014, along, 0.093, 0.074, 0.123);
 			// The registration tube is insulated at the mast. Its short,
 			// cranked steady arm bears on the top of the contact clamp.
 			final double steady = low + 0.29;
 			if (mount) sleeve(pole, steady, 0.265);
-			rod(ZINC, pole, steady, 0, target + side * (offset == 0 ? 0.395 : 0.064), steady, 0, 0.056);
-			final double collar = pole + side * 0.435;
+			final double tip = offset == 0 ? 0.395 : 0.064;
+			rod(ZINC, pole, steady, 0, target + x * tip, steady, along + z * tip, 0.056);
+			final double collar = pole + x * 0.435;
 			if (detailed) {
-				porcelain(p(collar, steady, 0), new Vector(side * support.dx, 0, side * support.dz), 0.047, 0.073);
+				final Vector axis = new Vector(x * support.dx + z * support.dz, 0, x * support.dz - z * support.dx);
+				porcelain(p(collar, steady, z * 0.435), axis, 0.047, 0.073);
 			} else {
-				box(CERAMIC, collar, steady, 0, 0.221, 0.127, 0.127);
+				box(CERAMIC, collar, steady, z * 0.435, 0.221, 0.127, 0.127);
 			}
-			final double knuckle = middle + side * Math.min(0.365, Math.abs(middle - pole) / 2);
-			box(BRACKET, knuckle, steady, 0, 0.11, 0.098, 0.09);
-			rod(STEEL, knuckle, steady, 0, knuckle, low + 0.092, 0, 0.037);
-			rod(STEEL, knuckle, low + 0.092, 0, knuckle + side * 0.218, low + 0.184, 0, 0.034);
-			rod(BRACKET, knuckle + side * 0.218, low + 0.184, 0, contact, low + 0.048, along, 0.033);
+			final double joint = reach / 2 + Math.min(0.365, reach / 4);
+			final double kx = pole + x * joint, kz = z * joint;
+			box(BRACKET, kx, steady, kz, 0.11, 0.098, 0.09);
+			rod(STEEL, kx, steady, kz, kx, low + 0.092, kz, 0.037);
+			rod(STEEL, kx, low + 0.092, kz, kx + x * 0.218, low + 0.184, kz + z * 0.218, 0.034);
+			rod(BRACKET, kx + x * 0.218, low + 0.184, kz + z * 0.218, contact, low + 0.048, along, 0.033);
 			box(CLAMP, contact, low + 0.049, along, 0.076, 0.049, 0.098);
 		}
 
@@ -455,7 +459,7 @@ public final class OverheadMesh {
 		// Five flared porcelain sheds. The skirt and the narrow glazed edge
 		// catch different amounts of light, even on the horizontal insulator.
 		private void porcelain(Vector centre, Vector axis, double pitch, double radius) {
-			final Vector u = new Vector(support.dz, 0, -support.dx);
+			final Vector u = axis.y == 0 ? new Vector(axis.z, 0, -axis.x) : new Vector(support.dz, 0, -support.dx);
 			final Vector v = cross(axis, u);
 			final int sides = 8;
 			final Vector[] rim = new Vector[sides];

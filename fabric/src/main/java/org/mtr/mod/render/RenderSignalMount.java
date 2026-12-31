@@ -21,12 +21,12 @@ final class RenderSignalMount {
 
 	static void draw(BlockVictorianSignal.BlockEntity signal, World world, int light) {
 		final SignalMount mount = signal.mount(world);
-		if (mount == null) return;
+		if (mount == null || mount.kind == SignalMount.Kind.POST) return;
 		final BlockPos p = signal.getPos2();
 		StructureMesh mesh = CACHE.get(mount);
 		if (mesh == null) {
 			mesh = new StructureMesh(new Vector(p.getX(), p.getY(), p.getZ()));
-			if (mount.gantry) gantry(mesh, mount);
+			if (mount.kind == SignalMount.Kind.GANTRY_FACE) gantry(mesh, mount);
 			else wall(mesh, mount);
 			CACHE.put(mount, mesh.finish());
 		}

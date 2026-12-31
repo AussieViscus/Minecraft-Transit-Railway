@@ -102,11 +102,14 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 	@Override
 	protected void render(StoredMatrixTransformations transformations, T entity, float tickDelta, int occupiedAspect, boolean isBackSide) {
 		final SignalLightDisplay display = entity.getLightDisplay(isBackSide);
+		// The rotated housing shares the entity batch. Write the LED depth
+		// so a later flush of that batch cannot paint over the lit disk.
+		final QueuedRenderLayer lampsLayer = variant != null && BlockVictorianSignal.isAligned(entity.getCachedState2()) ? QueuedRenderLayer.LIGHT_2 : layer;
 		if (variant != null && variant.hasIndicators() && BlockVictorianSignal.isExtended(entity.getCachedState2())) {
 			final String left = display.getLeftDisplay();
 			final String right = display.getRightDisplay();
 			if (!left.isEmpty() || !right.isEmpty()) {
-				MainRenderer.scheduleRender(VR_GLYPHS, false, QueuedRenderLayer.LIGHT_TRANSLUCENT, (graphics, offset) -> {
+				MainRenderer.scheduleRender(VR_GLYPHS, false, lampsLayer, (graphics, offset) -> {
 					transformations.transform(graphics, offset);
 					drawIndicator(graphics, left, INDICATOR_CENTER_X);
 					drawIndicator(graphics, right, -INDICATOR_CENTER_X);
@@ -117,7 +120,7 @@ public class RenderConfigurableSignalLight<T extends ConfigurableSignalEntity> e
 		if (!display.hasLitLamp()) return;
 
 		final Lamp[] visibleLamps = getLamps(entity.getCachedState2());
-		MainRenderer.scheduleRender(texture, false, layer, (graphics, offset) -> {
+		MainRenderer.scheduleRender(texture, false, lampsLayer, (graphics, offset) -> {
 			transformations.transform(graphics, offset);
 			for (int i = 0; i < visibleLamps.length; i++) {
 				final int rgb = display.getColor(i);

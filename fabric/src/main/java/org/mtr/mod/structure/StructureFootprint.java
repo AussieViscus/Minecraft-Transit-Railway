@@ -87,15 +87,12 @@ public final class StructureFootprint {
 		private void include(int index, Frame from, Frame to, double base, double top, boolean bottom) {
 			if (bottom) low = Math.min(low, (int) Math.floor(base + EPS));
 			else high = Math.max(high, (int) Math.ceil(top - EPS) - 1);
-			final double dx = to.centre.x - from.centre.x, dz = to.centre.z - from.centre.z;
-			final double t = ((x + 0.5 - from.centre.x) * dx + (z + 0.5 - from.centre.z) * dz) / (dx * dx + dz * dz);
-			final Frame f = from.lerp(to, Math.max(0, Math.min(1, t)));
-			final double px = x + 0.5 - f.centre.x, pz = z + 0.5 - f.centre.z;
-			final double d = px * px + pz * pz;
+			final Frame f = from.project(to, x + 0.5, z + 0.5);
+			final double d = Math.abs(f.along(x + 0.5, z + 0.5));
 			if (d >= score) return;
 			score = d;
 			owner = index;
-			across = px * f.nx + pz * f.nz;
+			across = f.across(x + 0.5, z + 0.5);
 			width = f.width();
 			roadDistance = Math.abs(Math.abs(across) - f.half);
 			distance = f.s;
@@ -136,8 +133,11 @@ public final class StructureFootprint {
 		if (span.settings.pair()) {
 			panel(index, from, to, from.point(from.gap(), -1), from.point(-from.gap(), -1),
 					to.point(-to.gap(), -1), to.point(to.gap(), -1), true);
-			panel(index, from, to, from.point(-from.half, rise), from.point(from.half, rise),
-					to.point(to.half, rise), to.point(-to.half, rise), false);
+			final int panels = from.roofPanels(to);
+			for (int i = 0; i < panels; i++) {
+				panel(index, from, to, from.roofEdge(i, panels, rise), from.roofEdge(i+1, panels, rise),
+						to.roofEdge(i+1, panels, rise), to.roofEdge(i, panels, rise), false);
+			}
 		}
 		for (int side = -1; side <= 1; side += 2) {
 			panel(index, from, to, from.point(side < 0 ? -from.gap() : from.width(), -1),

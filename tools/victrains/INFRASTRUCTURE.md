@@ -10,7 +10,7 @@
 
 ## Follow the rails
 
-1. Place train nodes, connect the track and finish the rail settings, including any **Two Radii** changes. For dual track, lay both routes first. Use matching pairs of end nodes at the same elevation, **six blocks from centre to centre**. Make corresponding curves concentric. Put a node at each change of structure, platform side or tunnel clearance.
+1. Place train nodes, connect the track and finish the rail settings, including any **Two Radii** changes. For dual track, lay both routes first. Use matching pairs of end nodes at the same elevation, **six blocks from centre to centre**. The two curves can share a centre or use the same X and Z displacement from their respective starts. The tool checks that the tracks stay alongside each other through the bend. Put a node at each change of structure, platform side or tunnel clearance.
 2. Right-click **in the air** with the tool. Choose your design, the side of the other track and any open platform side. The diagram looks from the first click towards the second. The **gold** track is the one to click. Select **Use settings**.
 3. Right-click the start and finish **on that same track**. The survey follows the connected route between those nodes. Reverse your clicks and left and right also reverse. At junctions, select shorter, unambiguous runs. The upper limit is 2,048 blocks along the connected line.
 4. The finished structure stores the rail profile it followed. To change the curve later, remove the section with the tool, adjust the rail and build again. A section can be joined to the next one at a common node.
@@ -96,7 +96,10 @@ It recognises natural block **types**, including grass, dirt, sand, gravel, ston
 
 ### Attach a VR signal
 
+Signals on a gantry, bridge or tunnel can turn through a full circle with the structure. Their housings, lights and route indicators turn together. On the ground or on an ordinary signal pole, placement still uses 22.5° steps. Place any existing signal again to pick up the angle of its support.
+
 - **On a gantry**, stand on the approaching side and aim at the vertical front face of the beam over your track. Click the lower half to hang the heads down the face, or the upper half to project them upwards. The front mount adds brackets, an access ladder and a guarded grated landing, following the truss in the supplied Garfield photograph. Both **VR Overhead • Signal Gantry** and **VR Regional Signal Gantry** support it.
+- **On a bridge**, click the deck directly or place the signal on a continuous stack of signal poles rooted on the deck or beside the parapet. Look along the track in the direction trains will travel. The lamp faces approaching trains.
 - **In a tunnel**, use the inner face of a side wall, usually one or two blocks above rail level. Look along the line towards the train's direction of travel as you place the signal. The lamp faces the approaching train. A pair of braced arms reaches back to the lining. Leave one extra cell for a two-head signal or two for one with indicators.
 - **Vertical mounts** take priority when a pole or beam connects directly above or below the heads. Remove the pole to restore the side bracket. Put a connected train node close to the signal, ideally at its chainage and within four blocks horizontally. The mounting hardware changes the height used to find the rail. Keep the usual signal groups and aspect configuration.
 

@@ -137,7 +137,7 @@ final class OverheadPath {
 		for (int i = 0; i < 8; i++) {
 			final Vector other = at(distance);
 			final double error = (point.x - other.x) * tangent.x + (point.z - other.z) * tangent.z;
-			if (Math.abs(error) < 0.0001 || fraction == 0 || fraction == 1) return distance;
+			if (Math.abs(error) < 1E-7 || fraction == 0 || fraction == 1) return distance;
 			distance = Math.max(0, Math.min(length, distance + error));
 		}
 		return distance;

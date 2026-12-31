@@ -96,6 +96,47 @@ class StructureSurveyTest {
 	}
 
 	@Test
+	void translatedDualCurvesKeepBothBedsAndCompleteEndCellsInEitherDirection() {
+		for (int turn : new int[]{-2, -1, 1, 2}) {
+			final Angle heading = Angle.values()[Math.floorMod(Angle.E.ordinal() + turn, 16)];
+			final Position end = START.offset(Math.round(110 * (1 + heading.cos)), 5, Math.round(110 * heading.sin));
+			graph.clear();
+			final Rail left = add(START, Angle.E, end, heading.getOpposite(), -1);
+			final Rail right = add(START.offset(0, 0, 6), Angle.E, end.offset(0, 0, 6), heading.getOpposite(), -1);
+			for (Kind kind : Kind.values()) for (boolean reverse : new boolean[]{false, true}) {
+				final List<StructureSpan> spans = plan(reverse ? end : START, reverse ? START : end,
+						style(kind, reverse ? Tracks.SECOND_LEFT : Tracks.SECOND_RIGHT, Open.CLOSED));
+				final Frame terminal = reverse ? spans.get(0).frames[0] : spans.get(spans.size() - 1).last();
+				assertEquals(6 * heading.sin, terminal.stagger, 1E-6);
+				assertEquals(3 * heading.cos, terminal.half, 1E-6);
+				for (StructureSpan span : spans) {
+					assertTrue(StructureModel.build(span, 1).size() > 0);
+					for (Frame f : span.frames) {
+						final Vector p = f.point(reverse ? f.half : -f.half, 0);
+						final Vector q = f.point(reverse ? -f.half : f.half, 0);
+						for (int side : new int[]{-1, 1}) {
+							final Vector post = f.point(side * (f.width() - 0.45), 0);
+							assertEquals(f.s, span.nearest(post.x, post.z).s, 1E-6);
+						}
+						assertEquals(0, left.railMath.getPosition(f.s, reverse).distanceTo(p), 1E-6);
+						double d = f.s;
+						for (int i = 0; i < 8; i++) {
+							final Vector candidate = right.railMath.getPosition(d, reverse);
+							d = Math.max(0, Math.min(right.railMath.getLength(), d + (q.x - candidate.x)*f.nz - (q.z - candidate.z)*f.nx));
+						}
+						assertEquals(0, right.railMath.getPosition(d, reverse).distanceTo(q), 0.001);
+						if (f.s > 22 && f.s < span.length - 22) assertEquals(0, f.stagger);
+					}
+				}
+				for (StructureFootprint.Column c : StructureFootprint.survey(spans)) {
+					assertTrue(c.low <= c.high && c.high - c.low <= 24, "Incomplete end cell at " + c.x + ", " + c.z);
+					assertFalse(c.overlaps());
+				}
+			}
+		}
+	}
+
+	@Test
 	void concentricCurvesUseEachRoadAndKeepTheStationFloor() {
 		final Position end = START.offset(60, 5, -60);
 		final Rail left = add(START, Angle.N, end, Angle.W, 110);

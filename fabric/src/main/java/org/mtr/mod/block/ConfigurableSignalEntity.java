@@ -177,7 +177,7 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		final MinecraftServer server = world.getServer();
 		if (network == null || server == null) return;
 
-		final float angle = BlockSignalBase.getAngle(world.getBlockState(pos)) + 90;
+		final float angle = angle(world) + 90;
 		final Position front = node(world, pos, angle);
 		final Position back = isDoubleSided ? node(world, pos, angle + 180) : null;
 		final IntAVLTreeSet frontFilter = new IntAVLTreeSet(getSignalColors(false));

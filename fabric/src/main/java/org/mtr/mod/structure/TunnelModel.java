@@ -42,12 +42,16 @@ final class TunnelModel extends StructureModel {
 	@Override
 	void section() {
 		if (settings.pair()) {
-			mesh.strip(FORM, a.point(-a.half, crown), a.point(a.half, crown), b.point(b.half, crown), b.point(-b.half, crown), false);
-			mesh.strip(lining, a.point(-a.half, soffit), a.point(a.half, soffit),
-					b.point(b.half, soffit), b.point(-b.half, soffit), true);
+			final int panels = a.roofPanels(b);
+			for (int i = 0; i < panels; i++) {
+				mesh.strip(FORM, a.roofEdge(i, panels, crown), a.roofEdge(i+1, panels, crown),
+						b.roofEdge(i+1, panels, crown), b.roofEdge(i, panels, crown), false);
+				mesh.strip(lining, a.roofEdge(i, panels, soffit), a.roofEdge(i+1, panels, soffit),
+						b.roofEdge(i+1, panels, soffit), b.roofEdge(i, panels, soffit), true);
+				if (start) centreCap(a, i, panels, false);
+				if (end) centreCap(b, i, panels, true);
+			}
 			band(metro ? CONCRETE : RIB, 0, 0, soffit-0.14, 0.8, 0.3);
-			if (start) centreCap(a, false);
-			if (end) centreCap(b, true);
 		}
 		for (int side : sides) {
 			for (int j = 0; j < ARC; j++) {
@@ -82,9 +86,9 @@ final class TunnelModel extends StructureModel {
 		}
 	}
 
-	private void centreCap(Frame f, boolean exit) {
-		mesh.strip(FORM, f.point(-f.half, crown), f.point(f.half, crown),
-				f.point(f.half, soffit), f.point(-f.half, soffit), !exit);
+	private void centreCap(Frame f, int i, int panels, boolean exit) {
+		mesh.strip(FORM, f.roofEdge(i, panels, crown), f.roofEdge(i+1, panels, crown),
+				f.roofEdge(i+1, panels, soffit), f.roofEdge(i, panels, soffit), !exit);
 	}
 
 	private void wall(int side) {
@@ -241,6 +245,19 @@ final class TunnelModel extends StructureModel {
 		}
 	}
 
+	// Match the break in the roof at the shoulders so each track's
+	// entrance sign sits on the face even when the two ends are offset.
+	private void headwall(Material material, Frame f, double y, double z, double width, double height, double depth) {
+		if (f.stagger == 0) {
+			mesh.box(material, f, 0, y, z, width, height, depth);
+		} else {
+			mesh.box(material, f, 0, y, z, 2*f.gap(), height, depth);
+			for (int side : sides) {
+				mesh.box(material, f, side*(width/2+f.gap())/2, y, z, width/2-f.gap(), height, depth);
+			}
+		}
+	}
+
 	/** A portal includes the reinforced headwall and the first length of
 	 * box tunnel. A station throat ends in a recessed, banded soffit. */
 	private void finish(boolean exit, End type) {
@@ -251,9 +268,9 @@ final class TunnelModel extends StructureModel {
 		final double height = compact ? crown - soffit : portal ? 0.937 : 0.617;
 		final double width = 2*f.width()-0.012;
 		final Material face = portal ? (metro ? HOOD : WEATHER) : (metro ? COPING : FORM);
-		mesh.box(face, f, 0, crown-height/2-0.009, 0, width, height, d);
-		mesh.box(metro ? BLUE : BAND, f, 0, crown-height+0.058, -sign*(d/2 + 0.004), width-0.041, 0.117, 0.018);
-		mesh.box(portal ? SHADOW : LAMP_CASE, f, 0, crown-height-(compact ? 0.024 : 0.053), sign*d*0.26, width-0.85, compact ? 0.043 : 0.102, d*0.21);
+		headwall(face, f, crown-height/2-0.009, 0, width, height, d);
+		headwall(metro ? BLUE : BAND, f, crown-height+0.058, -sign*(d/2 + 0.004), width-0.041, 0.117, 0.018);
+		headwall(portal ? SHADOW : LAMP_CASE, f, crown-height-(compact ? 0.024 : 0.053), sign*d*0.26, width-0.85, compact ? 0.043 : 0.102, d*0.21);
 		for (int side : sides) {
 			if (settings.open(side)) continue;
 			final double x = side*(f.width() - 0.347);

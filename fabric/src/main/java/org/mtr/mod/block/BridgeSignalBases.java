@@ -15,7 +15,6 @@ import javax.annotation.Nullable;
  * and geometry here. A chunk, its index or the span itself would keep
  * the weakly keyed renderer cache alive after leaving the area. */
 public final class BridgeSignalBases {
-	private static final Direction[] SIDES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 	private final int minX, minY, minZ, maxX, maxY, maxZ;
 	private final int firstX, firstZ, lastX, lastZ;
 	private final Object[] revisions;
@@ -25,7 +24,8 @@ public final class BridgeSignalBases {
 		int x1 = Integer.MAX_VALUE, y1 = Integer.MAX_VALUE, z1 = Integer.MAX_VALUE;
 		int x2 = Integer.MIN_VALUE, y2 = Integer.MIN_VALUE, z2 = Integer.MIN_VALUE;
 		for (StructureSpan.Frame f : span.frames) {
-			final double dx = f.width() * Math.abs(f.nx), dz = f.width() * Math.abs(f.nz);
+			final double dx = f.width() * Math.abs(f.nx) + Math.abs(f.stagger * f.nz) / 2;
+			final double dz = f.width() * Math.abs(f.nz) + Math.abs(f.stagger * f.nx) / 2;
 			x1 = Math.min(x1, (int) Math.floor(f.centre.x - dx));
 			x2 = Math.max(x2, (int) Math.floor(f.centre.x + dx));
 			y1 = Math.min(y1, (int) Math.floor(f.centre.y - Math.abs(f.rise)/2));
@@ -93,7 +93,7 @@ public final class BridgeSignalBases {
 				if (!pole && !(signal.getBlock().data instanceof BlockSignalBase) && !(signal.getBlock().data instanceof BlockVictorianSignalExtension)) continue;
 				final BlockPos below = post.down();
 				final BlockState support = world.getBlockState(below);
-				final boolean standing = deck(support);
+				final boolean standing = BlockStructurePart.deck(support);
 				final double trim = trim(signal);
 				final BlockPos base;
 				if (standing) {
@@ -102,36 +102,18 @@ public final class BridgeSignalBases {
 					// Only the first bare pole or the shortened bottom of
 					// an upright assembly can sit against the side beam.
 					if (support.isOf(Blocks.SIGNAL_POLE.get()) || !pole && !(signal.getBlock().data instanceof BlockVictorianSignal && trim > 0)) continue;
-					base = side(world, post);
+					base = BlockStructurePart.deckSide(world, post);
 				}
 				if (base == null || entity.cell(base) < 256) continue;
-				if (!standing && !pole && SignalMount.find(world, post, signal) != null) continue;
+				if (!standing && !pole) {
+					final SignalMount mount = SignalMount.find(world, post, signal);
+					if (mount != null && mount.kind != SignalMount.Kind.POST) continue;
+				}
 				if (result == null) result = new StructureMesh(new Vector(origin.getX(), origin.getY(), origin.getZ()));
 				BridgeSignalFoot.add(result, span, x + 0.5, y + trim, z + 0.5, pole);
 			}
 		}
 		return result == null || result.size() == 0 ? null : result.finish();
-	}
-
-	private static boolean deck(BlockState state) {
-		if (!(state.getBlock().data instanceof BlockStructurePart)) return false;
-		final int part = IBlock.getStatePropertySafe(state, BlockStructurePart.PART);
-		return part <= 16 || part == BlockStructurePart.PARAPET;
-	}
-
-	// Pick a single owner at a staircase corner. Prefer the outward face
-	// of the parapet, but a click on its short return is valid too.
-	@Nullable
-	private static BlockPos side(World world, BlockPos post) {
-		BlockPos other = null;
-		for (Direction direction : SIDES) {
-			final BlockPos neighbour = post.offset(direction);
-			final BlockState state = world.getBlockState(neighbour);
-			if (!deck(state)) continue;
-			if (IBlock.getStatePropertySafe(state, BlockStructurePart.FACING) == direction.getOpposite()) return neighbour;
-			other = neighbour;
-		}
-		return other;
 	}
 
 	private static double trim(BlockState state) {

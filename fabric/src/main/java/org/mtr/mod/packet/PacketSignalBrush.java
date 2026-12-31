@@ -144,7 +144,7 @@ public final class PacketSignalBrush extends PacketHandler {
 	}
 
 	private float angle(World world) {
-		return BlockSignalBase.getAngle(world.getBlockState(pos)) + (back ? 270 : 90);
+		return BlockSignalBase.getAngle(world, pos) + (back ? 270 : 90);
 	}
 
 	private void validateLink(MinecraftServer server, ServerPlayerEntity player, World world, ConfigurableSignalEntity signal, ItemStack brush,

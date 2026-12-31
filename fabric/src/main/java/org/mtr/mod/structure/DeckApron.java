@@ -17,23 +17,31 @@ final class DeckApron {
 	private static final int[] X = {0, 0, 1, 1}, Z = {0, 1, 1, 0};
 	private final Frame frame;
 	private final int x1, x2, z1, z2;
-	private final double dx, dz, reach;
-	private final double recess, fall, depth;
-	private final Vector[] top = new Vector[5], base = new Vector[5];
+	private final double sign, recess, fall, depth;
+	private final Vector[] cut;
+	// A square clipped against two shoulders and the end can have seven vertices.
+	private final Vector[] top = new Vector[7], base = new Vector[7];
+	private final Vector[] a = new Vector[7], b = new Vector[7];
 
 	private DeckApron(Frame f, boolean exit, double recess, double fall, double depth) {
 		frame = f;
 		this.recess = recess;
 		this.fall = fall;
 		this.depth = depth;
-		final Vector a = f.point(-f.width(), 0), b = f.point(f.width(), 0);
-		x1 = (int) Math.floor(Math.min(a.x, b.x) + EPS);
-		x2 = (int) Math.ceil(Math.max(a.x, b.x) - EPS);
-		z1 = (int) Math.floor(Math.min(a.z, b.z) + EPS);
-		z2 = (int) Math.ceil(Math.max(a.z, b.z) - EPS);
-		dx = exit ? f.nz : -f.nz;
-		dz = exit ? -f.nx : f.nx;
-		reach = (Math.abs(dx) + Math.abs(dz)) / 2 - EPS;
+		sign = exit ? 1 : -1;
+		final Vector left = f.point(-f.width(), 0), right = f.point(f.width(), 0);
+		cut = f.stagger == 0 ? new Vector[]{left, right} : new Vector[]{left, f.point(-f.gap(), 0), f.point(f.gap(), 0), right};
+		double minX = left.x, maxX = left.x, minZ = left.z, maxZ = left.z;
+		for (Vector point : cut) {
+			minX = Math.min(minX, point.x);
+			maxX = Math.max(maxX, point.x);
+			minZ = Math.min(minZ, point.z);
+			maxZ = Math.max(maxZ, point.z);
+		}
+		x1 = (int) Math.floor(minX + EPS);
+		x2 = (int) Math.ceil(maxX - EPS);
+		z1 = (int) Math.floor(minZ + EPS);
+		z2 = (int) Math.ceil(maxZ - EPS);
 	}
 
 	static void tunnel(StructureMesh mesh, Frame frame, boolean exit, End end) {
@@ -60,50 +68,90 @@ final class DeckApron {
 		}
 	}
 
-	private double distance(double x, double z) {
-		final double value = (x - frame.centre.x) * dx + (z - frame.centre.z) * dz;
+	private double across(Vector v) {
+		return frame.across(v.x, v.z);
+	}
+
+	private double distance(Vector v) {
+		final double value = sign * frame.along(v.x, v.z);
 		return Math.abs(value) < EPS ? 0 : value;
 	}
 
-	// A tangent face or corner belongs to the next block, not this cut.
+	// Test each finite segment of the cut. A tangent face or corner
+	// belongs to the next block, not to this construction.
 	private boolean crosses(int x, int z) {
-		return x >= x1 && x < x2 && z >= z1 && z < z2 && Math.abs(distance(x + 0.5, z + 0.5)) < reach;
+		if (x < x1 || x >= x2 || z < z1 || z >= z2) return false;
+		for (int i = 1; i < cut.length; i++) {
+			final Vector p = cut[i - 1], q = cut[i];
+			if (Math.max(p.x, q.x) <= x + EPS || Math.min(p.x, q.x) >= x + 1 - EPS ||
+					Math.max(p.z, q.z) <= z + EPS || Math.min(p.z, q.z) >= z + 1 - EPS) continue;
+			final double dx = q.z - p.z, dz = p.x - q.x;
+			final double centre = (x + 0.5 - p.x) * dx + (z + 0.5 - p.z) * dz;
+			if (Math.abs(centre) < (Math.abs(dx) + Math.abs(dz)) * (0.5 - EPS)) return true;
+		}
+		return false;
 	}
 
-	private void vertex(int i, double x, double z, double d, double bottom) {
-		final double across = (x - frame.centre.x) * frame.nx + (z - frame.centre.z) * frame.nz;
-		final double y = frame.point(across, 0).y;
-		top[i] = new Vector(x, y - (recess + fall * d), z);
-		base[i] = new Vector(x, y - bottom, z);
+	private int clip(Vector[] in, Vector[] out, int count, int side, double edge) {
+		if (count == 0) return 0;
+		int n = 0;
+		Vector p = in[count - 1];
+		double d = side == 0 ? distance(p) : side * across(p) - edge;
+		for (int i = 0; i < count; i++) {
+			final Vector q = in[i];
+			final double e = side == 0 ? distance(q) : side * across(q) - edge;
+			if (d * e < 0) {
+				final double t = d / (d - e);
+				out[n++] = p.add(t * (q.x - p.x), 0, t * (q.z - p.z));
+			}
+			if (e >= 0) out[n++] = q;
+			p = q;
+			d = e;
+		}
+		return n;
 	}
 
 	private void fill(StructureMesh mesh, int x, int z, double bottom) {
-		// Clip a unit square against the outside of the end plane.
-		int n = 0;
-		for (int i = 0; i < 4; i++) {
-			final int j = (i + 1) % 4;
-			final double a = distance(x + X[i], z + Z[i]), b = distance(x + X[j], z + Z[j]);
-			if (a >= 0) vertex(n++, x + X[i], z + Z[i], a, bottom);
-			if (a * b < 0) {
-				final double t = a / (a - b);
-				vertex(n++, x + X[i] + t * (X[j] - X[i]), z + Z[i] + t * (Z[j] - Z[i]), 0, bottom);
+		// The end is straight over each bed. Split the square at the
+		// shoulders before clipping it against a staggered median.
+		final int limit = frame.stagger == 0 ? 0 : 1;
+		for (int part = -limit; part <= limit; part++) {
+			for (int i = 0; i < 4; i++) a[i] = new Vector(x + X[i], 0, z + Z[i]);
+			final int n;
+			if (part != 0) {
+				n = clip(b, a, clip(a, b, 4, part, frame.gap()), 0, 0);
+				emit(mesh, x, z, bottom, a, n);
+			} else {
+				final int corners = limit == 0 ? 4 : clip(b, a, clip(a, b, 4, -1, -frame.gap()), 1, -frame.gap());
+				n = clip(a, b, corners, 0, 0);
+				emit(mesh, x, z, bottom, b, n);
 			}
 		}
+	}
+
+	private void emit(StructureMesh mesh, int x, int z, double bottom, Vector[] vertices, int n) {
 		if (n < 3) return;
-		final int k = Math.min(3, n - 1);
-		mesh.quad(CONCRETE, top[0], top[1], top[2], top[k]);
-		mesh.quad(CONCRETE, base[k], base[2], base[1], base[0]);
-		if (n == 5) {
-			mesh.quad(CONCRETE, top[0], top[3], top[4], top[4]);
-			mesh.quad(CONCRETE, base[4], base[4], base[3], base[0]);
+		for (int i = 0; i < n; i++) {
+			final Vector v = vertices[i];
+			final double y = frame.point(across(v), 0).y;
+			top[i] = new Vector(v.x, y - (recess + fall * distance(v)), v.z);
+			base[i] = new Vector(v.x, y - bottom, v.z);
+		}
+		for (int i = 1; i < n - 1; i += 2) {
+			final int k = Math.min(i + 2, n - 1);
+			mesh.quad(CONCRETE, top[0], top[i], top[i+1], top[k]);
+			mesh.quad(CONCRETE, base[k], base[i+1], base[i], base[0]);
 		}
 		for (int i = 0; i < n; i++) {
 			final int j = (i + 1) % n;
-			final Vector a = top[i], b = top[j];
-			if (distance(a.x, a.z) == 0 && distance(b.x, b.z) == 0) continue;
-			if (a.x == b.x && crosses(x + (a.x == x ? -1 : 1), z)) continue;
-			if (a.z == b.z && crosses(x, z + (a.z == z ? -1 : 1))) continue;
-			mesh.quad(CONCRETE, base[i], base[j], b, a);
+			final Vector p = top[i], q = top[j];
+			if (distance(p) == 0 && distance(q) == 0) continue;
+			if (p.x == q.x && (p.x == x || p.x == x+1)) {
+				if (crosses(x + (p.x == x ? -1 : 1), z)) continue;
+			} else if (p.z == q.z && (p.z == z || p.z == z+1)) {
+				if (crosses(x, z + (p.z == z ? -1 : 1))) continue;
+			} else continue;
+			mesh.quad(CONCRETE, base[i], base[j], q, p);
 		}
 	}
 }
