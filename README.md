@@ -65,17 +65,17 @@ Crowdin is a cloud-based platform for translators to contribute to a project. Wi
 
 The root `build/` directory contains disposable output. Gradle can start with it empty. Keep the wrapper, `buildSrc/`, `libs/`, module sources and website sources. [VicTrains asset generation](tools/victrains/README.md#resource-pack-sources) is a separate workflow.
 
-On a fresh checkout, follow the [Build workflow](.github/workflows/build.yml) to generate the website files and compile the Angular app into `website/dist/`. Then run these commands from the repository root.
+Local builds and [GitHub Actions](.github/workflows/build.yml) target Minecraft 1.20.1 on Fabric and Forge. On a fresh checkout, follow the workflow to generate the website files and compile the Angular app into `website/dist/`. Then run these commands from the repository root.
 
 ```gradle
-gradlew setupFiles -PminecraftVersion="<minecraft version>"
-gradlew build -PminecraftVersion="<minecraft version>"
+gradlew fabric:setupFiles forge:setupFiles
+gradlew build
 ```
 
 Gradle writes the mod JARs here.
 
 ```
-<root>/build/release/MTR-<fabric|forge>-<mod version>+<minecraft version>.jar
+<root>/build/release/MTR-<fabric|forge>-<mod version>+1.20.1.jar
 ```
 
 ## License

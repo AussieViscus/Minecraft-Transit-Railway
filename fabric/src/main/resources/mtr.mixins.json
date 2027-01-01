@@ -20,6 +20,8 @@
 		"SignalModelSelectorMixin",
 		"render.SignalModelRendererMixin",
 		"render.BatchManagerAccessor",
+		"render.BatchManagerMixin",
+		"render.RenderCallAccessor",
 		"render.GraphicsHolderMixin",
 		"render.MaterialPropertiesMixin",
 		"render.ObjModelMixin",

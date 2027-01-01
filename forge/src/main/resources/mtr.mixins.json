@@ -20,6 +20,11 @@
 		"RailNodeChunkMixin",
 		"SignalModelSelectorMixin",
 		"render.SignalModelRendererMixin",
+		"render.BatchManagerMixin",
+		"render.GraphicsHolderMixin",
+		"render.OptimizedModelAccessor",
+		"render.RenderCallAccessor",
+		"render.VertexArrayMixin",
 		"compat.MagicSidingSpeedLabelMixin",
 		"PlayerRendererOffsetMixin"
 	],

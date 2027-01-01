@@ -1,5 +1,6 @@
 package org.mtr.mod.render;
 
+import org.joml.FrustumIntersection;
 import org.mtr.core.data.InterchangeColorsForStationName;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -39,6 +40,8 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 	private static final Identifier NO_TEXTURE = new Identifier("");
 	private static final QueuedRenderLayer[] LAYERS = QueuedRenderLayer.values();
 	private static final ThreadLocal<Boolean> SHADOW_PASS = new ThreadLocal<>();
+	@Nullable
+	private static FrustumIntersection drawFrustum;
 	private static final ObjectArrayList<ObjectArrayList<Object2ObjectArrayMap<Identifier, ObjectArrayList<BiConsumer<GraphicsHolder, Vector3d>>>>> RENDERS = new ObjectArrayList<>(TOTAL_RENDER_STAGES);
 	private static final ObjectArrayList<ObjectArrayList<Object2ObjectArrayMap<Identifier, ObjectArrayList<BiConsumer<GraphicsHolder, Vector3d>>>>> CURRENT_RENDERS = new ObjectArrayList<>(TOTAL_RENDER_STAGES);
 
@@ -122,6 +125,21 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 			ArrivalsCacheClient.INSTANCE.tick();
 		}
 
+		final FrustumIntersection previousFrustum = drawFrustum;
+		drawFrustum = WorldBuffer.frustum(graphicsHolder, shadows);
+		try {
+			drawWorld(graphicsHolder, offset, clientPlayerEntity, millisElapsed, shadows);
+		} finally {
+			drawFrustum = previousFrustum;
+		}
+	}
+
+	@Nullable
+	static FrustumIntersection drawFrustum() {
+		return drawFrustum;
+	}
+
+	private static void drawWorld(GraphicsHolder graphicsHolder, Vector3d offset, ClientPlayerEntity clientPlayerEntity, long millisElapsed, boolean shadows) {
 		final Vector3d cameraShakeOffset = clientPlayerEntity.getPos().subtract(offset);
 		final Boolean previousPass = SHADOW_PASS.get();
 		SHADOW_PASS.set(shadows);

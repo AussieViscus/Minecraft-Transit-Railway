@@ -12,6 +12,7 @@ import org.mtr.mod.generated.resource.RailResourceSchema;
 import org.mtr.mod.render.DynamicVehicleModel;
 import org.mtr.mod.render.MainRenderer;
 import org.mtr.mod.render.QueuedRenderLayer;
+import org.mtr.mod.render.RailInstances;
 import org.mtr.mod.render.StoredMatrixTransformations;
 
 import javax.annotation.Nullable;
@@ -30,7 +31,11 @@ public final class RailResource extends RailResourceSchema implements StoredMode
 		super(readerBase, resourceProvider);
 		updateData(readerBase);
 		shouldPreload = Config.getClient().matchesPreloadResourcePattern(id);
-		cachedRailResource = new CachedResource<>(() -> load(modelResource, textureResource, flipTextureV, 0, resourceProvider), shouldPreload ? Integer.MAX_VALUE : VehicleModel.MODEL_LIFESPAN);
+		cachedRailResource = new CachedResource<>(() -> {
+			final ObjectObjectImmutablePair<OptimizedModelWrapper, DynamicVehicleModel> models = load(modelResource, textureResource, flipTextureV, 0, resourceProvider);
+			if (models.left() != null) RailInstances.enable(models.left().optimizedModel);
+			return models;
+		}, shouldPreload ? Integer.MAX_VALUE : VehicleModel.MODEL_LIFESPAN);
 	}
 
 	/**

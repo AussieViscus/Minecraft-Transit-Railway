@@ -23,7 +23,7 @@ jobs:
       - name: Make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: Setup website files
-        run: ./gradlew fabric:setupWebsiteFiles
+        run: ./gradlew fabric:setupWebsiteFiles -PminecraftVersion="${{ matrix.minecraft }}"
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -33,11 +33,7 @@ jobs:
       - name: Build Angular
         run: npm run build --prefix website
       - name: Setup Fabric files
-        if: ${{ matrix.minecraft != '1.20.4' }}
         run: ./gradlew fabric:setupFiles -PminecraftVersion="${{ matrix.minecraft }}" -PcrowdinApiKey="${{ secrets.CROWDIN_API_KEY }}" -PpatreonApiKey="${{ secrets.PATREON_API_KEY }}"
-      - name: Setup Fabric files
-        if: ${{ matrix.minecraft == '1.20.4' }}
-        run: ./gradlew fabric:setupFiles -PminecraftVersion="${{ matrix.minecraft }}" -PcrowdinApiKey="${{ secrets.CROWDIN_API_KEY }}" -PpatreonApiKey="${{ secrets.PATREON_API_KEY }}" -PgeminiApiKey="${{ secrets.GEMINI_API_KEY }}"
       - name: Setup Forge files
         run: ./gradlew forge:setupFiles -PminecraftVersion="${{ matrix.minecraft }}"
       - name: Build ${{ matrix.minecraft }}
@@ -49,8 +45,6 @@ jobs:
         uses: actions/upload-artifact@main
         with:
           name: Fabric and Forge ${{ matrix.minecraft }}
-          path: build/release/
-      - name: Post Crowdin translation analysis
-        if: ${{ matrix.minecraft == '1.20.4' }}
-        run: cat build/translation/analysis.md >> $GITHUB_STEP_SUMMARY
-        continue-on-error: true
+          path: |
+            build/release/MTR-*+${{ matrix.minecraft }}.jar
+            build/release/MTR-*+${{ matrix.minecraft }}-server.jar

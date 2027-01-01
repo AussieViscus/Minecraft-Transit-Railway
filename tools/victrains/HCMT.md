@@ -53,12 +53,11 @@ python -B tools/victrains/validate_pack.py --pack resourcepacksforgpt/MTR_VicTra
 
 Use `--preview` to write a model tree under `build/hcmt/pack`, or `--source` and `--output` for alternative paths. Set the `HCMT_PACK` environment variable when testing a custom output. The nine HCMT tests check archive integrity, unchanged assets outside the HCMT folder, measured wheel coordinates, rail contact, normals and UVs, glazing, doorway direction, equipment and pantographs, seat counts from the exported mesh, driver visibility and display capabilities.
 
-The simulation core is vendored in `libs`. Its changes are recorded in `libs/core-patch/core.patch`. To reproduce the JAR from the pinned sources, use Git and `python libs/core-patch/rebuild.py <path-to-JDK-8-javac>`. For the mod itself, run Gradle with JDK 21 and either target version. The build uses the existing version-specific mapping and setup tasks.
+The simulation core is vendored in `libs`. Its changes are recorded in `libs/core-patch/core.patch`. To reproduce the JAR from the pinned sources, use Git and `python libs/core-patch/rebuild.py <path-to-JDK-8-javac>`. For the mod itself, run Gradle with JDK 21 for Minecraft 1.20.1. The build uses the existing version-specific mapping and setup tasks.
 
 ```text
-gradlew.bat "-PminecraftVersion=1.20.1" fabric:setupFiles forge:setupFiles fabric:remapJar forge:reobfShadowJar
-gradlew.bat "-PminecraftVersion=1.20.4" fabric:setupFiles forge:setupFiles fabric:remapJar forge:reobfShadowJar
-gradlew.bat "-PminecraftVersion=1.20.4" fabric:test --tests "org.mtr.core.data.CabRouteTest" --tests "org.mtr.mod.data.CabDisplayStateTest"
+gradlew.bat fabric:setupFiles forge:setupFiles fabric:remapJar forge:reobfShadowJar
+gradlew.bat fabric:test --tests "org.mtr.core.data.CabRouteTest" --tests "org.mtr.mod.data.CabDisplayStateTest"
 ```
 
 `secondaryText` is optional on a route. Vehicle snapshots carry the active service ID, terminal station name and secondary message separately from legacy destination fields. The cab panel alone opts into `ALTERNATE_ROUTE_TEXT`. Side destination screens opt into `ROUTE_TERMINUS`. Both options extend `DESTINATION`. Existing definitions without these options keep their old semantics. A legacy snapshot lacking the new data produces a steady destination when available. The client dims the colour of opaque glyphs so the optimised renderer cannot reveal objects behind the train during a fade.

@@ -1,5 +1,6 @@
 package org.mtr.mod.overhead;
 
+import org.joml.FrustumIntersection;
 import org.mtr.core.data.Position;
 import org.mtr.core.tool.Vector;
 import org.mtr.mod.overhead.OverheadSupport.Kind;
@@ -18,11 +19,13 @@ public final class OverheadMesh {
 	private static final int ZINC = 0, WEB = 1, STEEL = 2, BRACKET = 3, CONCRETE = 4, CERAMIC = 5, WIRE = 6, CONTACT_WIRE = 7;
 	private static final int COPPER = 8, GLAZE = 9, CABLE = 10, BASE = 11, WARNING = 12, PLATE = 13, RAILING = 14, CLAMP = 15;
 	private static final double WIRE_HEIGHT = 0.032;
+	private static final double MAX_PIXEL_WIDTH = 0.26;
 	private static final Vector Y = new Vector(0, 1, 0);
 	private float[] vertices = new float[12 * 256];
 	private byte[] faces = new byte[256];
 	private int count;
 	private final List<Member> members = new ArrayList<>();
+	private float minX, minY, minZ, maxX, maxY, maxZ;
 
 	public static OverheadMesh structure(OverheadSupport support, boolean detailed) {
 		return structure(support, detailed, 0);
@@ -91,7 +94,36 @@ public final class OverheadMesh {
 	private OverheadMesh finish() {
 		vertices = Arrays.copyOf(vertices, count * 12);
 		faces = Arrays.copyOf(faces, count);
+		if (count > 0) {
+			minX = maxX = vertices[0];
+			minY = maxY = vertices[1];
+			minZ = maxZ = vertices[2];
+			for (int i = 3; i < vertices.length; i += 3) {
+				minX = Math.min(minX, vertices[i]);
+				minY = Math.min(minY, vertices[i + 1]);
+				minZ = Math.min(minZ, vertices[i + 2]);
+				maxX = Math.max(maxX, vertices[i]);
+				maxY = Math.max(maxY, vertices[i + 1]);
+				maxZ = Math.max(maxZ, vertices[i + 2]);
+			}
+		}
 		return this;
+	}
+
+	public boolean hasSolid() {
+		return count > members.size() * 6;
+	}
+
+	public boolean hasThin() {
+		return !members.isEmpty();
+	}
+
+	/** A wire can cross the view with both feet outside it. Test each full
+	 * mesh independently, including sag, extra arms and the far end of a truss.
+	 * Allow two widths for the growing cross section and offset contact base. */
+	public boolean visible(FrustumIntersection frustum, float x, float y, float z) {
+		final float pad = (float) (2 * MAX_PIXEL_WIDTH);
+		return frustum.testAab(x + minX - pad, y + minY - pad, z + minZ - pad, x + maxX + pad, y + maxY + pad, z + maxZ + pad);
 	}
 
 	public void draw(Sink sink) {
@@ -164,7 +196,7 @@ public final class OverheadMesh {
 		double scale(Vector point, double x, double y, double z, double pixel) {
 			final double dx = x - point.x, dy = y - point.y, dz = z - point.z;
 			final double target = pixel * Math.sqrt(dx * dx + dy * dy + dz * dz);
-			return Math.max(1, Math.min(0.26, target) / width);
+			return Math.max(1, Math.min(MAX_PIXEL_WIDTH, target) / width);
 		}
 	}
 

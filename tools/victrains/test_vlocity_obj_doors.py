@@ -212,19 +212,19 @@ class NativeObjDoorsTest(unittest.TestCase):
         javap = shutil.which("javap")
         if javap is None:
             self.skipTest("Native loader bytecode contract requires javap on PATH")
+        version = "1.20.1"
         for loader in ("fabric", "forge"):
-            for version in ("1.20.1", "1.20.4"):
-                with self.subTest(loader=loader, version=version):
-                    jar = ROOT / f"libs/Minecraft-Mappings-{loader}-{version}-0.0.1-dev.jar"
-                    result = subprocess.run([javap, "-p", "-c", "-classpath", str(jar),
-                                             "org.mtr.mapping.mapper.OptimizedModel$ObjModel"],
-                                            capture_output=True, text=True, check=True).stdout
-                    body = result.split("private static void lambda$loadModel$2(", 1)[1].split("private static void", 1)[0]
-                    self.assertIn("float 180.0f", body)
-                    self.assertLess(body.index("RawMesh.applyRotation:"), body.index("RawMesh.vertices:"))
-                    transform = result.split("private void lambda$addTransformation$4(", 1)[1].split("private static void", 1)[0]
-                    self.assertLess(transform.index("RawMesh.applyTranslation:"), transform.index("RawMesh.applyRotation:"))
-                    self.assertLess(transform.index("RawMesh.applyRotation:"), transform.index("RawModel.append:"))
+            with self.subTest(loader=loader, version=version):
+                jar = ROOT / f"libs/Minecraft-Mappings-{loader}-{version}-0.0.1-dev.jar"
+                result = subprocess.run([javap, "-p", "-c", "-classpath", str(jar),
+                                         "org.mtr.mapping.mapper.OptimizedModel$ObjModel"],
+                                        capture_output=True, text=True, check=True).stdout
+                body = result.split("private static void lambda$loadModel$2(", 1)[1].split("private static void", 1)[0]
+                self.assertIn("float 180.0f", body)
+                self.assertLess(body.index("RawMesh.applyRotation:"), body.index("RawMesh.vertices:"))
+                transform = result.split("private void lambda$addTransformation$4(", 1)[1].split("private static void", 1)[0]
+                self.assertLess(transform.index("RawMesh.applyTranslation:"), transform.index("RawMesh.applyRotation:"))
+                self.assertLess(transform.index("RawMesh.applyRotation:"), transform.index("RawModel.append:"))
 
 
 if __name__ == "__main__":

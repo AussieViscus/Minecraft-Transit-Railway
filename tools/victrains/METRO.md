@@ -86,11 +86,11 @@ python -B tools/victrains/test_metro.py -v
 
 The generator checks the SHA-256 of `resourcepacksforgpt/MTR_VicTrains_RP-HCMT.zip` before it starts. Use `--output` to direct a comparison build to another ZIP. Set `METRO_PACK` to its path to run the pack tests against it.
 
-For this build I ran the Gradle wrapper with Java 21 and used the repository’s Java 17 compilation toolchain. For 1.20.1, change the version argument in the following PowerShell commands.
+For this build I ran the Gradle wrapper with Java 21 and used the repository’s Java 17 compilation toolchain. Minecraft 1.20.1 is now the default.
 
 ```powershell
-.\gradlew.bat "-PminecraftVersion=1.20.4" fabric:setupFiles forge:setupFiles fabric:remapJar forge:reobfShadowJar
-.\gradlew.bat "-PminecraftVersion=1.20.4" fabric:test --tests "*MetroDisplayTest" --tests "*Cab*Test" --tests "*EndConditionTest" --tests "*VLineDisplayStateTest"
+.\gradlew.bat fabric:setupFiles forge:setupFiles fabric:remapJar forge:reobfShadowJar
+.\gradlew.bat fabric:test --tests "*MetroDisplayTest" --tests "*Cab*Test" --tests "*EndConditionTest" --tests "*VLineDisplayStateTest"
 ```
 
 The release folder also contains `SHA256.txt`. To compare a file against it in PowerShell, run `Get-FileHash .\MTR_VicTrains_RP-Metro.zip` from that folder.

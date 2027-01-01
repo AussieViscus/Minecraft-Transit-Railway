@@ -138,7 +138,8 @@ class VLocityGlazingTest(unittest.TestCase):
             self.skipTest("Renderer contract requires a JDK with javap on PATH; pack checks still run")
         source = (REPO / "fabric/src/main/java/org/mtr/mod/resource/RenderStage.java").read_text()
         self.assertRegex(source, r"ALWAYS_ON_LIGHT\s*\(OptimizedModel\.ShaderType\.TRANSLUCENT_GLOWING\)")
-        for loader, version in ((loader, version) for loader in ("fabric", "forge") for version in ("1.20.1", "1.20.4")):
+        version = "1.20.1"
+        for loader in ("fabric", "forge"):
             with self.subTest(loader=loader, version=version):
                 jar = REPO / f"libs/Minecraft-Mappings-{loader}-{version}-0.0.1-dev.jar"
                 def disassemble(class_name):

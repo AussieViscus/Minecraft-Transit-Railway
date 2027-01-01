@@ -10,7 +10,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.mtr.mapping.mapper.GraphicsHolder;
+import org.mtr.mod.overhead.OverheadMesh;
 import org.mtr.mod.render.RailQuadBuffer;
+import org.mtr.mod.render.WorldBuffer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,7 +20,7 @@ import org.spongepowered.asm.mixin.Unique;
 
 /** Reuse rail rotations and submit both flat faces with the stock complete-vertex method. */
 @Mixin(value = GraphicsHolder.class, remap = false)
-public abstract class GraphicsHolderMixin implements RailQuadBuffer {
+public abstract class GraphicsHolderMixin implements RailQuadBuffer, WorldBuffer {
 
 	@Shadow
 	@Final
@@ -40,6 +42,18 @@ public abstract class GraphicsHolderMixin implements RailQuadBuffer {
 	private Vector3f mtr$up;
 	@Unique
 	private boolean mtr$drawingRail;
+
+	@Override
+	public Matrix4f mtr$positionMatrix() {
+		return matrixStack == null ? null : matrixStack.peek().getPositionMatrix();
+	}
+
+	@Override
+	public OverheadMesh.Sink mtr$overheadSink(int light) {
+		if (matrixStack == null || vertexConsumer == null || vertexConsumer.getClass() != BufferBuilder.class) return null;
+		final MatrixStack.Entry entry = matrixStack.peek();
+		return WorldBuffer.sink(vertexConsumer::vertex, entry.getPositionMatrix(), entry.getNormalMatrix(), OverlayTexture.DEFAULT_UV, light);
+	}
 
 	@Override
 	public void mtr$rotateRail(float yaw, float pitch) {

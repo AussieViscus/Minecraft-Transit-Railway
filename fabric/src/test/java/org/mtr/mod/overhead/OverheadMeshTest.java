@@ -1,5 +1,7 @@
 package org.mtr.mod.overhead;
 
+import org.joml.FrustumIntersection;
+import org.joml.Matrix4f;
 import org.junit.jupiter.api.Test;
 import org.mtr.core.data.Position;
 import org.mtr.core.tool.Vector;
@@ -17,6 +19,52 @@ class OverheadMeshTest {
 
 	private static int tile(float u, float v) {
 		return (int) (4 * u) + (int) (4 * v) * 4;
+	}
+
+	@Test
+	void visibleSpanDoesNotDependOnEitherPostBeingOnScreen() {
+		final OverheadSupport a = post(Kind.LEFT, 0, false);
+		final OverheadSupport b = post(Kind.LEFT, -40, false);
+		final OverheadMesh span = OverheadMesh.span(a, b);
+		final FrustumIntersection middle = new FrustumIntersection(new Matrix4f().ortho(-1, 1, 5, 7, 19, 21), false);
+		assertFalse(OverheadMesh.structure(a, true).visible(middle, -3, 0, 0));
+		assertFalse(OverheadMesh.structure(b, true).visible(middle, -3, 0, -40));
+		assertTrue(span.visible(middle, -3, 0, 0));
+		assertFalse(span.visible(middle, 90, 0, 0));
+		assertFalse(span.visible(middle, -3, 0, 50));
+		assertTrue(span.hasSolid());
+		assertTrue(span.hasThin());
+		final OverheadMesh empty = OverheadMesh.span(a, b, 0);
+		assertFalse(empty.hasSolid());
+		assertFalse(empty.hasThin());
+	}
+
+	@Test
+	void boundsIncludeRotatedTrussesAndWidenedConductorsAtTheEdgeOfTheView() {
+		for (Kind kind : Kind.values()) {
+			final OverheadSupport a = OverheadSupport.atYaw(kind, ORIGIN, 137.5);
+			final OverheadSupport b = OverheadSupport.atYaw(kind, ORIGIN.offset(29, 2, -30), 132.5);
+			for (OverheadMesh mesh : new OverheadMesh[]{OverheadMesh.structure(a, true), OverheadMesh.structure(a, false), OverheadMesh.span(a, b)}) {
+				final float[] bounds = {Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+				final OverheadMesh.Sink collect = (v, i, u1, v1, u2, v2, face, color) -> {
+					for (int j = 0; j < 12; j++) {
+						final int axis = j % 3;
+						bounds[axis] = Math.min(bounds[axis], v[i + j]);
+						bounds[axis + 3] = Math.max(bounds[axis + 3], v[i + j]);
+					}
+				};
+				mesh.drawSolid(collect);
+				mesh.drawThin(collect, 240, 240, 240, 0.02);
+				if (bounds[0] > bounds[3]) continue;
+				final FrustumIntersection view = new FrustumIntersection(new Matrix4f().ortho(-1, 1, -1, 1, -1, 1), false);
+				for (int corner = 0; corner < 8; corner++) {
+					final float x = (corner & 1) == 0 ? 1 - bounds[0] : -1 - bounds[3];
+					final float y = (corner & 2) == 0 ? 1 - bounds[1] : -1 - bounds[4];
+					final float z = (corner & 4) == 0 ? 1 - bounds[2] : -1 - bounds[5];
+					assertTrue(mesh.visible(view, x, y, z));
+				}
+			}
+		}
 	}
 
 	@Test

@@ -52,7 +52,7 @@ body:
     attributes:
       label: Minecraft Version
       description: Which Minecraft version were you using when you encountered the bug?
-      placeholder: "1.20.4"
+      placeholder: "1.20.1"
     validations:
       required: true
   - type: input

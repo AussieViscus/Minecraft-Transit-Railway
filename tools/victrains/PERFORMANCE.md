@@ -98,3 +98,59 @@ Regression coverage includes independent intersection tests against the generate
 * The forced panel stress test used 49 display pages, 8,578,800 pixels per set and two refreshes per launch. Three of four original launches hit the 35-second deadline. All four updated launches completed. Completed page sets matched. The repeated refresh is deliberately artificial and gives no estimate of how often a player would encounter the issue.
 * One diagnostic stopped during startup when a damaged test font also reached Minecraft's native font loader. The disposable overlay was retired. Four separate checks simulated missing and unreadable resources only at the MTR display reader. Twelve page sets matched, including runs that toggled the font setting. This does not establish that arbitrary broken third-party fonts are safe for the game to load.
 * Both the original and the earlier performance preview were used to create separate test structures. The release reopened each rising, paired bridge with 13 spans and 12 supports and retained all three legacy tunnel shells in each upgrade test.
+
+## East Pakenham
+
+This follow-up compares the 1.20.1 build at `b738ddfe` with the changes to overhead wiring and 3D rails. No pack changes or settings changes are required.
+
+### What changed
+
+* The renderer measures each structure and wire span when it builds the mesh. It checks those bounds against the camera when the queued draw runs. The bounds include the sag and extra width of distant wires. Either or both supports can be out of view while a wire between them stays visible.
+* The standard block buffer receives a complete vertex in one call. Each mesh reuses its six transformed face normals. Solid hardware and translucent wires still draw in separate passes. Wrapped vertex consumers keep their original submission path.
+* The renderer groups consecutive copies of the same opaque or cutout rail mesh with identical colour, lighting, overlay and texture state. Each placement keeps the final transform, including any adjustments made by the tilt add-on. Groups are limited to 1,024 placements per upload. Other models, translucent parts and short runs keep their original order and draw calls.
+* Rail batching uses OpenGL 3.3 or the instanced arrays extension on 3.2. Unsupported contexts keep individual draws. The new paths are disabled for shader packs and shadow passes.
+
+### Results at 3840 × 2054
+
+| Camera | Original FPS | Updated FPS | Original 95th percentile (ms) | Updated 95th percentile (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| West along the yard | 42.1 | 120.4 | 28.3 | 10.2 |
+| East along the tracks | 44.1 | 205.3 | 25.1 | 5.8 |
+| Across the tracks | 40.6 | 257.8 | 27.7 | 4.6 |
+| Holding the brush | 37.7 | 112.2 | 36.3 | 10.4 |
+| Platform | 46.7 | 128.4 | 24.1 | 9.1 |
+| Overhead | 38.0 | 207.9 | 29.0 | 5.6 |
+| Turning in place | 42.6 | 207.3 | 27.0 | 8.0 |
+
+Looking west, median time spent drawing overhead meshes fell from 12.0 to 2.5 ms per frame. The model drawing pass fell from 3.7 to 0.2 ms. Across the tracks, most of the wires were outside the camera view. In that direction the overhead meshes took 0.34 ms, down from 13.4 ms.
+
+### With four test trains
+
+A separate pair of launches added a seven-car HCMT and three-car VLocity, Comeng and Siemens trains to the test client. All four were stationary. Each view ran for eight seconds at the same resolution. This comparison shows the effect of the additional vehicle rendering cost. It does not measure service simulation or moving trains.
+
+| Camera | Original FPS | Updated FPS | Original 95th percentile (ms) | Updated 95th percentile (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| West along the yard | 44.6 | 84.2 | 24.2 | 14.5 |
+| Platform | 48.5 | 100.4 | 22.2 | 11.0 |
+| Holding the brush | 38.9 | 78.5 | 28.2 | 14.7 |
+| Turning in place | 39.9 | 113.8 | 28.2 | 13.1 |
+
+### How to compare
+
+Start each run with a fresh copy of the same save. Use the same mods and packs, clear weather and a fixed time of day. Wait for the chunks and rail models to load. Measure the time between consecutive world frames for seven seconds per view, excluding camera changes and screenshot capture. Use total frames divided by elapsed time for FPS. The 95th percentile frame time measures the slower frames, where lower is better.
+
+The yard camera was at `501.5, 96.62, -219.5`, facing west (yaw 90°, pitch 3°), east (−90°, 3°) and across the tracks (0°, 16°). The brush view used the west camera. The platform camera was at `602.5, 92.92, -220.3` facing west. The overhead view looked down from Y 123.62. The turn covered 360° in seven seconds from the yard camera.
+
+The test used Quilt 0.29.1, Java 17, the Fabric release JAR, Sodium, ImmediatelyFast, MAGIC and the VicTrains Balance pack. The scene used 3D track and gravel, a 24-chunk render distance, Fast graphics, a 70° field of view and VSync off. The test machine had an i9-13900K and RTX 4080. The game ran in a hidden window with the HUD off and no shader pack. Different worlds, hardware, shaders and visible trains can give different results.
+
+The first table pools two separate launches per build with the same frame timer. One pair started in the yard and one at the platform. The timer recorded 4,084 original and 17,412 updated frames at the start of MTR's world pass. A separate run that overlapped a Gradle build was excluded. The measurements describe warmed-up rendering after the world and models loaded.
+
+### Visual checks
+
+Eleven of the twelve paired fixed-view screenshots matched exactly. In the other east view, 53 pixels differed by one colour level. The moving camera was timed only. A separate check at 1600 × 900 switched between the original and optimised draw paths without restarting the game. All eleven fixed views matched pixel for pixel, including night, zoom, wide field of view and the brush. In the west view the renderer grouped 6,658 rail and gravel placements into eight draws.
+
+The three fixed views with four trains differed by 16–24 pixels between timed launches. For comparison, two launches of the original alone differed by 129–468 pixels. Switching between drawing paths during one session matched all three views exactly at 3840 × 2054.
+
+A separate stress test rotated through 16 directions, introduced 12 light sources, reloaded resources and placed four stationary test trains in the client. It checked draw order across 177,048 groups and 4,282,932 interleaved individual draws. All 251,787 sampled placement matrices read back from the GPU matched the original transforms. The reload released both old rail buffers. This diagnostic run was excluded from the FPS measurements.
+
+Quilt exercised the OpenGL 3.2 extension. Forge exercised the OpenGL 4.6 path in a separate signal test world. With moving clouds disabled, all six Forge signal views matched the original drawing path exactly. These checks used the standard shaders.

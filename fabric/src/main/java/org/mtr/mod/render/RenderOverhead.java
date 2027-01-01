@@ -1,6 +1,7 @@
 package org.mtr.mod.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import org.joml.FrustumIntersection;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.BlockState;
 import org.mtr.mapping.holder.Direction;
@@ -116,7 +117,6 @@ public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.Bloc
 		if (world == null) return;
 		final BlockPos pos = entity.getPos2();
 		final OverheadSupport support = entity.support();
-		final StoredMatrixTransformations matrices = new StoredMatrixTransformations(pos.getX(), pos.getY(), pos.getZ());
 		final MinecraftClient client = MinecraftClient.getInstance();
 		final Vector3d camera = client.getGameRendererMapped().getCamera().getPos();
 		final double x = camera.getXMapped() - support.foot.x;
@@ -131,7 +131,7 @@ public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.Bloc
 		final double cz = camera.getZMapped() - pos.getZ();
 		final Hardware source = hardware.computeIfAbsent(support, Hardware::new);
 		final int hanging = source.update(support, world, entity.contacts());
-		queue(source.mesh(support, detail), matrices, light, pixel, cx, cy, cz);
+		queue(source.mesh(support, detail), pos, light, pixel, cx, cy, cz);
 		for (long link : entity.links()) {
 			// Both ends persist the joint. Exactly one emits the mesh, and a
 			// one-sided record can never leave a wire floating in mid-air.
@@ -151,24 +151,41 @@ public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.Bloc
 				span = new Span(support, other.support(), lanes, wires, hanging, otherHanging, entity.contacts(), other.contacts());
 				spanCache.put(other.support(), span);
 			}
-			queue(span.mesh, matrices, light, pixel, cx, cy, cz);
+			queue(span.mesh, pos, light, pixel, cx, cy, cz);
 		}
 	}
 
-	private static void queue(OverheadMesh mesh, StoredMatrixTransformations matrices, int light, double pixel, double x, double y, double z) {
-		MainRenderer.scheduleRender(ATLAS, false, QueuedRenderLayer.EXTERIOR, (g, offset) -> {
-			matrices.transform(g, offset);
-			mesh.drawSolid(sink(g, light));
-			g.pop();
-		});
-		MainRenderer.scheduleRender(ATLAS, false, QueuedRenderLayer.EXTERIOR_TRANSLUCENT, (g, offset) -> {
-			matrices.transform(g, offset);
-			mesh.drawThin(sink(g, light), x, y, z, pixel);
-			g.pop();
-		});
+	private static void queue(OverheadMesh mesh, BlockPos pos, int light, double pixel, double x, double y, double z) {
+		if (mesh.hasSolid()) {
+			MainRenderer.scheduleRender(ATLAS, false, QueuedRenderLayer.EXTERIOR, (g, offset) -> {
+				if (!begin(mesh, pos, g, offset)) return;
+				mesh.drawSolid(sink(g, light));
+				g.pop();
+			});
+		}
+		if (mesh.hasThin()) {
+			MainRenderer.scheduleRender(ATLAS, false, QueuedRenderLayer.EXTERIOR_TRANSLUCENT, (g, offset) -> {
+				if (!begin(mesh, pos, g, offset)) return;
+				mesh.drawThin(sink(g, light), x, y, z, pixel);
+				g.pop();
+			});
+		}
+	}
+
+	private static boolean begin(OverheadMesh mesh, BlockPos pos, GraphicsHolder graphics, Vector3d offset) {
+		final double x = pos.getX() - offset.getXMapped(), y = pos.getY() - offset.getYMapped(), z = pos.getZ() - offset.getZMapped();
+		final FrustumIntersection frustum = MainRenderer.drawFrustum();
+		if (frustum != null && !mesh.visible(frustum, (float) x, (float) y, (float) z)) return false;
+		graphics.push();
+		graphics.translate(x, y, z);
+		return true;
 	}
 
 	private static OverheadMesh.Sink sink(GraphicsHolder g, int light) {
+		if (MainRenderer.drawFrustum() != null && (Object) g instanceof WorldBuffer) {
+			final OverheadMesh.Sink direct = ((WorldBuffer) (Object) g).mtr$overheadSink(light);
+			if (direct != null) return direct;
+		}
 		return (v, i, u1, v1, u2, v2, face, color) ->
 				g.drawTextureInWorld(v[i], v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5], v[i + 6], v[i + 7], v[i + 8],
 						v[i + 9], v[i + 10], v[i + 11], u1, v1, u2, v2, normal(face), color, light);

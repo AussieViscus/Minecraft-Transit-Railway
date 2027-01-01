@@ -67,12 +67,14 @@ In either cab of the [Balance](tools/victrains/BALANCE.md) HCMT, X'Trapolis, Sie
 
 ## Performance
 
+**Busy stations and overhead wiring.** The renderer now checks the full extent of each gantry, pole and wire span against the camera view. A wire crossing the screen still draws when both supports are out of view. It also groups consecutive copies of the same 3D rail or gravel model when their lighting and materials match. The existing detail distances, wire thickness, banking and brush displays stay in effect. See the [East Pakenham measurements](tools/victrains/PERFORMANCE.md#east-pakenham).
+
 [Yard](tools/victrains/YARD.md) and the [performance update](tools/victrains/PERFORMANCE.md) prepare vehicle models during loading and reuse work for rendering trains, displays and rails. This trades startup time and graphics memory for fewer pauses on entering busy sidings. To load models on demand, restart the client with `-Dmtr.disableVehiclePreload=true`. The published comparisons cover particular test scenes on Fabric 1.20.1 and Quilt.
 
 ## Building the mod
 
 **Quilt startup fix.** Some Fabric builds for Minecraft 1.20.1 crashed before the main menu with a `RailNodeChunkMixin` error about `setBlockState`. Loom now writes the runtime method name directly into the JAR. The Fabric build checks the packaged method name and signature before copying the release.
 
-Follow the [local build instructions](README.md#building) for the desired Minecraft version. Gradle writes the Fabric and Forge JARs to `build/release/`. The [GitHub Actions Build workflow](.github/workflows/build.yml) also accepts manual runs for Minecraft 1.20.1. It builds the selected branch or tag. Local edits require a local build until pushed.
+Local builds and the [GitHub Actions Build workflow](.github/workflows/build.yml) target Minecraft 1.20.1. Follow the [local build instructions](README.md#building) to generate both Fabric and Forge JARs in `build/release/`. Manual workflow runs build the selected branch or tag. Local edits require a local build until pushed.
 
 Install one base MTR JAR for the loader and Minecraft version. Match the server and clients in multiplayer. Keep the resource pack folder or ZIP separate in `resourcepacks`. Back up worlds before switching to a revision that predates blocks or saved settings in use.
