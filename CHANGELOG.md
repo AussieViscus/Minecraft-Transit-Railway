@@ -26,6 +26,8 @@ For a passing loop, put Blue on the approach, Pink and Orange on the main, and R
 
 ## Train operation
 
+**Smoother ATO arrivals.** The client now uses each frame's elapsed time once and eases position corrections as the train approaches its stop. This fixes skips at high frame rates and the visible jump back at platforms, sidings and turnbacks, both on board and from the trackside. Server braking, stopping points and door timing are unchanged.
+
 **CBTC**. Use the brush on a train rail node and switch **CBTC Enabled** on for each rail in the section. The setting applies in both directions and defaults to off, including in existing worlds. Mark a platform rail as well if it belongs to the section.
 
 An HCMT in automatic train operation (ATO) uses its leading cab to determine when it enters the section. At steady speed the motor alternates between traction and coast. The next two signals along the selected path go dark, including route indicators. A signal protecting an unmarked exit stays lit. Manual trains and other fleets continue to use normal indications. The visual change leaves reservations, braking and redstone outputs intact.

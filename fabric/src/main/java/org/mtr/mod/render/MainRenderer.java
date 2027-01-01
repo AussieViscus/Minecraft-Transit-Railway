@@ -8,7 +8,6 @@ import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.EntityRenderer;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.OptimizedRenderer;
-import org.mtr.mod.InitClient;
 import org.mtr.mod.KeyBindings;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
@@ -30,7 +29,6 @@ import java.util.function.Consumer;
 public class MainRenderer extends EntityRenderer<EntityRendering> implements IGui {
 
 	private static long timerMillis;
-	private static long lastRenderedMillis;
 
 	public static final WorkerThread WORKER_THREAD = new WorkerThread();
 
@@ -106,7 +104,9 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 			millisElapsed = 0;
 		} else {
 			VehiclePreloader.prepareBuffers(graphicsHolder);
-			millisElapsed = getMillisElapsed();
+			// The client tick clock advances in ~50 ms steps. Substituting a whole tick
+			// here counts time already simulated by the intervening render frames twice.
+			millisElapsed = Math.max(0, Math.round(minecraftClient.getLastFrameDuration() * 50));
 			timerMillis += millisElapsed;
 
 			MinecraftClientData.getInstance().blockedRailIds.clear();
@@ -117,7 +117,6 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 					clientPlayerEntity.sendMessage(TranslationProvider.GUI_MTR_PRESS_TO_SELECT_FLOOR.getText(KeyBindings.LIFT_MENU.getBoundKeyLocalizedText().getString()), true);
 				}
 			});
-			lastRenderedMillis = InitClient.getGameMillis();
 			WORKER_THREAD.start();
 			DynamicTextureCache.instance.tick();
 			// Tick the riding cool down (dismount player if they are no longer riding a vehicle) and store the player offset cache
@@ -262,11 +261,5 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 				(int) (oldColor.getGreen() * Math.min(1, flashingProgress * multiplier)),
 				(int) (oldColor.getBlue() * Math.min(1, flashingProgress * multiplier))
 		).getRGB();
-	}
-
-	private static long getMillisElapsed() {
-		final long millisElapsed = InitClient.getGameMillis() - lastRenderedMillis;
-		final long gameMillisElapsed = (long) (MinecraftClient.getInstance().getLastFrameDuration() * 50);
-		return Math.abs(gameMillisElapsed - millisElapsed) < 50 ? gameMillisElapsed : millisElapsed;
 	}
 }

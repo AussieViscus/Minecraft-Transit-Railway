@@ -26,6 +26,9 @@ import java.util.function.Supplier;
 
 public final class PersistentVehicleData {
 
+	private static final double CORRECTION_TIME_MILLIS = 500;
+	private static final double MAX_CRUISE_CORRECTION = 0.05;
+
 	private double smoothedRailProgress;
 	private double railProgressSmoothingAdjustment;
 	private double doorValue;
@@ -93,6 +96,39 @@ public final class PersistentVehicleData {
 		}
 		smoothedRailProgress = railProgress - railProgressSmoothingAdjustment;
 		return smoothedRailProgress;
+	}
+
+	double getSmoothedRailProgress(double railProgress, double speed, VehicleExtraData data, long millisElapsed) {
+		if (transportMode != TransportMode.TRAIN) {
+			return getSmoothedRailProgress(railProgress, doorValue > 0 ? 0 : millisElapsed * (speed == 0 ? Integer.MAX_VALUE : speed / 10));
+		}
+		final double error = Math.abs(railProgressSmoothingAdjustment);
+		if (error == 0 || millisElapsed == 0) {
+			return getSmoothedRailProgress(railProgress, 0);
+		}
+
+		// update() rebases the offset at the packet position, so this distance
+		// includes only the movement since that packet or the last frame.
+		final double previousProgress = smoothedRailProgress + railProgressSmoothingAdjustment;
+		final double distance = railProgress - previousProgress;
+		final double stoppingPoint = data.getStoppingPoint();
+		if (distance < 0 || doorValue > 0 || railProgress > stoppingPoint || speed == 0 && railProgress != stoppingPoint) {
+			return getSmoothedRailProgress(railProgress, error);
+		}
+
+		// Ease small corrections over time. As the train approaches the stop,
+		// shrink the offset in proportion to the remaining distance so the
+		// displayed nose cannot run past the stop, even after a late update.
+		final double correction = Math.min(distance * MAX_CRUISE_CORRECTION, error * (1 - Math.exp(-millisElapsed / CORRECTION_TIME_MILLIS)));
+		final double remaining = stoppingPoint - previousProgress;
+		double approach = remaining > 0 ? error * distance / remaining : error;
+		if (railProgressSmoothingAdjustment > 0 && approach > correction && data.getDeceleration() > 0) {
+			// A stop packet can arrive while the displayed train is still short.
+			// Limit catch-up to the braking speed for the distance left on screen.
+			final double brakingSpeed = Math.sqrt(2 * data.getDeceleration() * (stoppingPoint - smoothedRailProgress));
+			approach = Math.min(approach, brakingSpeed * millisElapsed - distance);
+		}
+		return getSmoothedRailProgress(railProgress, Math.max(correction, approach));
 	}
 
 	private HcmtTrip hcmtTrip;
