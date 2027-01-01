@@ -55,6 +55,11 @@ public final class SignalProfiles {
 		return routeColor == DEFAULT_ROUTE ? base : overrides.getOrDefault(routeColor, base);
 	}
 
+	/** An idle face uses the layout's standard Stop lamps and blank indicators, even with a customised Stop row. */
+	public SignalAppearance forDisplay(int routeColor, boolean waitingForPath) {
+		return waitingForPath ? base.layout.defaults : get(routeColor);
+	}
+
 	public boolean hasOverride(int routeColor) {
 		return overrides.containsKey(routeColor);
 	}

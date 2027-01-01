@@ -27,6 +27,7 @@ public final class SignalHighlight {
 	@Nullable private static SignalHighlight active;
 	private final Object world;
 	private final BlockPos target;
+	private final BlockPos origin;
 	private final boolean back;
 	private final long token;
 	private final int filter;
@@ -34,9 +35,10 @@ public final class SignalHighlight {
 	private final List<Leg> legs;
 	private int ticks;
 
-	private SignalHighlight(Object world, BlockPos target, boolean back, long token, @Nullable SignalRouteSource source, int filter, List<Leg> legs) {
+	private SignalHighlight(Object world, BlockPos target, boolean back, long token, @Nullable SignalRouteSource source, int filter, Position origin, List<Leg> legs) {
 		this.world = world;
 		this.target = target;
+		this.origin = Init.positionToBlockPos(origin);
 		this.back = back;
 		this.token = token;
 		this.filter = filter;
@@ -162,7 +164,7 @@ public final class SignalHighlight {
 		if (world == null || !loaded(world, node.getX(), node.getZ())) return false;
 		final List<Leg> legs = plan(MinecraftClientData.getInstance().positionsToRail, node, approach, selected, route, paths, source, filter);
 		if (legs.isEmpty()) return false;
-		active = new SignalHighlight(world.data, target, back, token, source, filter, legs);
+		active = new SignalHighlight(world.data, target, back, token, source, filter, node, legs);
 		client.openScreen(null);
 		return true;
 	}
@@ -206,6 +208,7 @@ public final class SignalHighlight {
 			final ConfigurableSignalEntity signal = (ConfigurableSignalEntity) entity.data;
 			if (token != signal.getEditToken() || back && !signal.isDoubleSided || !source.equals(signal.getRouteSource(back)) ||
 					filter != SignalPaths.mask(signal.getSignalColors(back))) return false;
+			if (source.junction == null && !origin.equals(signal.getRenderNode(new World(world.data), back))) return false;
 		}
 		for (Leg leg : legs) {
 			final Rail rail = outgoing(MinecraftClientData.getInstance().positionsToRail, leg.from, leg.to);

@@ -102,7 +102,7 @@ public final class PacketSignalPaths extends PacketHandler {
 		}
 		final SignalRouteSource source = signal.getRouteSource(back);
 		final float angle = BlockSignalBase.getAngle(world, pos) + (back ? 270 : 90);
-		final Position node = ConfigurableSignalEntity.node(world, pos, angle);
+		final Position node = signal.node(world, back, angle);
 		final Position junction = source.junction == null ? null : Init.blockPosToPosition(source.junction);
 		final BlockPos origin = junction != null ? source.junction : node == null ? null : Init.positionToBlockPos(node);
 		final boolean editing = token == signal.getEditToken() && Objects.equals(expectedNode, origin);
@@ -118,7 +118,7 @@ public final class PacketSignalPaths extends PacketHandler {
 				// A relink, local filter edit or another builder's edit supersedes an in-flight choice.
 				if (signal.getRouteSource(back) != source || !filter.equals(signal.getSignalColors(back)) ||
 						source.manual && choices != SignalJunctions.get(player.getServerWorld()).getExits(source.junction) ||
-						junction == null && !Objects.equals(node, ConfigurableSignalEntity.node(world, pos, angle))) {
+						junction == null && !Objects.equals(node, signal.node(world, back, angle))) {
 					read(pos, back, requestId).runServer(server, player);
 					return;
 				}

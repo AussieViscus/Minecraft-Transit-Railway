@@ -29,6 +29,36 @@ class SignalNetworkTest {
 	private static final Position NEXT = new Position(32, 0, 0);
 
 	@Test
+	void trainPathsAreDirectionalAndIndependentOfRouteLabelsAndRedstone(@TempDir Path save) {
+		final TestSimulator simulator = new TestSimulator(save);
+		final GateTestVehicle train = makeTrain(simulator, 1, new int[]{0, 16, 32, 48, 64, 80, 96});
+		final IntAVLTreeSet all = new IntAVLTreeSet();
+		final float east = Angle.E.angleDegrees, west = Angle.W.angleDegrees;
+		final SignalNetwork network = new SignalNetwork(simulator);
+		final SignalNetwork.FaceSample idle = network.sampleFaceWithRoute(NEXT, east, all, true);
+		assertFalse(idle.hasTrainPath);
+		assertEquals(SignalBlocks.CLEAR, idle.distance);
+		assertEquals(SignalBlocks.CLEAR, idle.redstoneDistance);
+
+		train.moveTo(15, simulator);
+		network.indexApproaches(train);
+		final SignalNetwork.FaceSample routed = network.sampleFaceWithRoute(NEXT, east, all, true);
+		assertTrue(routed.hasTrainPath, "Unpainted bidirectional track still has an approaching train");
+		assertEquals(SignalNetwork.NO_ROUTE_COLOR, routed.routeColor);
+		assertEquals(SignalBlocks.CLEAR, routed.distance);
+		assertEquals(routed.distance, routed.redstoneDistance);
+		assertFalse(network.sampleFaceWithRoute(NEXT, west, all, true).hasTrainPath);
+		assertFalse(network.sampleFaceWithRoute(NEXT, east, new IntAVLTreeSet(new int[]{1}), true).hasTrainPath);
+		assertTrue(network.sampleFaceWithRoute(NEXT, east, all, true, NEXT.offset(16, 0, 0), Collections.emptyMap()).hasTrainPath,
+				"A missing junction label does not cancel the local train path");
+
+		train.moveTo(36, simulator);
+		assertTrue(indexTrain(simulator, train, NEXT, east).sampleFaceWithRoute(NEXT, east, all, true).hasTrainPath);
+		train.moveTo(41, simulator);
+		assertFalse(indexTrain(simulator, train, NEXT, east).sampleFaceWithRoute(NEXT, east, all, true).hasTrainPath);
+	}
+
+	@Test
 	void diagnosticReasonsDescribeTheOrdinaryRouteDecision(@TempDir Path save) {
 		final TestSimulator simulator = new TestSimulator(save);
 		final int blue = SignalProfiles.DYE_COLORS[11], pink = SignalProfiles.DYE_COLORS[6], orange = SignalProfiles.DYE_COLORS[1];
@@ -354,6 +384,8 @@ class SignalNetworkTest {
 					NEXT, Collections.singletonMap(outgoingEnd, 123)).routeColor);
 			train.moveTo(24, simulator);
 			final SignalNetwork atPlatform = indexTrain(simulator, train, NEXT, direction.angleDegrees);
+			assertFalse(atPlatform.sampleFaceWithRoute(NEXT, direction.angleDegrees, new IntAVLTreeSet(), false).hasTrainPath,
+					"A future leg must not clear the face across a stop or reversal");
 			assertEquals(SignalNetwork.NO_ROUTE_COLOR, atPlatform.sampleFaceWithRoute(NEXT, direction.angleDegrees, new IntAVLTreeSet(), false,
 					NEXT, Collections.singletonMap(outgoingEnd, 123)).routeColor, "An approach across a stop or reversal belongs to the next leg");
 		}
@@ -389,6 +421,7 @@ class SignalNetworkTest {
 			assertEquals(SignalNetwork.NO_ROUTE_COLOR, network.sampleFaceWithRoute(POST, Angle.W.angleDegrees, all, false).routeColor);
 			simulator.addTrain(POST, NEXT, train.getId() + 1);
 			final SignalNetwork.FaceSample stopped = network.sampleFaceWithRoute(POST, forward, all, true);
+			assertTrue(stopped.hasTrainPath);
 			assertEquals(0, stopped.distance);
 			assertEquals(colours[i], stopped.routeColor, "A routed Stop can have its own appearance");
 			train.moveTo(19, simulator);

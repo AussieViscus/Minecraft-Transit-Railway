@@ -21,6 +21,27 @@ class SignalLightDisplayTest {
 	private SignalLightDisplay display;
 
 	@Test
+	void waitingForAPathUsesDoubleRedAndLeavesCustomStopsAndIndicatorsIntact() {
+		final int blue = SignalProfiles.DYE_COLORS[11];
+		final int[] colors = Layout.VR_INDICATOR.defaults.toArray();
+		colors[0] = YELLOW;
+		final SignalAppearance custom = Layout.VR_INDICATOR.fromArray(colors).withDisplays(State.STOP, "A", "40");
+		final SignalProfiles profiles = new SignalProfiles(custom);
+		profiles.set(blue, custom.withDisplays(State.STOP, "B", "60"));
+		for (int route : new int[]{SignalProfiles.DEFAULT_ROUTE, blue}) {
+			display = new SignalLightDisplay(profiles.forDisplay(route, true), STOP);
+			assertEquals(RED, display.getColor(0));
+			assertEquals(RED, display.getColor(1));
+			assertEquals("", display.getLeftDisplay());
+			assertEquals("", display.getRightDisplay());
+			display = new SignalLightDisplay(profiles.forDisplay(route, false), STOP);
+			assertEquals(YELLOW, display.getColor(0));
+			assertEquals(route == blue ? "B" : "A", display.getLeftDisplay());
+			assertEquals(route == blue ? "60" : "40", display.getRightDisplay());
+		}
+	}
+
+	@Test
 	void cbtcBlanksEveryHeadAndIndicatorWithoutFreezingUnderlyingTransitions() {
 		appearance = Layout.VR_INDICATOR.defaults.withDisplays(State.PROCEED, "A", "80").withDisplays(State.STOP, "B", "0");
 		display = new SignalLightDisplay(appearance, PROCEED);

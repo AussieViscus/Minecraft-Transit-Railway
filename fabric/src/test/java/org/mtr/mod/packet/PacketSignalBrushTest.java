@@ -118,6 +118,24 @@ class PacketSignalBrushTest {
 	}
 
 	@Test
+	void idleStopIsAnIndependentFaceSettingAndRespectsStaleEditChecks() {
+		final IntAVLTreeSet blue = new IntAVLTreeSet(new int[]{BLUE});
+		final int base = PacketUpdateSignalConfig.settings(false, true, blue);
+		final int idleStop = PacketUpdateSignalConfig.settings(false, true, blue, true);
+		assertNotEquals(base, idleStop);
+		assertEquals(base, PacketUpdateSignalConfig.settings(false, true, blue, false));
+		for (boolean back : new boolean[]{false, true}) {
+			final PacketUpdateSignalConfig edit = new PacketUpdateSignalConfig(POST, back, DIMENSION, 11, base, idleStop);
+			roundTrip(edit, PacketUpdateSignalConfig::new);
+			assertTrue(edit.matches(DIMENSION, 11, base));
+			assertFalse(edit.matches(DIMENSION, 11, idleStop));
+			assertEquals(blue, edit.colors());
+			assertFalse(new PacketUpdateSignalConfig(POST, back, DIMENSION, 11, base,
+					PacketUpdateSignalConfig.settings(true, true, blue, true)).matches(DIMENSION, 11, base));
+		}
+	}
+
+	@Test
 	void profileEditsRequireTheSameBlockAndOriginalOverrideIncludingInheritance() {
 		final SignalProfiles profiles = new SignalProfiles(OVERRIDE.layout.defaults);
 		final PacketUpdateSignalAppearance packet = PacketUpdateSignalAppearance.edit(POST, true, RED, profiles, OVERRIDE, 42);

@@ -77,17 +77,19 @@ public final class SignalNetwork {
 	}
 
 	public static final class FaceSample {
-		public static final FaceSample STOP = new FaceSample(0, 0, NO_ROUTE_COLOR);
-		private static final FaceSample CLEAR = new FaceSample(SignalBlocks.CLEAR, SignalBlocks.CLEAR, NO_ROUTE_COLOR);
+		public static final FaceSample STOP = new FaceSample(0, 0, NO_ROUTE_COLOR, false);
+		private static final FaceSample CLEAR = new FaceSample(SignalBlocks.CLEAR, SignalBlocks.CLEAR, NO_ROUTE_COLOR, false);
 
 		public final int distance;
 		public final int redstoneDistance;
 		public final int routeColor;
+		public final boolean hasTrainPath;
 
-		private FaceSample(int distance, int redstoneDistance, int routeColor) {
+		private FaceSample(int distance, int redstoneDistance, int routeColor, boolean hasTrainPath) {
 			this.distance = distance;
 			this.redstoneDistance = redstoneDistance;
 			this.routeColor = routeColor;
+			this.hasTrainPath = hasTrainPath;
 		}
 	}
 
@@ -310,6 +312,7 @@ public final class SignalNetwork {
 		final Map<Position, Approach> passedAtNode = recentPassages.getOrDefault(node, Collections.emptyMap());
 		Approach nearest = null;
 		Approach passing = null;
+		boolean hasTrainPath = false;
 		int headIndex = -1;
 		for (Map.Entry<Position, Rail> edge : rails.entrySet()) {
 			final Approach ahead = atNode.get(edge.getKey());
@@ -317,6 +320,8 @@ public final class SignalNetwork {
 			if (ahead == null && behind == null) continue;
 			final Rail rail = edge.getValue();
 			if (rail.getSpeedLimitMetersPerMillisecond(node) <= 0 || !matches(rail, node, angle, filter)) continue;
+			// A train can have an explicit path even on an unpainted rail or an unlabelled junction.
+			if (ahead != null && ahead.hasCurrentPath) hasTrainPath = true;
 			if (ahead != null && ahead.closerThan(nearest)) nearest = ahead;
 			// An approach can cross the node between refreshes of the shared index.
 			Approach candidate = ahead;
@@ -349,7 +354,7 @@ public final class SignalNetwork {
 			if (linked == null) trace.reason = Reason.MISSING_JUNCTION;
 			else if (approach != null && arrivalHeading(linked, junction, approach) == null) trace.reason = Reason.MISSING_APPROACH;
 		}
-		return new FaceSample(display, includeRedstone ? ordinary : display, routeColor);
+		return new FaceSample(display, includeRedstone ? ordinary : display, routeColor, hasTrainPath || passing != null);
 	}
 
 	/** The first traversal of the configured junction on this train's current leg determines the displayed route. */
@@ -553,15 +558,22 @@ public final class SignalNetwork {
 		final int current = Math.max(0, Utilities.getIndexFromConditionalList(path, progress));
 		int first = current;
 		while (first > 0 && path.get(first - 1).getStartDistance() > progress - PASSAGE_DISTANCE) first--;
+		boolean onCurrentLeg = true;
 		for (int index = first; index < path.size(); index++) {
 			final PathData part = path.get(index);
+			if (index > current && !continuesLeg(path.get(index - 1), part)) onCurrentLeg = false;
 			final double distance = part.getStartDistance() - progress;
 			if (distance > -PASSAGE_DISTANCE) {
 				final Position from = startOf(part);
 				final Position to = endOf(part);
 				final Map<Position, Approach> atNode = (distance >= 0 ? approaches : recentPassages).computeIfAbsent(from, ignored -> new HashMap<>());
 				final Approach approach = new Approach(vehicle, index, Math.abs(distance));
-				if (approach.closerThan(atNode.get(to))) atNode.put(to, approach);
+				final Approach previous = atNode.get(to);
+				// Keep the ordinary nearest-train decision intact. Any train on its current leg
+				// can request the visual indication for this directed rail.
+				final Approach nearest = approach.closerThan(previous) ? approach : previous;
+				nearest.hasCurrentPath = onCurrentLeg || previous != null && previous.hasCurrentPath;
+				atNode.put(to, nearest);
 			}
 			if (index > current && part.getDwellTime() > 0) break;
 		}
@@ -571,6 +583,7 @@ public final class SignalNetwork {
 		final Vehicle vehicle;
 		final int index;
 		final double distance;
+		boolean hasCurrentPath;
 
 		Approach(Vehicle vehicle, int index, double distance) {
 			this.vehicle = vehicle;

@@ -8,13 +8,14 @@ import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockSignalBase;
+import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.data.SignalPaths;
 import org.mtr.mod.data.SignalProfiles;
 
 public final class PacketUpdateSignalConfig extends PacketHandler {
 
 	// Fixed-width dye mask and mutually exclusive redstone flags. Zero dyes means all.
-	private static final int ACCEPT = 1 << 16, OUTPUT = 1 << 17;
+	private static final int ACCEPT = 1 << 16, OUTPUT = 1 << 17, STOP_WITHOUT_PATH = 1 << 18;
 	private final BlockPos blockPos;
 	private final boolean back;
 	private final String dimension;
@@ -45,7 +46,11 @@ public final class PacketUpdateSignalConfig extends PacketHandler {
 	}
 
 	public static int settings(boolean accept, boolean output, IntAVLTreeSet colors) {
-		int result = (accept ? ACCEPT : 0) | (output ? OUTPUT : 0);
+		return settings(accept, output, colors, false);
+	}
+
+	public static int settings(boolean accept, boolean output, IntAVLTreeSet colors, boolean stopWithoutPath) {
+		int result = (accept ? ACCEPT : 0) | (output ? OUTPUT : 0) | (stopWithoutPath ? STOP_WITHOUT_PATH : 0);
 		for (int color : colors) {
 			final int bit = SignalPaths.bit(color);
 			if (bit == 0) return -1;
@@ -56,7 +61,8 @@ public final class PacketUpdateSignalConfig extends PacketHandler {
 
 	boolean matches(String currentDimension, long currentToken, int current) {
 		return token != 0 && token == currentToken && dimension.equals(currentDimension) && expected == current &&
-				current >= 0 && updated >= 0 && updated < (ACCEPT | OUTPUT);
+				current >= 0 && (updated & ~(SignalPaths.ALL | ACCEPT | OUTPUT | STOP_WITHOUT_PATH)) == 0 &&
+				(updated & (ACCEPT | OUTPUT)) != (ACCEPT | OUTPUT);
 	}
 
 	IntAVLTreeSet colors() {
@@ -70,11 +76,14 @@ public final class PacketUpdateSignalConfig extends PacketHandler {
 		final World world = player.getEntityWorld();
 		final BlockSignalBase.BlockEntityBase signal = PacketLinkSignalJunction.editingPost(player, world, blockPos, back);
 		if (signal == null) return;
-		final int current = settings(signal.getAcceptRedstone(), signal.getOutputRedstone(), signal.getSignalColors(back));
-		if (matches(Init.getWorldId(world), signal.getEditToken(), current)) {
-			signal.setData((updated & ACCEPT) != 0, (updated & OUTPUT) != 0, colors(), back);
-		} else {
+		final ConfigurableSignalEntity light = signal instanceof ConfigurableSignalEntity ? (ConfigurableSignalEntity) signal : null;
+		final int current = settings(signal.getAcceptRedstone(), signal.getOutputRedstone(), signal.getSignalColors(back), light != null && light.getStopWithoutPath(back));
+		if (!matches(Init.getWorldId(world), signal.getEditToken(), current)) {
 			player.sendMessage(new Text(TextHelper.translatable("gui.mtr.signal_brush_stale").data), true);
+		} else if (light != null) {
+			light.setData((updated & ACCEPT) != 0, (updated & OUTPUT) != 0, colors(), back, (updated & STOP_WITHOUT_PATH) != 0);
+		} else if ((updated & STOP_WITHOUT_PATH) == 0) {
+			signal.setData((updated & ACCEPT) != 0, (updated & OUTPUT) != 0, colors(), back);
 		}
 	}
 }

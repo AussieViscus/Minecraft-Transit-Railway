@@ -17,6 +17,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /** A read-only inspector. The signal's ordinary ten-tick sample also answers this screen's request. */
 public final class SignalDiagnosticsScreen extends MTRScreenBase implements IGui {
@@ -36,6 +37,7 @@ public final class SignalDiagnosticsScreen extends MTRScreenBase implements IGui
 	private String dimension;
 	private ConfigurableSignalEntity signal;
 	private SignalRouteSource source;
+	@Nullable private BlockPos localNode;
 	private long pending, token;
 	@Nullable private Response sample;
 
@@ -112,7 +114,9 @@ public final class SignalDiagnosticsScreen extends MTRScreenBase implements IGui
 			token = current.getEditToken();
 			dimension = Init.getWorldId(new World(client.getWorldMapped().data));
 		}
-		if (!current.getRouteSource(back).equals(source) || sample != null && !configurationMatches(sample)) {
+		final BlockPos node = current.getRenderNode(new World(client.getWorldMapped().data), back);
+		if (!Objects.equals(localNode, node) || !current.getRouteSource(back).equals(source) || sample != null && !configurationMatches(sample)) {
+			localNode = node;
 			source = current.getRouteSource(back);
 			sample = null;
 			pending = 0;
@@ -205,15 +209,16 @@ public final class SignalDiagnosticsScreen extends MTRScreenBase implements IGui
 			return;
 		}
 		final SignalLightDisplay visible = signal.getLightDisplay(back);
-		final SignalAppearance.State state = visible.isHeldAtStop() ? SignalAppearance.State.STOP : SignalAppearance.State.forDistance(sample.distance);
+		final boolean waiting = signal.isWaitingForPath(back);
+		final SignalAppearance.State state = waiting || visible.isHeldAtStop() ? SignalAppearance.State.STOP : SignalAppearance.State.forDistance(sample.distance);
 		final String redstone = sample.redstone < 0 ? text("off").getString() : SignalAppearanceScreen.stateName(SignalAppearance.State.forDistance(sample.redstone)).getString();
 		final String displayed = visible.isExtinguished() ? text("cbtc_dark").getString() : SignalAppearanceScreen.stateName(state).getString();
 		line(graphics, text("state", displayed, redstone), 16, SKY);
 		final SignalProfiles profiles = signal.getProfiles(back);
-		final SignalAppearance appearance = profiles.get(sample.route);
-		line(graphics, profiles.hasOverride(sample.route) ? text("custom", SignalPathText.dyes(SignalPaths.bit(sample.route))) : TextHelper.translatable("gui.mtr.signal_face_default"), 30, ARGB_WHITE);
+		final SignalAppearance appearance = profiles.forDisplay(sample.route, waiting);
+		line(graphics, waiting ? text("waiting_path") : profiles.hasOverride(sample.route) ? text("custom", SignalPathText.dyes(SignalPaths.bit(sample.route))) : TextHelper.translatable("gui.mtr.signal_face_default"), 30, ARGB_WHITE);
 		lamps(graphics, appearance, state, null, 44);
-		if (sample.node != null) lamps(graphics, appearance, state, visible, 57);
+		if (sample.node != null || waiting) lamps(graphics, appearance, state, visible, 57);
 		final boolean resolved = sample.reason == SignalNetwork.Reason.RESOLVED;
 		line(graphics, text("reason_" + sample.reason.name().toLowerCase(Locale.ROOT)), 71, resolved ? ARGB_LIGHT_GRAY : GOLD);
 		if (!expanded) return;

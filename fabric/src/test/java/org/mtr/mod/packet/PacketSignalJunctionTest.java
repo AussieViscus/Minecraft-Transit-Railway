@@ -5,10 +5,12 @@ import io.netty.buffer.Unpooled;
 import org.junit.jupiter.api.Test;
 import org.mtr.core.data.Position;
 import org.mtr.mapping.holder.BlockPos;
+import org.mtr.mapping.holder.CompoundTag;
 import org.mtr.mapping.registry.PacketHandler;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.data.SignalProfiles;
+import org.mtr.mod.data.SignalNodeConnection;
 
 import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalPaths;
@@ -21,6 +23,45 @@ class PacketSignalJunctionTest {
 
 	private static final String DIMENSION = "minecraft:overworld";
 	private static final BlockPos JUNCTION = new BlockPos(-12, 70, 34);
+
+	@Test
+	void physicalNodeSelectionDoesNotRequireAnApproachOrRenameFields() {
+		assertRequest(PacketSignalJunction.selectNode(DIMENSION, JUNCTION), 5, buffer -> {});
+	}
+
+	@Test
+	void connectingChecksTheBrushPostFaceStateAndRangeButClearingNeedsNoSelection() {
+		final BlockPos signal = new BlockPos(12, 20, 16);
+		final BlockPos node = BlockPos.fromLong(0);
+		final CompoundTag brush = new CompoundTag();
+		SignalNodeConnection.select(brush, DIMENSION, node);
+		for (boolean back : new boolean[]{false, true}) {
+			final PacketSetSignalNode connect = new PacketSetSignalNode(signal, back, DIMENSION, 42, null, node);
+			final PacketSetSignalNode clear = new PacketSetSignalNode(signal, back, DIMENSION, 42, node, null);
+			for (PacketSetSignalNode edit : new PacketSetSignalNode[]{connect, clear}) {
+				assertRoundTrip(edit, PacketSetSignalNode::new, buffer -> {
+					buffer.writeLong(signal.asLong());
+					buffer.writeBoolean(back);
+					buffer.writeString(DIMENSION);
+					buffer.writeLong(42);
+					buffer.writeBoolean(edit == clear);
+					if (edit == clear) buffer.writeLong(0);
+					buffer.writeBoolean(edit == connect);
+					if (edit == connect) buffer.writeLong(0);
+				});
+			}
+			assertTrue(connect.matches(DIMENSION, 42, null, brush));
+			assertFalse(connect.matches(DIMENSION, 43, null, brush));
+			assertFalse(connect.matches("other", 42, null, brush));
+			assertFalse(connect.matches(DIMENSION, 42, null, null));
+			assertFalse(connect.matches(DIMENSION, 42, node.up(), brush));
+			assertTrue(clear.matches(DIMENSION, 42, node, null));
+			assertFalse(clear.matches(DIMENSION, 42, node.up(), null));
+			assertFalse(new PacketSetSignalNode(signal.up(), back, DIMENSION, 42, null, node).matches(DIMENSION, 42, null, brush));
+			assertFalse(new PacketSetSignalNode(JUNCTION, back, DIMENSION, 42, null, node).matches(DIMENSION, 42, null, brush));
+			assertFalse(new PacketSetSignalNode(signal, back, DIMENSION, 42, null, node.up()).matches(DIMENSION, 42, null, brush));
+		}
+	}
 
 	@Test
 	void copyIncludesTheIncomingEndpointEvenAtTheOrigin() {

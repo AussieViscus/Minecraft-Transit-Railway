@@ -59,7 +59,7 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 	@Nullable
 	private Position selected;
 	@Nullable
-	private BlockPos brushJunction, brushApproach;
+	private BlockPos brushJunction, brushApproach, localNode;
 
 	SignalRouteScreen(SignalColorScreen parent, BlockPos pos, boolean back, SignalProfiles profiles, MutableText faceLabel) {
 		super(parent);
@@ -174,12 +174,15 @@ public final class SignalRouteScreen extends MTRScreenBase implements IGui {
 		}
 		brushApproach = SignalJunctions.rememberedApproach(brush, currentWorld);
 		final SignalRouteSource current = signal.getRouteSource(back);
+		final BlockPos node = current.junction == null ? signal.getRenderNode(currentWorld, back) : null;
+		final boolean nodeChanged = !Objects.equals(localNode, node);
 		final int mask = SignalPaths.mask(signal.getSignalColors(back));
-		if (opening || !current.equals(observed) || filter != mask) {
+		if (opening || nodeChanged || !current.equals(observed) || filter != mask) {
 			observed = current;
+			localNode = node;
 			filter = mask;
 			// A change of connector choice on the same junction should keep the selected exit.
-			if (!Objects.equals(current.junction, source.junction) || !Objects.equals(current.approach, source.approach) || current.manual != source.manual) {
+			if (nodeChanged || !Objects.equals(current.junction, source.junction) || !Objects.equals(current.approach, source.approach) || current.manual != source.manual) {
 				paths = null;
 				names = SignalPathNames.EMPTY;
 				notice = null;

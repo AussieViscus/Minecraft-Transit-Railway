@@ -16,6 +16,7 @@ import org.mtr.mod.InitClient;
 import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.BlockVictorianSignal;
 import org.mtr.mod.block.BlockVictorianSignalExtension;
+import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.block.IBlock;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
@@ -75,12 +76,16 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 		for (int i = 0; i < nodes.length; i++) {
 			final float newAngle = angle + i * 180;
 			final AspectState aspectState = nodes[i] == null ? null : getAspectAtNode(nodes[i], newAngle + 90);
+			final boolean isBackSide = i == 1;
+			// An opted-in light can still show Stop without a track. Never drive redstone from that indication.
+			if (aspectState == null && (!(entity instanceof ConfigurableSignalEntity) || !((ConfigurableSignalEntity) entity).isWaitingForPath(isBackSide))) continue;
+			final StoredMatrixTransformations storedMatrixTransformationsNew = storedMatrixTransformations.copy();
+			storedMatrixTransformationsNew.add(graphicsHolderNew -> graphicsHolderNew.rotateYDegrees(-newAngle));
 
-			if (aspectState != null) {
-				final boolean isBackSide = i == 1;
+			if (aspectState == null) {
+				render(storedMatrixTransformationsNew, entity, tickDelta, 1, isBackSide);
+			} else {
 				final IntAVLTreeSet filterColors = entity.getSignalColors(isBackSide);
-				final StoredMatrixTransformations storedMatrixTransformationsNew = storedMatrixTransformations.copy();
-				storedMatrixTransformationsNew.add(graphicsHolderNew -> graphicsHolderNew.rotateYDegrees(-newAngle));
 
 				if (RenderRails.isHoldingRailRelated(clientPlayerEntity)) {
 					final float xStart = -0.015625F * aspectState.detectedColors.size();
@@ -165,7 +170,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 		return getAspectAtNode(startPos, angle);
 	}
 
-	static AspectState getAspectAtNode(BlockPos startPos, float angle) {
+	public static AspectState getAspectAtNode(BlockPos startPos, float angle) {
 		final MinecraftClientData minecraftClientData = MinecraftClientData.getInstance();
 		final IntArrayList detectedColors = new IntArrayList();
 		final IntAVLTreeSet occupiedColors = new IntAVLTreeSet();

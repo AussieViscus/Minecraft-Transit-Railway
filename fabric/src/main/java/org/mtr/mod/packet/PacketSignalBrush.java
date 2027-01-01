@@ -157,7 +157,7 @@ public final class PacketSignalBrush extends PacketHandler {
 		final float angle = angle(world);
 		final Position junction = source.junction == null ? null : Init.blockPosToPosition(source.junction);
 		final Position approach = source.approach == null ? null : Init.blockPosToPosition(source.approach);
-		final Position node = junction == null ? ConfigurableSignalEntity.node(world, pos, angle) : null;
+		final Position node = junction == null ? signal.node(world, back, angle) : null;
 		final IntAVLTreeSet filter = new IntAVLTreeSet(signal.getSignalColors(back));
 		final long generation = paste == null ? 0 : signal.beginRouteJunctionEdit(back);
 		// Read the simulator graph even for very distant links. No remote world or chunk access.
@@ -168,7 +168,7 @@ public final class PacketSignalBrush extends PacketHandler {
 				final ConfigurableSignalEntity target = PacketLinkSignalJunction.editingSignal(player, world, pos, back);
 				final ItemStack current = target == signal ? held(player, world, signal) : null;
 				if (current == null || brush.data != current.data || paste != null && !signal.isCurrentRouteJunctionEdit(back, generation) ||
-						junction == null && (angle != angle(world) || !Objects.equals(node, ConfigurableSignalEntity.node(world, pos, angle)))) {
+						junction == null && (angle != angle(world) || !Objects.equals(node, signal.node(world, back, angle)))) {
 					reply(player, Result.STALE);
 				} else if (paste == null) {
 					SignalBrush.copyFace(current.getOrCreateTag(), signal.getProfiles(back), SignalBrush.relevant(source, paths, filter), dimension, node);

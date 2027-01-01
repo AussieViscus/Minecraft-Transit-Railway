@@ -6,6 +6,12 @@ This guide groups the changes on `devbranch_gpt_AspectJunctionUplift` by feature
 
 ## Signals and junctions
 
+**Choose a rail node for a signal.** Right-click a train rail node with the brush and choose **Select node for signals**. Then brush the signal face and choose **Connect to brush node**. Check the coordinates above the buttons. You can place the signal between nodes or beside a parallel track. It will monitor the selected node even if another is closer.
+
+The signal block can be up to 20 blocks from the node horizontally and up to 20 blocks above or below it. These limits apply independently, including on gantries. The signal still uses its facing and local track filter. If the node is removed, the signal stays disconnected until the node returns or you choose **Use automatic detection**. You can keep a separate linked junction for route colours.
+
+**Show Stop without a train path (visual only).** Enable this in the signal's brush menu to show double red on a Victorian signal while no train is routed through it in the protected direction. On bidirectional track, you can enable it on just the signal facing the less common direction. A matching approach or passing train restores the configured aspects, even on track without a route colour. Train reservations, braking and redstone keep their normal behaviour. The option starts off.
+
 **Route-specific aspects** (Stage 1, `a3444252`). Each face can use local track colours or a linked junction. The face default covers unrecognised paths. A path can override four states independently — Stop, next block at Stop, two blocks ahead at Stop and Proceed.
 
 For a passing loop, put Blue on the approach, Pink and Orange on the main, and Red and Orange on the loop. Orange protects both exits. Pink and Red select the appearance.

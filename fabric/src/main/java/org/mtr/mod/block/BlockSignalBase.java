@@ -14,6 +14,7 @@ import org.mtr.mapping.tool.HolderBase;
 import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.client.RailNodeChunk;
+import org.mtr.mod.data.SignalNodeConnection;
 import org.mtr.mod.packet.PacketBlockRails;
 import org.mtr.mod.packet.PacketOpenSignalScreen;
 import org.mtr.mod.packet.PacketTurnOnBlockEntity;
@@ -23,6 +24,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 public abstract class BlockSignalBase extends BlockExtension implements DirectionHelper, BlockWithEntity {
@@ -144,6 +146,12 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 
 	@Nullable
 	public static BlockPos getNodePos(World world, BlockPos pos, Direction facing) {
+		final BlockEntity entity = world.getBlockEntity(pos);
+		if (entity != null && entity.data instanceof BlockEntityBase) {
+			final BlockEntityBase signal = (BlockEntityBase) entity.data;
+			final boolean back = signal.isDoubleSided && facing == Direction.fromRotation(signal.angle(world) + 270);
+			return signal.resolveNode(world, back, facing);
+		}
 		return findNode(world, BlockOverheadSection.signalOrigin(world, pos), facing);
 	}
 
@@ -171,6 +179,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		private boolean outputRedstone;
 		public final boolean isDoubleSided;
 
+		@Nullable private BlockPos frontNode, backNode;
 		private BlockPos[] renderNodes;
 		private Object[] nodeChunkRevisions;
 		private float nodeSearchAngle = Float.NaN;
@@ -195,6 +204,37 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		public long getEditToken() {
 			final World world = getWorld2();
 			return world != null && world.isClient() ? syncedEditToken : editToken;
+		}
+
+		@Nullable
+		public BlockPos getNodeOverride(boolean back) {
+			return back ? backNode : frontNode;
+		}
+
+		public void setNodeOverride(boolean back, @Nullable BlockPos node) {
+			if (back && !isDoubleSided || Objects.equals(node, getNodeOverride(back)) || node != null && !SignalNodeConnection.inRange(getPos2(), node)) return;
+			if (back) backNode = node;
+			else frontNode = node;
+			nodeSearchAngle = Float.NaN;
+			onNodeChanged(back);
+			markDirty2();
+		}
+
+		protected void onNodeChanged(boolean back) {
+			if (back) lastOccupiedTime2 = 0;
+			else lastOccupiedTime1 = 0;
+		}
+
+		/** A missing or unloaded override stays disconnected until that exact node returns. */
+		@Nullable
+		public BlockPos resolveNode(World world, boolean back, Direction facing) {
+			final BlockPos override = getNodeOverride(back);
+			return override == null ? findNode(world, BlockOverheadSection.signalOrigin(world, getPos2()), facing) : fixedNode(world, override);
+		}
+
+		@Nullable
+		private static BlockPos fixedNode(World world, BlockPos override) {
+			return SignalNodeConnection.available(world, override) ? override : null;
 		}
 
 		/** Share a single survey lookup between the housing, lights, support
@@ -225,6 +265,11 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 			return distance * distance;
 		}
 
+		@Nullable
+		public BlockPos getRenderNode(World world, boolean back) {
+			return getRenderNodes(world, angle(world))[back ? 1 : 0];
+		}
+
 		/** Client render-thread lookup. Each face can have a cached null (no node). */
 		public BlockPos[] getRenderNodes(World world, float angle) {
 			final BlockPos pos = getPos2();
@@ -234,6 +279,11 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 				renderNodes = new BlockPos[isDoubleSided ? 2 : 1];
 				nodeChunkRevisions = new Object[(maxChunkX - minChunkX + 1) * (maxChunkZ - minChunkZ + 1)];
 			}
+
+			// Exact targets may lie outside every chunk covered by the automatic cache.
+			if (frontNode != null) renderNodes[0] = fixedNode(world, frontNode);
+			if (backNode != null) renderNodes[1] = fixedNode(world, backNode);
+			if (frontNode != null && (!isDoubleSided || backNode != null)) return renderNodes;
 
 			boolean changed = angle != nodeSearchAngle;
 			// Adding or removing a portal need not change any rail node. Check
@@ -262,6 +312,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 			if (changed) {
 				nodeSearchAngle = angle;
 				for (int face = 0; face < renderNodes.length; face++) {
+					if (getNodeOverride(face == 1) != null) continue;
 					renderNodes[face] = findNode(world, pos.up(nodeSearchY - pos.getY()), Direction.fromRotation(angle + face * 180 + 90));
 				}
 			}
@@ -271,6 +322,11 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		@Override
 		public void readCompoundTag(CompoundTag compoundTag) {
 			syncedEditToken = compoundTag.getLong(KEY_EDIT_TOKEN);
+			final BlockPos front = SignalNodeConnection.read(compoundTag, false, getPos2());
+			final BlockPos back = isDoubleSided ? SignalNodeConnection.read(compoundTag, true, getPos2()) : null;
+			if (!Objects.equals(frontNode, front) || !Objects.equals(backNode, back)) nodeSearchAngle = Float.NaN;
+			frontNode = front;
+			backNode = back;
 			acceptRedstone = compoundTag.getBoolean(KEY_ACCEPT_REDSTONE);
 			outputRedstone = compoundTag.getBoolean(KEY_OUTPUT_REDSTONE);
 			signalColors1.clear();
@@ -287,6 +343,8 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		@Override
 		public void writeCompoundTag(CompoundTag compoundTag) {
 			compoundTag.putLong(KEY_EDIT_TOKEN, getEditToken());
+			SignalNodeConnection.write(compoundTag, false, frontNode);
+			SignalNodeConnection.write(compoundTag, true, backNode);
 			compoundTag.putBoolean(KEY_ACCEPT_REDSTONE, acceptRedstone);
 			compoundTag.putBoolean(KEY_OUTPUT_REDSTONE, outputRedstone);
 			compoundTag.putIntArray(KEY_SIGNAL_COLORS_1, new ArrayList<>(signalColors1));

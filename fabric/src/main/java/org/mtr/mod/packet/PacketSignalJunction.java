@@ -1,16 +1,15 @@
 package org.mtr.mod.packet;
 
 import org.mtr.core.data.Position;
-import org.mtr.core.data.TransportMode;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.mapping.holder.*;
 import org.mtr.mapping.registry.PacketHandler;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Init;
-import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.data.SignalJunctions;
 import org.mtr.mod.data.SignalNetwork;
+import org.mtr.mod.data.SignalNodeConnection;
 import org.mtr.mod.data.SignalPaths;
 import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalProfiles;
@@ -22,7 +21,7 @@ import java.util.Map;
 
 public final class PacketSignalJunction extends PacketHandler {
 
-	private static final int READ = 0, SET = 1, COPY = 2, RENAME_NODE = 3, RENAME_EXIT = 4;
+	private static final int READ = 0, SET = 1, COPY = 2, RENAME_NODE = 3, RENAME_EXIT = 4, SELECT_NODE = 5;
 	private static long nextRequestId;
 	private final String dimension;
 	private final String expectedName, newName;
@@ -57,6 +56,10 @@ public final class PacketSignalJunction extends PacketHandler {
 		return new PacketSignalJunction(dimension, junction, COPY, approach, -1, -1);
 	}
 
+	public static PacketSignalJunction selectNode(String dimension, BlockPos node) {
+		return new PacketSignalJunction(dimension, node, SELECT_NODE, null, -1, -1);
+	}
+
 	public static PacketSignalJunction set(String dimension, BlockPos junction, Position exit, int expectedColor, int newColor) {
 		return new PacketSignalJunction(dimension, junction, SET, exit, expectedColor, newColor);
 	}
@@ -73,8 +76,12 @@ public final class PacketSignalJunction extends PacketHandler {
 		endpoint = operation == SET || operation == COPY || operation == RENAME_EXIT ? Init.blockPosToPosition(BlockPos.fromLong(buffer.readLong())) : null;
 		expectedColor = operation == SET ? buffer.readInt() : -1;
 		newColor = operation == SET ? buffer.readInt() : -1;
-		expectedName = operation >= RENAME_NODE ? buffer.readString() : "";
-		newName = operation >= RENAME_NODE ? buffer.readString() : "";
+		expectedName = isRename() ? buffer.readString() : "";
+		newName = isRename() ? buffer.readString() : "";
+	}
+
+	private boolean isRename() {
+		return operation == RENAME_NODE || operation == RENAME_EXIT;
 	}
 
 	@Override
@@ -87,7 +94,7 @@ public final class PacketSignalJunction extends PacketHandler {
 		if (operation == SET) {
 			buffer.writeInt(expectedColor);
 			buffer.writeInt(newColor);
-		} else if (operation >= RENAME_NODE) {
+		} else if (isRename()) {
 			buffer.writeString(expectedName);
 			buffer.writeString(newName);
 		}
@@ -96,9 +103,15 @@ public final class PacketSignalJunction extends PacketHandler {
 	@Override
 	public void runServer(MinecraftServer server, ServerPlayerEntity player) {
 		final World world = player.getEntityWorld();
-		if (operation < READ || operation > RENAME_EXIT || !dimension.equals(Init.getWorldId(world)) ||
+		if (operation < READ || operation > SELECT_NODE || !dimension.equals(Init.getWorldId(world)) ||
 				!SignalProfiles.isRouteColor(expectedColor) || !SignalProfiles.isRouteColor(newColor)) return;
 		final ItemStack brush = editingBrush(player, world, junction);
+		if (operation == SELECT_NODE) {
+			// A physical connection needs no incoming approach or junction exits.
+			if (brush != null) SignalNodeConnection.select(brush.getOrCreateTag(), dimension, junction);
+			reply(player, SignalPaths.MISSING, SignalPathNames.EMPTY, brush != null, brush == null);
+			return;
+		}
 		final SignalNetwork network = Init.getSignalNetwork(world);
 		if (brush == null || network == null) {
 			reply(player, SignalPaths.MISSING, SignalPathNames.EMPTY, false, true);
@@ -136,7 +149,7 @@ public final class PacketSignalJunction extends PacketHandler {
 						state.setExit(junction, endpoint, newColor);
 						exits.put(endpoint, newColor);
 					}
-				} else if (operation >= RENAME_NODE) {
+				} else if (isRename()) {
 					accepted = state.rename(junction, endpoint, expectedName, newName, endpoint == null || exits.containsKey(endpoint));
 				}
 				reply(player, new SignalPaths(live.colors, exits, live.shared, 0, live.missing),
@@ -147,11 +160,10 @@ public final class PacketSignalJunction extends PacketHandler {
 
 	@Nullable
 	static ItemStack editingBrush(ServerPlayerEntity player, World world, BlockPos junction) {
-		if (player.isSpectator() || player.getEntityWorld().data != world.data || !world.isRegionLoaded(junction, junction) ||
+		if (player.isSpectator() || player.getEntityWorld().data != world.data ||
 				player.getBlockPos().getManhattanDistance(new Vector3i(junction.data)) > 12) return null;
 		final PlayerEntity editor = new PlayerEntity(player.data);
-		final Block block = world.getBlockState(junction).getBlock();
-		return block.data instanceof BlockNode && ((BlockNode) block.data).transportMode == TransportMode.TRAIN && world.canPlayerModifyAt(editor, junction) ?
+		return SignalNodeConnection.available(world, junction) && world.canPlayerModifyAt(editor, junction) ?
 				SignalJunctions.heldBrush(editor) : null;
 	}
 
