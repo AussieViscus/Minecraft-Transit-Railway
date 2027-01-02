@@ -40,8 +40,12 @@ public final class OverheadMesh {
 	}
 
 	public static OverheadMesh structure(OverheadSupport support, boolean detailed, long topMounts, int hanging, Map<Integer, OverheadContact> arms) {
+		return structure(support, detailed, topMounts, 0, hanging, arms);
+	}
+
+	public static OverheadMesh structure(OverheadSupport support, boolean detailed, long topMounts, long bottomMounts, int hanging, Map<Integer, OverheadContact> arms) {
 		final Builder b = new Builder(support, detailed);
-		b.structure(topMounts, hanging, arms);
+		b.structure(topMounts, bottomMounts, hanging, arms);
 		return b.mesh.finish();
 	}
 
@@ -285,7 +289,7 @@ public final class OverheadMesh {
 			mesh.quad(material, b0, b1, b2, b3);
 		}
 
-		private void structure(long topMounts, int hanging, Map<Integer, OverheadContact> arms) {
+		private void structure(long topMounts, long bottomMounts, int hanging, Map<Integer, OverheadContact> arms) {
 			final boolean gantry = support.kind.isGantry();
 			final boolean centre = support.kind == Kind.CENTRE;
 			final double beam = support.beamHeight - grade;
@@ -295,7 +299,7 @@ public final class OverheadMesh {
 			mast(0, top, support.kind == Kind.RIGHT ? 1 : -1, gantry);
 			if (gantry) {
 				mast(support.width(), top, 1, true);
-				portal(beam, topMounts);
+				portal(beam, topMounts, bottomMounts);
 				if (support.kind.isWired()) {
 					suspension(beam, pole);
 					if (support.kind.tracks > 2) suspension(beam, farPole);
@@ -533,7 +537,7 @@ public final class OverheadMesh {
 		/** Warren truss, end haunches, service deck, handrails and suspended
 		 * central headspan. The overhead stays at the same rail datum on
 		 * the original and shorter portals. */
-		private void portal(double y, long topMounts) {
+		private void portal(double y, long topMounts, long bottomMounts) {
 			final double width = support.width();
 			final double x = width / 2;
 			final int bays = Math.max(12, 2 * (int) Math.round(width / 2));
@@ -551,7 +555,7 @@ public final class OverheadMesh {
 			// Recess both outer faces a few millimetres behind the mounting
 			// plates to avoid a coplanar flash at the socket.
 			box(STEEL, x, y + 0.968, 0, width + 0.484, 0.052, 0.83);
-			handrails(y, width, topMounts);
+			mountsAndHandrails(y, width, topMounts, bottomMounts);
 			for (int i = 0; i <= bays; i += 2) {
 				box(WEB, i * step, y + 0.085, 0, 0.116, 0.118, 0.673);
 			}
@@ -572,22 +576,39 @@ public final class OverheadMesh {
 			}
 		}
 
-		private void handrails(double y, double width, long mounted) {
+		private void mountsAndHandrails(double y, double width, long mounted, long suspended) {
 			double start = 0;
-			if (mounted != 0) {
+			if ((mounted | suspended) != 0) {
 				// Keep the lower lamp, including an offset or double-sided head,
 				// clear of both rails. Merge adjacent gaps on the same beam.
 				for (Position cell : support.beamCells()) {
+					if ((suspended & 1) != 0) mountingPlate(cell, false);
 					if ((mounted & 1) != 0) {
+						mountingPlate(cell, true);
 						final double at = (cell.getX() + 0.5 - support.foot.x) * support.dx + (cell.getZ() + 0.5 - support.foot.z) * support.dz;
 						railingRun(y, start, at - 0.84);
 						start = Math.max(start, at + 0.84);
 					}
 					mounted >>>= 1;
-					if (mounted == 0) break;
+					suspended >>>= 1;
+					if ((mounted | suspended) == 0) break;
 				}
 			}
 			railingRun(y, start, width);
+		}
+
+		// Keep plates on the gantry mesh so a separately loaded socket cannot
+		// leave them floating. The signal stem follows the grid even on a diagonal.
+		private void mountingPlate(Position cell, boolean top) {
+			final double x = cell.getX() + 0.5 - origin.x, z = cell.getZ() + 0.5 - origin.z;
+			final double y = cell.getY() - origin.y + (top ? 1 : 0);
+			final double inward = (top ? -1 : 1) / 16.0;
+			plateLayer(x, y + 0.625 * inward, z, 9 / 16.0, 1.25 / 16);
+			plateLayer(x, y + 1.625 * inward, z, 5 / 16.0, 0.75 / 16);
+		}
+
+		private void plateLayer(double x, double y, double z, double width, double height) {
+			bar(BRACKET, new Vector(x, y, z - width / 2), new Vector(x, y, z + width / 2), width, height);
 		}
 
 		private void railingRun(double y, double start, double end) {

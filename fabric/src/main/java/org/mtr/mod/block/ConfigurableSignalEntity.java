@@ -309,8 +309,9 @@ public abstract class ConfigurableSignalEntity extends BlockSignalBase.BlockEnti
 		backRouteColor = routeColors.length == 2 ? routeColors[1] : SignalNetwork.NO_ROUTE_COLOR;
 		// Latch Stop on receipt. Lamp blackouts advance on client ticks so they stay visible for a full tick.
 		for (int face = 0; face < displays.length; face++) {
-			// Switch straight between the standard Stop and the current configured path.
-			if ((changedWaiting & (1 << face)) != 0) displays[face] = null;
+			// A newly routed face keeps its visible Stop lamps so client ticks can
+			// step through the route's aspects. Entering or disabling idle Stop is immediate.
+			if ((changedWaiting & ~trainPaths & (1 << face)) != 0) displays[face] = null;
 			if (displays[face] != null) {
 				displays[face].setCbtc(cbtcForFace(face));
 				if (distanceForFace(face) == 0) displays[face].requestStop();

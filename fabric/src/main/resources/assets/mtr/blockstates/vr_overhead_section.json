@@ -1,25 +1,7 @@
 {
-	"multipart": [
-		{
-			"apply": {
-				"model": "mtr:block/vr_overhead"
-			}
-		},
-		{
-			"when": {
-				"top": "true"
-			},
-			"apply": {
-				"model": "mtr:block/vr_overhead_top"
-			}
-		},
-		{
-			"when": {
-				"bottom": "true"
-			},
-			"apply": {
-				"model": "mtr:block/vr_overhead_bottom"
-			}
+	"variants": {
+		"": {
+			"model": "mtr:block/vr_overhead"
 		}
-	]
+	}
 }

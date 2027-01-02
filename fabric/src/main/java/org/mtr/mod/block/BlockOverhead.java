@@ -13,6 +13,7 @@ import org.mtr.mapping.tool.HolderBase;
 import org.mtr.mod.BlockEntityTypes;
 import org.mtr.mod.Blocks;
 import org.mtr.mod.Init;
+import org.mtr.mod.InitClient;
 import org.mtr.mod.overhead.OverheadSupport;
 import org.mtr.mod.overhead.OverheadSupport.Kind;
 import org.mtr.mod.overhead.OverheadSupport.Lane;
@@ -35,7 +36,6 @@ import static org.mtr.mod.overhead.OverheadSupport.MAX_NEIGHBOURS;
 public final class BlockOverhead extends BlockExtension implements BlockWithEntity {
 
 	private static final IntegerProperty ROTATION = IntegerProperty.of("rotation", 0, 15);
-	public static final int RENDER_DISTANCE = 256;
 	public final Kind kind;
 
 	public BlockOverhead(Kind kind) {
@@ -382,7 +382,8 @@ public final class BlockOverhead extends BlockExtension implements BlockWithEnti
 
 		@Override
 		public double getRenderDistance2() {
-			return RENDER_DISTANCE * RENDER_DISTANCE;
+			final double distance = support.kind.renderDistance(InitClient.getRenderDistanceInBlocks());
+			return distance * distance;
 		}
 	}
 }

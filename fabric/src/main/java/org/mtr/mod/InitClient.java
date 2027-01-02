@@ -198,7 +198,7 @@ public final class InitClient {
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.VICTORIAN_SIGNAL_EXTENSION);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.VR_STRUCTURE, RenderStructure::new);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.VR_METRO_DOOR, RenderMetroDoor::new);
-		BlockEntityTypes.OVERHEADS.values().forEach(type -> REGISTRY_CLIENT.registerBlockEntityRenderer(type, RenderOverhead::new));
+		BlockEntityTypes.OVERHEADS.forEach((kind, type) -> REGISTRY_CLIENT.registerBlockEntityRenderer(type, dispatcher -> new RenderOverhead(dispatcher, kind)));
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_SEMAPHORE_1, RenderSignalSemaphore::new);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_SEMAPHORE_2, RenderSignalSemaphore::new);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.STATION_NAME_ENTRANCE, dispatcher -> new RenderStationNameTiled<>(dispatcher, true));

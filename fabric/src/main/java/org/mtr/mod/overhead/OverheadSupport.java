@@ -28,6 +28,10 @@ public final class OverheadSupport {
 	static final double MAX_WIDTH = 2 * MAX_REACH + 3 * MAX_GAP;
 	public static final int BEAM = 9;
 	public static final int LEGACY_BEAM = 11;
+	private static final int RENDER_DISTANCE = 256;
+	// Minecraft measures from the foot. Allow for a face bracket and cell rounding
+	// at the far end of the widest beam, or a full signal pole above a legacy beam.
+	private static final int MAX_SIGNAL_OFFSET = (int) Math.ceil(Math.hypot(MAX_WIDTH + 3, 2 * LEGACY_BEAM));
 	static final double MAX_SHIFT = 0.28;
 	private static final double MAST_TOP = 7.36;
 	public static final int MAX_LINK = 64;
@@ -51,6 +55,10 @@ public final class OverheadSupport {
 
 		public boolean isGantry() {
 			return tracks > 1 && this != CENTRE;
+		}
+
+		public int renderDistance(int signalDistance) {
+			return isGantry() ? Math.max(RENDER_DISTANCE, signalDistance + MAX_SIGNAL_OFFSET) : RENDER_DISTANCE;
 		}
 
 		public boolean wideCentre() {

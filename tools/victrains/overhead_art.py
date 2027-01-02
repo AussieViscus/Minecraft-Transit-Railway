@@ -181,37 +181,16 @@ def item(kind, selected=False):
     write(ART / "models/item" / (filename + ".json"), model)
 
 
-def mounting_plate(top):
-    elements = []
-    for width, y1, y2 in [(9, 0, 1.25), (5, 1.25, 2)]:
-        elements.append(
-            {
-                "from": [8 - width / 2, 16 - y2 if top else y1, 8 - width / 2],
-                "to": [8 + width / 2, 16 - y1 if top else y2, 8 + width / 2],
-                "faces": {side: {"texture": "#particle"} for side in ["up", "down", "north", "east", "south", "west"]},
-            }
-        )
-    return {"parent": "block/block", "textures": {"particle": "mtr:block/metal"}, "elements": elements}
-
-
 def blocks():
     blank = {"parent": "block/block", "textures": {"particle": "mtr:block/metal"}}
     write(ART / "models/block/vr_overhead.json", blank)
-    for side in ("top", "bottom"):
-        write(ART / "models/block" / f"vr_overhead_{side}.json", mounting_plate(side == "top"))
     hook = {"model": "mtr:block/vr_overhead"}
     for kind in SKINS:
         name = PREFIX + kind
         loot = {"type": "minecraft:block", "pools": []}
-        if kind == "section":
-            state = {"multipart": [{"apply": hook}]}
-            for side in ("top", "bottom"):
-                state["multipart"].append(
-                    {"when": {side: "true"}, "apply": {"model": "mtr:block/vr_overhead_" + side}}
-                )
-        else:
+        state = {"variants": {"": hook}}
+        if kind != "section":
             item(kind)
-            state = {"variants": {"": hook}}
             loot["pools"].append(
                 {
                     "rolls": 1,

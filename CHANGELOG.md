@@ -20,7 +20,7 @@ This guide groups the changes on `devbranch_gpt_AspectJunctionUplift` by feature
 
 The signal block can be up to 20 blocks from the node horizontally and up to 20 blocks above or below it. These limits apply independently, including on gantries. The signal still uses its facing and local track filter. If the node is removed, the signal stays disconnected until the node returns or you choose **Use automatic detection**. You can keep a separate linked junction for route colours.
 
-**Show Stop without a train path (visual only).** Enable this in the signal's brush menu to show double red on a Victorian signal while no train is routed through it in the protected direction. On bidirectional track, you can enable it on just the signal facing the less common direction. A matching approach or passing train restores the configured aspects, even on track without a route colour. Train reservations, braking and redstone keep their normal behaviour. The option starts off.
+**Show Stop without a train path (visual only).** Enable this in the signal's brush menu to show double red on a Victorian signal while no train is routed through it in the protected direction. On bidirectional track, you can enable it on just the signal facing the less common direction. When a matching train approaches or passes, the lamps flicker through the configured aspects up to the current indication, even on track without a route colour. Losing the path restores double red immediately. Train reservations, braking and redstone keep their normal behaviour. The option starts off.
 
 **Route-specific aspects** (Stage 1, `a3444252`). Each face can use local track colours or a linked junction. The face default covers unrecognised paths. A path can override four states independently — Stop, next block at Stop, two blocks ahead at Stop and Proceed.
 
@@ -32,7 +32,7 @@ For a passing loop, put Blue on the approach, Pink and Orange on the main, and R
 
 **Builder tools** (Stage 2, `b8a2fbd0`). Name junctions and exits once for all linked signals. Lamp presets copy colours, while path templates also carry Victorian indicators. Each player can save 32 of each per layout in a world. The brush can copy one appearance, all appearances, or appearances with the source link. The MAGIC compatibility fix (`5d773a5a`) restored the rail and signal menus when the rail tilt extension is present.
 
-**Victorian signals** (`4c269c5a`, `c8b7c25d`, `83407f15`). Home heads are centred and Automatic heads are offset. Craft an eligible Automatic by itself to mirror it. Both orientations share presets. The small lower head version uses an Automatic and a redstone lamp and has one orientation. Signal lamps, indicators and semaphores follow render distance. Curve speed signs retain a 192-block range.
+**Victorian signals** (`4c269c5a`, `c8b7c25d`, `83407f15`). Home heads are centred and Automatic heads are offset. Craft an eligible Automatic by itself to mirror it. Both orientations share presets. The small lower head version uses an Automatic and a redstone lamp and has one orientation. Signal lamps, indicators and semaphores follow render distance. Powered and Regional gantries stay visible across the full signal range, including at the far end of a wide beam. If chunks load separately, mounted signals and their plates wait for the gantry. Curve speed signs retain a 192-block range.
 
 ## Train operation
 

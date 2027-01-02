@@ -19,6 +19,7 @@ import org.mtr.mod.block.BlockVictorianSignal;
 import org.mtr.mod.block.BlockVictorianSignalExtension;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.block.IBlock;
+import org.mtr.mod.block.SignalMount;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.IGui;
@@ -60,12 +61,16 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 			return;
 		}
 
-		if (entity instanceof BlockVictorianSignal.BlockEntity) {
+		// The attachment and its foot can arrive in separate chunks. Keep
+		// sampling redstone even when the housing and lamps are waiting.
+		final boolean aligned = BlockSignalBase.isAligned(state);
+		final boolean visible = !aligned || !SignalMount.waitingForGantry(world, entity);
+		if (visible && entity instanceof BlockVictorianSignal.BlockEntity) {
 			RenderSignalMount.draw((BlockVictorianSignal.BlockEntity) entity, world, light);
 		}
 
 		final float angle = entity.angle(world);
-		if (BlockSignalBase.isAligned(state)) {
+		if (visible && aligned) {
 			drawHousing(graphicsHolder, world, pos, state, BlockSignalBase.getAngle(state) - angle, light, overlay);
 		}
 		final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(0.5 + pos.getX(), pos.getY() + getRenderYOffset(state), 0.5 + pos.getZ());
@@ -79,7 +84,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 			final AspectState aspectState = nodes[i] == null ? null : getAspectAtNode(nodes[i], newAngle + 90);
 			final boolean isBackSide = i == 1;
 			// An opted-in light can still show Stop without a track. Never drive redstone from that indication.
-			if (aspectState == null && (!(entity instanceof ConfigurableSignalEntity) || !((ConfigurableSignalEntity) entity).isWaitingForPath(isBackSide))) continue;
+			if (aspectState == null && (!visible || !(entity instanceof ConfigurableSignalEntity) || !((ConfigurableSignalEntity) entity).isWaitingForPath(isBackSide))) continue;
 			final StoredMatrixTransformations storedMatrixTransformationsNew = storedMatrixTransformations.copy();
 			storedMatrixTransformationsNew.add(graphicsHolderNew -> graphicsHolderNew.rotateYDegrees(-newAngle));
 
@@ -88,7 +93,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 			} else {
 				final IntAVLTreeSet filterColors = entity.getSignalColors(isBackSide);
 
-				if (RenderRails.isHoldingRailRelated(clientPlayerEntity)) {
+				if (visible && RenderRails.isHoldingRailRelated(clientPlayerEntity)) {
 					final float xStart = -0.015625F * aspectState.detectedColors.size();
 					for (int j = 0; j < aspectState.detectedColors.size(); j++) {
 						final int signalColor = aspectState.detectedColors.getInt(j);
@@ -114,7 +119,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 				// If filters are empty, render all signal states, including node states
 				// If filters are not empty, only render the signal state of the selected colors, even if the colors don't exist
 				final int occupiedAspect = entity.getActualAspect(aspectState.isOccupied(filterColors), isBackSide);
-				render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
+				if (visible) render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
 
 				final int redstoneAspect = entity.getRedstoneAspect(occupiedAspect, isBackSide);
 				if (redstoneAspect > 0 && redstoneAspect < aspects) {

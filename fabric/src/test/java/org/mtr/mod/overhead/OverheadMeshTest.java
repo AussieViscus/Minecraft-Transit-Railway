@@ -188,6 +188,32 @@ class OverheadMeshTest {
 	}
 
 	@Test
+	void mountingPlatesFollowTheGantryMeshAtTheActualSignalSockets() {
+		for (Kind kind : new Kind[]{Kind.GANTRY_4_WIDE, Kind.REGIONAL_4_WIDE}) {
+			final OverheadSupport s = OverheadSupport.manual(kind, new Position(-39, 77, 14), 22.5F);
+			final java.util.List<Position> cells = s.beamCells();
+			final int last = cells.size() - 2;
+			for (boolean detailed : new boolean[]{false, true}) {
+				final long top = 1L << 3, bottom = 1L << last;
+				final OverheadMesh mesh = OverheadMesh.structure(s, detailed, top, bottom, s.hangingLanes(bottom), java.util.Collections.emptyMap());
+				final int[] plates = new int[2];
+				mesh.drawSolid((v, start, u1, v1, u2, v2, face, color) -> {
+					if (face != 2 && face != 3) return;
+					final boolean above = face == 2;
+					if (v[start + 1] != s.beamHeight + (above ? 1 : 0)) return;
+					final Position cell = cells.get(above ? 3 : last);
+					for (int p = start; p < start + 12; p += 3) {
+						assertEquals(4.5 / 16, Math.abs(v[p] + s.block.getX() - cell.getX() - 0.5), 1E-6);
+						assertEquals(4.5 / 16, Math.abs(v[p + 2] + s.block.getZ() - cell.getZ() - 0.5), 1E-6);
+					}
+					plates[above ? 0 : 1]++;
+				});
+				assertArrayEquals(new int[]{1, 1}, plates);
+			}
+		}
+	}
+
+	@Test
 	void topSignalsHaveClearSightLinesAndHandrailsReturnAfterRemoval() {
 		checkTopSignals(Kind.GANTRY);
 		checkTopSignals(Kind.REGIONAL);

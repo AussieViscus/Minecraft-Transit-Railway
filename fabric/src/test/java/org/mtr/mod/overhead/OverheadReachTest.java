@@ -5,6 +5,7 @@ import org.mtr.core.data.Position;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.tool.Angle;
+import org.mtr.core.tool.Vector;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mod.overhead.OverheadLayout.Plan;
 import org.mtr.mod.overhead.OverheadSupport.Kind;
@@ -167,6 +168,38 @@ class OverheadReachTest {
 			final OverheadSupport steel = manual(kind, p(0, 20), 180);
 			assertEquals(0, steel.connections(four));
 			assertEquals(0, four.connections(steel));
+		}
+	}
+
+	@Test
+	void gantryFootStaysInRangeForSignalsAcrossTheWholeBeam() {
+		for (Kind kind : Kind.values()) {
+			assertEquals(256, kind.renderDistance(8 * 16));
+			if (!kind.isGantry()) {
+				assertEquals(256, kind.renderDistance(32 * 16));
+				continue;
+			}
+			for (int n = 0; n < 16; n++) {
+				final OverheadSupport support = manual(kind, p(-41, 37), 22.5F * n);
+				checkSignalReach(support);
+				if (kind == Kind.GANTRY_4) {
+					final OverheadSupport widest = new OverheadSupport(kind, new Vector(-40.03, 40.8, 37.99),
+							support.dx, support.dz, MAX_GAP, 0, 0, 0, LEGACY_BEAM, MAX_REACH);
+					assertTrue(widest.valid());
+					assertEquals(MAX_WIDTH, widest.width(), 1E-8);
+					checkSignalReach(widest);
+				}
+			}
+		}
+	}
+
+	private static void checkSignalReach(OverheadSupport support) {
+		for (Position socket : support.beamCells()) {
+			final double across = Math.hypot(socket.getX() - support.block.getX(), socket.getZ() - support.block.getZ());
+			final double offset = Math.hypot(across + 1, support.beamHeight + LEGACY_BEAM);
+			for (int chunks : new int[]{16, 24, 32}) {
+				assertTrue(support.kind.renderDistance(chunks * 16) >= chunks * 16 + offset, support.kind.id);
+			}
 		}
 	}
 

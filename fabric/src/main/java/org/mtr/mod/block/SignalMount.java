@@ -43,6 +43,20 @@ public final class SignalMount {
 		return kind.yaw(frame, reference);
 	}
 
+	/** A loaded beam cell has no model of its own. Its foot, which can be
+	 * two chunks away, must be present before an aligned signal can draw. */
+	public static boolean waitingForGantry(World world, BlockSignalBase.BlockEntityBase signal) {
+		if (signal.mount(world) != null) return false;
+		final BlockPos pos = signal.getPos2();
+		if (BlockOverheadSection.beamInColumn(world, pos) != null) return true;
+		// A side bracket can also straddle the boundary of the beam's chunk.
+		for (Direction side : SIDES) {
+			final BlockPos neighbour = pos.offset(side);
+			if (!world.isChunkLoaded(neighbour.getX() >> 4, neighbour.getZ() >> 4) || BlockOverheadSection.isBeam(world.getBlockState(neighbour))) return true;
+		}
+		return false;
+	}
+
 	@Nullable
 	static SignalMount placement(ItemPlacementContext context, BlockSignalBase block) {
 		final Direction toward = context.getSide().getOpposite();

@@ -12,6 +12,7 @@ import org.mtr.mapping.holder.World;
 import org.mtr.mapping.mapper.BlockEntityRenderer;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
+import org.mtr.mod.InitClient;
 import org.mtr.mod.block.BlockOverhead;
 import org.mtr.mod.block.BlockOverheadSection;
 import org.mtr.mod.overhead.OverheadMesh;
@@ -27,11 +28,12 @@ import java.util.WeakHashMap;
 public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.BlockEntity> {
 
 	private static final Identifier ATLAS = new Identifier(Init.MOD_ID, "textures/block/vr_overhead.png");
+	private final OverheadSupport.Kind kind;
 	private final Map<OverheadSupport, Hardware> hardware = new WeakHashMap<>();
 	private final Map<OverheadSupport, Map<OverheadSupport, Span>> spans = new WeakHashMap<>();
 
 	/** Beam block states are synchronised by Minecraft. Only remake the
-	 * handrail openings when the attachment pattern actually changes.
+	 * plates and handrail openings when the attachment pattern changes.
 	 * Values in this weak cache must not retain their support or world. */
 	private static final class Hardware {
 		final BlockPos[] beam;
@@ -70,10 +72,10 @@ public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.Bloc
 
 		OverheadMesh mesh(OverheadSupport support, boolean detail) {
 			if (detail) {
-				if (near == null) near = OverheadMesh.structure(support, true, mounted, hanging, arms);
+				if (near == null) near = OverheadMesh.structure(support, true, mounted, suspended, hanging, arms);
 				return near;
 			}
-			if (far == null) far = OverheadMesh.structure(support, false, mounted, hanging, arms);
+			if (far == null) far = OverheadMesh.structure(support, false, mounted, suspended, hanging, arms);
 			return far;
 		}
 	}
@@ -97,13 +99,14 @@ public final class RenderOverhead extends BlockEntityRenderer<BlockOverhead.Bloc
 		}
 	}
 
-	public RenderOverhead(Argument dispatcher) {
+	public RenderOverhead(Argument dispatcher, OverheadSupport.Kind kind) {
 		super(dispatcher);
+		this.kind = kind;
 	}
 
 	@Override
 	public int getRenderDistance2() {
-		return BlockOverhead.RENDER_DISTANCE;
+		return kind.renderDistance(InitClient.getRenderDistanceInBlocks());
 	}
 
 	@Override

@@ -66,18 +66,23 @@ public final class BlockOverheadSection extends BlockExtension {
 				if (mount != null) return pos.up(mount.trackY - pos.getY());
 			}
 		}
+		final BlockPos beam = beamInColumn(world, pos);
+		if (beam == null) return pos;
+		final BlockPos foot = root(new BlockView(world.data), beam);
+		return beam.down(foot == null ? OverheadSupport.BEAM : beam.getY() - foot.getY());
+	}
+
+	@Nullable
+	static BlockPos beamInColumn(World world, BlockPos pos) {
 		for (int direction = 1; direction >= -1; direction -= 2) {
 			for (int distance = 1; distance <= OverheadSupport.LEGACY_BEAM; distance++) {
 				final BlockPos cell = pos.up(direction * distance);
 				final BlockState state = world.getBlockState(cell);
-				if (isBeam(state)) {
-					final BlockPos foot = root(new BlockView(world.data), cell, state);
-					return cell.down(foot == null ? OverheadSupport.BEAM : cell.getY() - foot.getY());
-				}
+				if (isBeam(state)) return cell;
 				if (!socket(state)) break;
 			}
 		}
-		return pos;
+		return null;
 	}
 
 	static boolean socket(BlockState state) {
