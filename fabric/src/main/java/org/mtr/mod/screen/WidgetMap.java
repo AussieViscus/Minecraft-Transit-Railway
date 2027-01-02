@@ -164,10 +164,11 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 
 		guiDrawing.finishDrawingRectangle();
 
-		if (mapState == MapState.EDITING_AREA) {
-			graphicsHolder.drawText(TranslationProvider.GUI_MTR_EDIT_AREA.getMutableText(), getX2() + TEXT_PADDING, getY2() + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-		} else if (mapState == MapState.EDITING_ROUTE) {
-			graphicsHolder.drawText(routeHint.getMutableText(), getX2() + TEXT_PADDING, getY2() + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+		// Leave the upper-left button slot clear for the MAGIC dashboard menu.
+		final int hintX = getX2() + SQUARE_SIZE + TEXT_PADDING * 2;
+		if (mapState == MapState.EDITING_AREA || mapState == MapState.EDITING_ROUTE) {
+			final TranslationProvider.TranslationHolder hint = mapState == MapState.EDITING_AREA ? TranslationProvider.GUI_MTR_EDIT_AREA : routeHint;
+			graphicsHolder.drawText(hint.getMutableText(), hintX, getY2() + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		}
 
 		if (scale >= 8) {
@@ -194,7 +195,7 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 		if (mapState == MapState.EDITING_ROUTE && isMouseOver2(mouseX, mouseY)) {
 			final SelectableRail hovered = getSelectableRail(mouseWorldPos);
 			if (hovered != null) {
-				graphicsHolder.drawText(hovered.description, getX2() + TEXT_PADDING, getY2() + TEXT_PADDING + LINE_HEIGHT, hovered.color, false, GraphicsHolder.getDefaultLight());
+				graphicsHolder.drawText(hovered.description, hintX, getY2() + TEXT_PADDING + LINE_HEIGHT, hovered.color, false, GraphicsHolder.getDefaultLight());
 			}
 		}
 		drawMousePositionText(graphicsHolder, mouseWorldPos);

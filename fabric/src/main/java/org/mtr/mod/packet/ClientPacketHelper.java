@@ -92,7 +92,9 @@ public final class ClientPacketHelper {
 
 	public static void openPIDSConfigScreen(BlockPos blockPos, int maxArrivals) {
 		getBlockEntity(blockPos, blockEntity -> {
-			if (blockEntity.data instanceof BlockPIDSBase.BlockEntityBase) {
+			if (blockEntity.data instanceof BlockMetroPid.Entity) {
+				openScreen(new MetroPidScreen((BlockMetroPid.Entity) blockEntity.data), screen -> screen instanceof MetroPidScreen);
+			} else if (blockEntity.data instanceof BlockPIDSBase.BlockEntityBase) {
 				openScreen(new PIDSConfigScreen(blockPos, maxArrivals), screenExtension -> screenExtension instanceof PIDSConfigScreen);
 			}
 		});

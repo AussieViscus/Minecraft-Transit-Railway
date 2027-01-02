@@ -17,6 +17,16 @@ import java.util.function.BiPredicate;
 
 public abstract class BlockPIDSBase extends BlockExtension implements DirectionHelper, BlockWithEntity {
 
+	protected static final BooleanProperty BOLTED = BooleanProperty.of("bolted");
+
+	public static boolean fullBlock(BlockView world, BlockPos pos) {
+		return world.getBlockState(pos).isFullCube(world, pos);
+	}
+
+	protected static BlockState withBolt(BlockState state, BlockView world, BlockPos pos) {
+		return state.with(new Property<>(BOLTED.data), fullBlock(world, pos.up()));
+	}
+
 	public final int maxArrivals;
 	public final BiPredicate<World, BlockPos> canStoreData;
 	public final BiFunction<World, BlockPos, BlockPos> getBlockPosWithData;

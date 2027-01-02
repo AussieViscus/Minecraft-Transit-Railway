@@ -1,34 +1,128 @@
 {
-	"variants": {
-		"facing=north,half=lower": {
-			"model": "mtr:block/pids_4_bottom"
+	"multipart": [
+		{
+			"when": {
+				"facing": "north",
+				"half": "lower"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_bottom",
+				"y": 0
+			}
 		},
-		"facing=east,half=lower": {
-			"model": "mtr:block/pids_4_bottom",
-			"y": 90
+		{
+			"when": {
+				"facing": "east",
+				"half": "lower"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_bottom",
+				"y": 90
+			}
 		},
-		"facing=south,half=lower": {
-			"model": "mtr:block/pids_4_bottom",
-			"y": 180
+		{
+			"when": {
+				"facing": "south",
+				"half": "lower"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_bottom",
+				"y": 180
+			}
 		},
-		"facing=west,half=lower": {
-			"model": "mtr:block/pids_4_bottom",
-			"y": 270
+		{
+			"when": {
+				"facing": "west",
+				"half": "lower"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_bottom",
+				"y": 270
+			}
 		},
-		"facing=north,half=upper": {
-			"model": "mtr:block/pids_4_top"
+		{
+			"when": {
+				"facing": "north",
+				"half": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_top",
+				"y": 0
+			}
 		},
-		"facing=east,half=upper": {
-			"model": "mtr:block/pids_4_top",
-			"y": 90
+		{
+			"when": {
+				"facing": "east",
+				"half": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_top",
+				"y": 90
+			}
 		},
-		"facing=south,half=upper": {
-			"model": "mtr:block/pids_4_top",
-			"y": 180
+		{
+			"when": {
+				"facing": "south",
+				"half": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_top",
+				"y": 180
+			}
 		},
-		"facing=west,half=upper": {
-			"model": "mtr:block/pids_4_top",
-			"y": 270
+		{
+			"when": {
+				"facing": "west",
+				"half": "upper"
+			},
+			"apply": {
+				"model": "mtr:block/pids_4_top",
+				"y": 270
+			}
+		},
+		{
+			"when": {
+				"facing": "north",
+				"half": "upper",
+				"bolted": "true"
+			},
+			"apply": {
+				"model": "mtr:block/pids_ceiling_vertical",
+				"y": 0
+			}
+		},
+		{
+			"when": {
+				"facing": "east",
+				"half": "upper",
+				"bolted": "true"
+			},
+			"apply": {
+				"model": "mtr:block/pids_ceiling_vertical",
+				"y": 90
+			}
+		},
+		{
+			"when": {
+				"facing": "south",
+				"half": "upper",
+				"bolted": "true"
+			},
+			"apply": {
+				"model": "mtr:block/pids_ceiling_vertical",
+				"y": 180
+			}
+		},
+		{
+			"when": {
+				"facing": "west",
+				"half": "upper",
+				"bolted": "true"
+			},
+			"apply": {
+				"model": "mtr:block/pids_ceiling_vertical",
+				"y": 270
+			}
 		}
-	}
+	]
 }

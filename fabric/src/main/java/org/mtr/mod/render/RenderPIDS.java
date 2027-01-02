@@ -17,9 +17,11 @@ import org.mtr.mapping.mapper.DirectionHelper;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.block.*;
+import org.mtr.mod.client.MetroPidCache;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.ArrivalsCacheClient;
 import org.mtr.mod.data.IGui;
+import org.mtr.mod.data.MetroPid;
 import org.mtr.mod.generated.lang.TranslationProvider;
 
 public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEntityRenderer<T> implements IGui, Utilities {
@@ -35,6 +37,7 @@ public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEn
 	public static final int SWITCH_LANGUAGE_TICKS = 60;
 	private static final int STATIONS_PER_PAGE = 10;
 	private static final int SWITCH_PAGE_TICKS = 120;
+	private static final String[] PASS_LINES = {MetroPid.PASS_TITLE, MetroPid.PASS_LINE_1, MetroPid.PASS_LINE_2};
 
 	public RenderPIDS(Argument dispatcher, float startX, float startY, float startZ, float maxHeight, int maxWidth, boolean rotate90, float textPadding) {
 		super(dispatcher);
@@ -45,6 +48,11 @@ public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEn
 		this.maxWidth = maxWidth;
 		this.rotate90 = rotate90;
 		this.textPadding = textPadding;
+	}
+
+	@Override
+	public int getRenderDistance2() {
+		return 2 * super.getRenderDistance2();
 	}
 
 	@Override
@@ -93,15 +101,45 @@ public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEn
 
 	private void getArrivalsAndRender(T entity, BlockPos blockPos, Direction facing, LongCollection platformIds) {
 		final ObjectArrayList<ArrivalResponse> arrivalResponseList = ArrivalsCacheClient.INSTANCE.requestArrivals(platformIds);
+		final boolean passing = platformIds.size() == 1 && showsPlatformArrivals(entity) && MetroPidCache.passing(platformIds.iterator().nextLong());
 		MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> {
-			render(entity, blockPos, facing, arrivalResponseList, graphicsHolder, offset);
+			render(entity, blockPos, facing, arrivalResponseList, graphicsHolder, offset, passing);
 			if (entity instanceof BlockPIDSHorizontalBase.BlockEntityHorizontalBase) {
-				render(entity, blockPos.offset(facing), facing.getOpposite(), arrivalResponseList, graphicsHolder, offset);
+				render(entity, blockPos.offset(facing), facing.getOpposite(), arrivalResponseList, graphicsHolder, offset, passing);
 			}
 		});
 	}
 
-	private void render(T entity, BlockPos blockPos, Direction facing, ObjectArrayList<ArrivalResponse> arrivalResponseList, GraphicsHolder graphicsHolder, Vector3d offset) {
+	// Leave projectors, continuation pages and custom-message-only signs intact.
+	private static boolean showsPlatformArrivals(BlockPIDSBase.BlockEntityBase entity) {
+		if (entity instanceof BlockArrivalProjectorBase.BlockEntityArrivalProjectorBase || entity.getDisplayPage() != 0) return false;
+		for (int i = 0; i < entity.maxArrivals; i++) if (!entity.getHideArrival(i)) return true;
+		return false;
+	}
+
+	private void render(T entity, BlockPos blockPos, Direction facing, ObjectArrayList<ArrivalResponse> arrivalResponseList, GraphicsHolder graphicsHolder, Vector3d offset, boolean passing) {
+		if (passing) {
+			String[] lines = PASS_LINES;
+			if (maxHeight > maxWidth) {
+				final float wrapWidth = 120 * maxWidth / maxHeight;
+				final ObjectArrayList<String> wrapped = new ObjectArrayList<>();
+				wrapped.add(MetroPid.PASS_TITLE);
+				for (int i = 1; i < PASS_LINES.length; i++) {
+					wrapped.add("");
+					wrapped.addAll(wrapLines(PASS_LINES[i], wrapWidth));
+				}
+				lines = wrapped.toArray(new String[0]);
+			}
+			final float scale = 160 * lines.length / maxHeight;
+			final float width = maxWidth * scale / 16;
+			position(graphicsHolder, blockPos, facing, offset, 0, scale);
+			for (int i = 0; i < lines.length; i++) {
+				if (i != 0) graphicsHolder.translate(0, 10, 0);
+				if (!lines[i].isEmpty()) renderText(graphicsHolder, lines[i].trim(), i == 0 ? MetroPid.WARNING_YELLOW : entity.textColor(), width, HorizontalAlignment.CENTER);
+			}
+			graphicsHolder.pop();
+			return;
+		}
 		final float scale = 160 * entity.maxArrivals / maxHeight * textPadding;
 		final boolean hasDifferentCarLengths = hasDifferentCarLengths(arrivalResponseList);
 		final boolean isSingleArrival = entity instanceof BlockPIDSVerticalSingleArrival1.BlockEntity;
@@ -164,14 +202,16 @@ public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEn
 				}
 			}
 
-			graphicsHolder.push();
-			graphicsHolder.translate(blockPos.getX() - offset.getXMapped() + 0.5, blockPos.getY() - offset.getYMapped(), blockPos.getZ() - offset.getZMapped() + 0.5);
-			graphicsHolder.rotateYDegrees((rotate90 ? 90 : 0) - facing.asRotation());
-			graphicsHolder.rotateZDegrees(180);
-			graphicsHolder.translate((startX - 8) / 16, -startY / 16 + i * maxHeight / entity.maxArrivals / 16, (startZ - 8) / 16 - SMALL_OFFSET * 2);
-			graphicsHolder.scale(1 / scale, 1 / scale, 1 / scale);
+			position(graphicsHolder, blockPos, facing, offset, i * maxHeight / entity.maxArrivals, scale);
 
-			if (renderCustomMessage) {
+			if (arrivalResponse != null && arrivalResponse.isPidDropOffOnly()) {
+				final int line = isSingleArrival ? i - (entity.maxArrivals / 2 - 1) : entity.alternateLines() ? i % 2 : 0;
+				if (line == 0 || line == 1) {
+					final String warning = !isSingleArrival && !entity.alternateLines() ? MetroPid.DROP_OFF_MESSAGE :
+							line == 0 ? MetroPid.DROP_OFF_LINE_1 : MetroPid.DROP_OFF_LINE_2;
+					renderText(graphicsHolder, warning, entity.textColor(), maxWidth * scale / 16, HorizontalAlignment.CENTER);
+				}
+			} else if (renderCustomMessage) {
 				renderText(graphicsHolder, customMessageSplit[languageIndex], entity.textColor(), maxWidth * scale / 16, HorizontalAlignment.LEFT);
 			} else {
 				final long arrival = (arrivalResponse.getArrival() - ArrivalsCacheClient.INSTANCE.getMillisOffset() - System.currentTimeMillis()) / 1000;
@@ -206,8 +246,10 @@ public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEn
 					} else if (i == 3) {
 						final SimplifiedRoute simplifiedRoute = MinecraftClientData.getInstance().simplifiedRouteIdMap.get(arrivalResponse.getRouteId());
 						final ObjectArrayList<SimplifiedRoutePlatform> stations = new ObjectArrayList<>();
+						final int callIndex = arrivalResponse.getPidStopIndex() < 0 && simplifiedRoute != null ?
+								simplifiedRoute.getPlatformIndex(arrivalResponse.getPlatformId()) : arrivalResponse.getPidStopIndex();
 						if (simplifiedRoute != null) {
-							for (int j = simplifiedRoute.getPlatformIndex(arrivalResponse.getPlatformId()) + 1; j < simplifiedRoute.getPlatforms().size(); j++) {
+							for (int j = callIndex + 1; j < simplifiedRoute.getPlatforms().size(); j++) {
 								stations.add(simplifiedRoute.getPlatforms().get(j));
 							}
 						}
@@ -224,7 +266,7 @@ public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEn
 								final SimplifiedRoutePlatform simplifiedRoutePlatform = Utilities.getElement(stations, j + callingAtPage * STATIONS_PER_PAGE);
 								if (simplifiedRoutePlatform != null) {
 									final String[] stationNameSplit = simplifiedRoutePlatform.getStationName().split("\\|");
-									lines.add(stationNameSplit[languageTicks % stationNameSplit.length]);
+									lines.add(arrivalResponse.isPidPickUpOnly(callIndex + 1 + j + callingAtPage * STATIONS_PER_PAGE) ? "—" : stationNameSplit[languageTicks % stationNameSplit.length]);
 								}
 							}
 						}
@@ -278,13 +320,22 @@ public class RenderPIDS<T extends BlockPIDSBase.BlockEntityBase> extends BlockEn
 		}
 	}
 
+	private void position(GraphicsHolder graphicsHolder, BlockPos blockPos, Direction facing, Vector3d offset, float y, float scale) {
+		graphicsHolder.push();
+		graphicsHolder.translate(blockPos.getX() - offset.getXMapped() + 0.5, blockPos.getY() - offset.getYMapped(), blockPos.getZ() - offset.getZMapped() + 0.5);
+		graphicsHolder.rotateYDegrees((rotate90 ? 90 : 0) - facing.asRotation());
+		graphicsHolder.rotateZDegrees(180);
+		graphicsHolder.translate((startX - 8) / 16, (y - startY) / 16, (startZ - 8) / 16 - SMALL_OFFSET * 2);
+		graphicsHolder.scale(1 / scale, 1 / scale, 1 / scale);
+	}
+
 	private void renderText(GraphicsHolder graphicsHolder, String text, int color, float availableWidth, HorizontalAlignment horizontalAlignment) {
 		graphicsHolder.push();
 		final int textWidth = GraphicsHolder.getTextWidth(text);
 		if (availableWidth < textWidth) {
 			graphicsHolder.scale(textWidth == 0 ? 1 : availableWidth / textWidth, 1, 1);
 		}
-		renderText(graphicsHolder, text, (int) horizontalAlignment.getOffset(0, textWidth - availableWidth), 0, color | ARGB_BLACK);
+		renderText(graphicsHolder, text, (int) horizontalAlignment.getOffset(0, Math.min(0, textWidth - availableWidth)), 0, color | ARGB_BLACK);
 		graphicsHolder.pop();
 	}
 

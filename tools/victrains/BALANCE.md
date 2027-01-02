@@ -23,7 +23,7 @@ Play the [main HCMT tone](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/ass
 ## What changed
 
 - The HCMT retains the 952.5 Hz whine. Less pitch wobble, gentler saturation and quieter surrounding noise let the main tone come through. Lower motor and gear sounds now build earlier as power comes on. The fixed braking whine fades in below **12 km/h**. The same speed threshold applies to all three braking rates in **On board**.
-- Only the HCMT has the automatic motor pulses. Use the brush to turn on **CBTC Enabled** for the [track section](../../CHANGELOG.md#train-operation). At steady speed under ATO, two seconds of traction alternate with two seconds of coast. Leaving CBTC, taking manual control or changing speed or target cancels the pulses.
+- Only the HCMT has the automatic motor pulses. Set **CBTC equipped** on its siding and mark the [whole signalled section](CBTC.md). At steady speed under CBTC, two seconds of traction alternate with two seconds of coast. Leaving CBTC, taking manual control or changing speed or target cancels the pulses.
 - Each fleet’s stationary idle matches the loudness of its powered motor mix at 55 km/h. The added idle gain fades out by 12 km/h. The VLocity idle includes both the auxiliary and unloaded diesel layers. The HCMT retains its existing power and brake curves to keep its low-speed whine clear.
 - The Siemens and X'Trapolis inverter tones have less pitch variation. The Comeng's DC motor has clearer shaft and brush sounds. The doors retain each fleet's warning pitch and cadence. The 56 revised files use 48 kHz mono Vorbis at quality 10.
 

@@ -56,7 +56,7 @@ Use `--preview` to write a model tree under `build/hcmt/pack`, or `--source` and
 The simulation core is vendored in `libs`. Its changes are recorded in `libs/core-patch/core.patch`. To reproduce the JAR from the pinned sources, use Git and `python libs/core-patch/rebuild.py <path-to-JDK-8-javac>`. For the mod itself, run Gradle with JDK 21 for Minecraft 1.20.1. The build uses the existing version-specific mapping and setup tasks.
 
 ```text
-gradlew.bat fabric:setupFiles forge:setupFiles fabric:remapJar forge:reobfShadowJar
+gradlew.bat fabric:setupFiles fabric:remapJar
 gradlew.bat fabric:test --tests "org.mtr.core.data.CabRouteTest" --tests "org.mtr.mod.data.CabDisplayStateTest"
 ```
 

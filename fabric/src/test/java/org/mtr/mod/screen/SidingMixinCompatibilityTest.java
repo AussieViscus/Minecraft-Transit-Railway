@@ -70,7 +70,8 @@ class SidingMixinCompatibilityTest {
 				final FieldInsnNode field = (FieldInsnNode) instruction;
 				if (field.getOpcode() == Opcodes.GETFIELD && field.desc.equals("L" + SLIDER + ";")) {
 					sliderReceiver = field.name;
-				} else if (field.getOpcode() == Opcodes.PUTFIELD && field.name.equals("visible")) {
+				} else if (field.getOpcode() == Opcodes.PUTFIELD && (field.name.equals("visible") || field.name.equals("field_22764"))) {
+					// The Fabric release uses the intermediary name for ClickableWidget.visible.
 					// The redirected result must reach the speed widget before either dwell-time widget.
 					assertEquals("sliderMaxManualSpeed", sliderReceiver);
 					assertEquals(1, checkboxCalls);

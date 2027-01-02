@@ -8,7 +8,7 @@ import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mod.Init;
-import org.mtr.mod.block.BlockNode;
+import org.mtr.mod.data.SignalNodeConnection;
 import org.mtr.mod.block.ConfigurableSignalEntity;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
@@ -201,7 +201,7 @@ public final class SignalHighlight {
 	private boolean valid(ClientWorld world) {
 		if (!loaded(world, target.getX(), target.getZ())) return false;
 		if (source == null) {
-			if (!(world.getBlockState(target).getBlock().data instanceof BlockNode)) return false;
+			if (!SignalNodeConnection.isNode(world.getBlockState(target).getBlock().data)) return false;
 		} else {
 			final BlockEntity entity = world.getBlockEntity(target);
 			if (entity == null || !(entity.data instanceof ConfigurableSignalEntity)) return false;

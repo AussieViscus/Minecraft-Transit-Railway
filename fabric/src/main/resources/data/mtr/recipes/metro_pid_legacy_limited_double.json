@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		"PP"
+	],
+	"key": {
+		"P": {
+			"item": "mtr:metro_pid_legacy_limited"
+		}
+	},
+	"result": {
+		"item": "mtr:metro_pid_legacy_limited_double"
+	}
+}

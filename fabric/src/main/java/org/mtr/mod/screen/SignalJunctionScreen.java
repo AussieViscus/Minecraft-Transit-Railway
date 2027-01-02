@@ -9,7 +9,7 @@ import org.mtr.mapping.mapper.TextHelper;
 import org.mtr.mapping.tool.TextCase;
 import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
-import org.mtr.mod.block.BlockNode;
+import org.mtr.mod.data.SignalNodeConnection;
 import org.mtr.mod.data.*;
 import org.mtr.mod.packet.PacketSignalJunction;
 import org.mtr.mod.render.SignalHighlight;
@@ -144,7 +144,7 @@ public final class SignalJunctionScreen extends MTRScreenBase implements IGui {
 		final ClientPlayerEntity player = client.getPlayerMapped();
 		return player != null && world != null && dimension.equals(Init.getWorldId(new World(world.data))) &&
 				SignalJunctions.heldBrush(new PlayerEntity(player.data)) != null && player.getBlockPos().getManhattanDistance(new Vector3i(junction.data)) <= 12 &&
-				world.getBlockState(junction).getBlock().data instanceof BlockNode;
+				SignalNodeConnection.isNode(world.getBlockState(junction).getBlock().data);
 	}
 
 	@Override

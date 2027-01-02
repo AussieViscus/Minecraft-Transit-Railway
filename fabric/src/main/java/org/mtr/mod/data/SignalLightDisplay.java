@@ -82,6 +82,13 @@ public final class SignalLightDisplay {
 	/** Keep ordinary lamp transitions running behind the override. All heads
 	 * and route indicators change together, including during a lamp flicker. */
 	public void setCbtc(CbtcSignals.Indication indication) {
+		// A released exit starts its normal sequence at the red lamps the driver saw.
+		if (isHeldAtStop() && indication == CbtcSignals.Indication.NORMAL) {
+			distance = 0;
+			darkenedLamp = -1;
+			ticksUntilChange = 0;
+			setAllLamps(appearance, State.STOP);
+		}
 		cbtc = indication;
 	}
 

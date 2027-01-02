@@ -118,18 +118,11 @@ final class SidingTemplateScreen extends MTRScreenBase implements IGui {
 			row.active = resolved.canApply(siding);
 			final MutableText suffix = resolved.missingVehicle ? text("missing") : text("length", resolved.requiredBlocks());
 			if (!row.active) suffix.formatted(TextFormatting.RED);
-			final String label = fitName(template.name, span - DELETE_WIDTH - GraphicsHolder.getTextWidth(suffix) - 20);
-			row.setMessage2(new Text(TextHelper.append(TextHelper.literal(label + " "), suffix).data));
+			final String mode = template.cbtcEnabled ? " · CBTC" : "";
+			final String label = IDrawing.fitName(template.name, span - DELETE_WIDTH - GraphicsHolder.getTextWidth(suffix) - GraphicsHolder.getTextWidth(mode) - 20);
+			row.setMessage2(new Text(TextHelper.append(TextHelper.literal(label + mode + " "), suffix).data));
 			deletes[i].setMessage2(new Text(text("delete").data));
 		}
-	}
-
-	private static String fitName(String name, int width) {
-		if (GraphicsHolder.getTextWidth(name) <= width) return name;
-		while (!name.isEmpty() && GraphicsHolder.getTextWidth(name + "…") > width) {
-			name = name.substring(0, name.offsetByCodePoints(name.length(), -1));
-		}
-		return name + "…";
 	}
 
 	private void save() {

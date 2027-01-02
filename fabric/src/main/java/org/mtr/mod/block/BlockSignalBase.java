@@ -160,7 +160,7 @@ public abstract class BlockSignalBase extends BlockExtension implements Directio
 		final Direction right = facing.rotateYClockwise();
 		for (BlockPos offset : NODE_OFFSETS) {
 			final BlockPos check = pos.up(offset.getY()).offset(right, offset.getX()).offset(facing, offset.getZ());
-			if (world.isChunkLoaded(check.getX() >> 4, check.getZ() >> 4) && world.getBlockState(check).getBlock().data instanceof BlockNode) return check;
+			if (world.isChunkLoaded(check.getX() >> 4, check.getZ() >> 4) && SignalNodeConnection.isNode(world.getBlockState(check).getBlock().data)) return check;
 		}
 		return null;
 	}

@@ -20,6 +20,7 @@ public final class RouteEditorPoint extends DashboardListItem {
 	RouteEditorPoint(RoutePlatformData stop) {
 		super(0, "", stop.platform == null || stop.platform.area == null ? 0 : stop.platform.area.getColor());
 		this.stop = stop;
+		routePoint = this;
 		markerId = null;
 		position = stop.platform == null ? null : stop.platform.getMidPosition();
 	}
@@ -27,6 +28,7 @@ public final class RouteEditorPoint extends DashboardListItem {
 	RouteEditorPoint(String markerId, @Nullable Rail rail) {
 		super(0, rail == null ? TranslationProvider.GUI_MTR_MISSING_ROUTE_MARKER.getString() : markerName(rail), MARKER_COLOR);
 		stop = null;
+		routePoint = this;
 		this.markerId = markerId;
 		position = rail == null ? null : markerPosition(rail);
 	}

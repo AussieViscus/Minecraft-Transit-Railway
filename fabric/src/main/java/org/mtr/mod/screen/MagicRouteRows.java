@@ -27,7 +27,7 @@ public final class MagicRouteRows {
 		}
 		layouts.remove(dashboard);
 		final List<RouteEditorPoint> points = dashboard.getRoutePoints(route);
-		if (points.stream().noneMatch(point -> point.getStop() == null)) {
+		if (points.isEmpty()) {
 			return original;
 		}
 		final List<?> metadata = store.rows.get(route.getId());
@@ -50,6 +50,9 @@ public final class MagicRouteRows {
 		}
 
 		final Layout layout = new Layout(route, points, original, stopIndices, child);
+		// Even a route without markers needs occurrence-aware arrows. Leave MAGIC's
+		// own drag metadata and folder handling intact when no rows were inserted.
+		if (layout.rows.equals(original)) return original;
 		final List<Object> updatedMetadata = new ArrayList<>(layout.rows.size());
 		for (final int index : layout.originalIndices) {
 			updatedMetadata.add(index < 0 ? store.noPlatform : metadata.get(index));
@@ -178,6 +181,7 @@ public final class MagicRouteRows {
 		}
 
 		private void add(DashboardListItem row, int originalIndex, @Nullable RouteEditorPoint dragPoint) {
+			row.routePoint = dragPoint;
 			rows.add(row);
 			originalIndices.add(originalIndex);
 			dragPoints.add(dragPoint);

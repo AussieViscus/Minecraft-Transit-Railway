@@ -40,6 +40,7 @@ class SidingTemplateTest {
 		source.setDelayedVehicleSpeedIncreasePercentage(25);
 		source.setDelayedVehicleReduceDwellTimePercentage(85);
 		source.setEarlyVehicleIncreaseDwellTime(true);
+		source.setCbtcEnabled(true);
 		source.setManualToAutomaticTime(62500);
 		return source;
 	}
@@ -77,6 +78,7 @@ class SidingTemplateTest {
 			assertEquals(25, target.getDelayedVehicleSpeedIncreasePercentage());
 			assertEquals(85, target.getDelayedVehicleReduceDwellTimePercentage());
 			assertTrue(target.getEarlyVehicleIncreaseDwellTime());
+			assertTrue(target.isCbtcEnabled());
 			assertEquals(62500, target.getManualToAutomaticTime());
 		}
 	}
@@ -87,9 +89,10 @@ class SidingTemplateTest {
 		final Path file = dir.resolve("old.json");
 		SidingTemplate.write(file, Arrays.asList(new SidingTemplate("Old", target)));
 		final String old = Files.readString(file).replaceFirst("\"speedCurve\"\\s*:\\s*\\[[^\\]]*\\],", "");
-		Files.writeString(file, old);
+		Files.writeString(file, old.replace("\"cbtcEnabled\": true,", ""));
 		assertTrue(SidingTemplate.read(file).get(0).resolve(SidingTemplateTest::car).apply(target));
 		assertEquals(0, target.getSpeedCurve().length);
+		assertFalse(target.isCbtcEnabled());
 	}
 
 	@Test

@@ -67,6 +67,20 @@ class SignalLightDisplayTest {
 	}
 
 	@Test
+	void cbtcExitRestartsTheActualLampSequence() {
+		display = new SignalLightDisplay(appearance, PROCEED);
+		display.setCbtc(CbtcSignals.Indication.STOP);
+		display.tick(appearance, PROCEED);
+		display.setCbtc(CbtcSignals.Indication.NORMAL);
+		assertEquals(RED, display.getColor(0));
+		assertEquals(RED, display.getColor(1));
+		expectTicks(PROCEED, 1, RED, UNLIT);
+		expectTicks(PROCEED, 20, RED, YELLOW);
+		for (int i = 0; i < 80; i++) display.tick(appearance, PROCEED);
+		assertEquals(GREEN, display.getColor(0));
+	}
+
+	@Test
 	void stopToProceedFlickersOnlyChangedLampsAndHoldsEachCompletedRow() {
 		display = new SignalLightDisplay(appearance, STOP);
 		expectTicks(PROCEED, 1, RED, UNLIT);

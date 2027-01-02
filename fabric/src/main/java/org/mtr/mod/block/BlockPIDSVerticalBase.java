@@ -13,17 +13,19 @@ public abstract class BlockPIDSVerticalBase extends BlockPIDSBase implements IBl
 
 	public BlockPIDSVerticalBase(int maxArrivals) {
 		super(maxArrivals, BlockPIDSVerticalBase::canStoreData, BlockPIDSVerticalBase::getBlockPosWithData);
+		setDefaultState2(getDefaultState2().with(new Property<>(BOLTED.data), false));
 	}
 
 	@Nonnull
 	@Override
 	public BlockState getStateForNeighborUpdate2(BlockState state, Direction direction, BlockState neighborState, WorldAccess world, BlockPos pos, BlockPos neighborPos) {
+		if (direction == Direction.UP && IBlock.getStatePropertySafe(state, HALF) == DoubleBlockHalf.UPPER) return withBolt(state, BlockView.cast(world), pos);
 		return DoubleVerticalBlock.getStateForNeighborUpdate(state, direction, neighborState.isOf(new Block(this)), super.getStateForNeighborUpdate2(state, direction, neighborState, world, pos, neighborPos));
 	}
 
 	@Override
 	public void onPlaced2(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
-		DoubleVerticalBlock.onPlaced(world, pos, state, getDefaultState2());
+		DoubleVerticalBlock.onPlaced(world, pos, state, withBolt(getDefaultState2(), BlockView.cast(world), pos.up()));
 	}
 
 	@Override
@@ -49,6 +51,7 @@ public abstract class BlockPIDSVerticalBase extends BlockPIDSBase implements IBl
 	public void addBlockProperties(List<HolderBase<?>> properties) {
 		properties.add(FACING);
 		properties.add(HALF);
+		properties.add(BOLTED);
 	}
 
 	private static boolean canStoreData(World world, BlockPos blockPos) {

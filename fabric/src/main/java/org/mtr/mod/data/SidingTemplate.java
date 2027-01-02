@@ -31,6 +31,7 @@ public final class SidingTemplate {
 	private final double[] speedCurve;
 	private final int delayedVehicleSpeedIncreasePercentage, delayedVehicleReduceDwellTimePercentage;
 	private final boolean earlyVehicleIncreaseDwellTime;
+	public final boolean cbtcEnabled;
 	private final int manualToAutomaticTime;
 
 	public SidingTemplate(String name, Siding source) {
@@ -46,6 +47,7 @@ public final class SidingTemplate {
 		delayedVehicleSpeedIncreasePercentage = source.getDelayedVehicleSpeedIncreasePercentage();
 		delayedVehicleReduceDwellTimePercentage = source.getDelayedVehicleReduceDwellTimePercentage();
 		earlyVehicleIncreaseDwellTime = source.getEarlyVehicleIncreaseDwellTime();
+		cbtcEnabled = source.isCbtcEnabled();
 		manualToAutomaticTime = source.getManualToAutomaticTime();
 	}
 
@@ -94,6 +96,7 @@ public final class SidingTemplate {
 			target.setDelayedVehicleSpeedIncreasePercentage(delayedVehicleSpeedIncreasePercentage);
 			target.setDelayedVehicleReduceDwellTimePercentage(delayedVehicleReduceDwellTimePercentage);
 			target.setEarlyVehicleIncreaseDwellTime(earlyVehicleIncreaseDwellTime);
+			target.setCbtcEnabled(cbtcEnabled);
 			target.setManualToAutomaticTime(manualToAutomaticTime);
 			return true;
 		}

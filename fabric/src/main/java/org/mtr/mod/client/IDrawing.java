@@ -17,6 +17,14 @@ public interface IDrawing {
 	// setting, glyphs and text metrics are still read for every draw.
 	Style MTR_FONT_STYLE = Style.getEmptyMapped().withFont(new Identifier(Init.MOD_ID, "mtr"));
 
+	static String fitName(String name, int width) {
+		if (GraphicsHolder.getTextWidth(name) <= width) return name;
+		while (!name.isEmpty() && GraphicsHolder.getTextWidth(name + "…") > width) {
+			name = name.substring(0, name.offsetByCodePoints(name.length(), -1));
+		}
+		return name + "…";
+	}
+
 	static void drawStringWithFont(GraphicsHolder graphicsHolder, String text, float x, float y, int light) {
 		drawStringWithFont(graphicsHolder, text, IGui.HorizontalAlignment.CENTER, IGui.VerticalAlignment.CENTER, x, y, -1, -1, 1, IGui.ARGB_WHITE, true, light, null);
 	}

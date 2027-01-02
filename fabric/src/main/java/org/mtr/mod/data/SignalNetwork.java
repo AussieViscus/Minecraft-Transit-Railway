@@ -98,6 +98,7 @@ public final class SignalNetwork {
 
 	private final Simulator simulator;
 	public final CbtcSignals cbtc;
+	public final MetroPid.Timetable timetable;
 	public final TrainHornEvents horns = new TrainHornEvents();
 	private final Map<Position, Map<Position, Approach>> approaches = new HashMap<>();
 	private final Map<Position, Map<Position, Approach>> recentPassages = new HashMap<>();
@@ -110,6 +111,7 @@ public final class SignalNetwork {
 	public SignalNetwork(Simulator simulator) {
 		this.simulator = simulator;
 		cbtc = new CbtcSignals(simulator);
+		timetable = new MetroPid.Timetable(simulator);
 	}
 
 	/** The simulation thread owns the rail graph. Only return a detached

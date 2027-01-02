@@ -12,6 +12,7 @@ import org.mtr.core.tool.Angle;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.mtr.mod.data.TrainPreset;
 
 import java.nio.file.Path;
 import java.util.Collections;
@@ -162,6 +163,24 @@ class ApproachSpeedsTest {
 				}
 			}
 			assertTrue(front >= 420);
+		}
+	}
+
+	@Test
+	void cappedCurvesTakeBothApproachLimitsOnlyOnTheDivergingRoute() {
+		for (final TrainPreset preset : TrainPreset.values()) {
+			for (final Position exit : new Position[]{D, F}) {
+				final VehicleExtraData data = TrainPerformanceTest.withProfile(trainData(exit), preset, 65);
+				final TestVehicle train = new TestVehicle(data, TRAIN, simulator, 110, 65 / 3600D);
+				for (final int boundary : new int[]{200, 400}) {
+					for (int tick = 0; tick < 500 && train.getRailProgress() < boundary; tick++) {
+						train.simulate(50, null, null);
+					}
+					assertTrue(train.getRailProgress() >= boundary, preset.label);
+					final int speed = exit == D ? 65 : boundary == 200 ? 60 : 40;
+					assertEquals(speed, train.getSpeed() * 3600, 1E-6, preset.label);
+				}
+			}
 		}
 	}
 

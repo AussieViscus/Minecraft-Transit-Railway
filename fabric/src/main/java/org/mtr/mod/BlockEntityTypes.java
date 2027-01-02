@@ -9,6 +9,7 @@ import java.util.EnumMap;
 
 @SuppressWarnings("unchecked")
 public final class BlockEntityTypes {
+	public static final EnumMap<BlockMetroPid.Variant, BlockEntityTypeRegistryObject<BlockMetroPid.Entity>> METRO_PIDS = new EnumMap<>(BlockMetroPid.Variant.class);
 
 	public static final BlockEntityTypeRegistryObject<BlockStructure.BlockEntity> VR_STRUCTURE;
 	public static final BlockEntityTypeRegistryObject<BlockMetroScreen.DoorEntity> VR_METRO_DOOR;
@@ -16,6 +17,9 @@ public final class BlockEntityTypes {
 	public static final EnumMap<BlockVictorianSignal.Variant, BlockEntityTypeRegistryObject<BlockVictorianSignal.BlockEntity>> VICTORIAN_SIGNALS = new EnumMap<>(BlockVictorianSignal.Variant.class);
 
 	static {
+		for (BlockMetroPid.Variant variant : BlockMetroPid.Variant.values()) {
+			METRO_PIDS.put(variant, Init.REGISTRY.registerBlockEntityType(variant.identifier, (pos, state) -> new BlockMetroPid.Entity(variant, pos, state), Blocks.METRO_PIDS.get(variant)::get));
+		}
 		VR_METRO_DOOR = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "vr_metro_door"), BlockMetroScreen.DoorEntity::new, Blocks.VR_METRO_DOOR::get);
 		VR_STRUCTURE = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "vr_structure"), BlockStructure.BlockEntity::new, Blocks.VR_STRUCTURE::get);
 		APG_DOOR = Init.REGISTRY.registerBlockEntityType(new Identifier(Init.MOD_ID, "apg_door"), BlockAPGDoor.BlockEntity::new, Blocks.APG_DOOR::get);

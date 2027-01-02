@@ -177,7 +177,7 @@ index 27d5068..b920784 100644
  	}
  
 diff --git a/src/main/java/org/mtr/core/data/PathData.java b/src/main/java/org/mtr/core/data/PathData.java
-index 0abc719..2142f3c 100644
+index 0abc719..c3915a4 100644
 --- a/src/main/java/org/mtr/core/data/PathData.java
 +++ b/src/main/java/org/mtr/core/data/PathData.java
 @@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair;
@@ -207,7 +207,7 @@ index 0abc719..2142f3c 100644
  	public PathData(@Nullable Rail rail, long savedRailBaseId, long dwellTime, long stopIndex, double startDistance, double endDistance, Position startPosition, Angle startAngle, Position endPosition, Angle endAngle) {
  		super(savedRailBaseId, dwellTime, stopIndex, startDistance, endDistance, startPosition, startAngle, endPosition, endAngle);
  		this.rail = rail;
-+		cbtcEnabled = rail != null && rail.isCbtcEnabled();
++		cbtcEnabled = rail != null && rail.isCbtcSection();
  		reversePositions = startPosition.compareTo(endPosition) > 0;
  		if (rail != null) {
  			shape = rail.railMath.getShape();
@@ -235,7 +235,7 @@ index 0abc719..2142f3c 100644
  	@Override
  	public boolean matchesCondition(double value) {
  		return value >= startDistance;
-@@ -101,7 +123,33 @@ public class PathData extends PathDataSchema implements ConditionalList {
+@@ -101,7 +123,34 @@ public class PathData extends PathDataSchema implements ConditionalList {
  	}
  
  	public long getSpeedLimitKilometersPerHour() {
@@ -249,7 +249,8 @@ index 0abc719..2142f3c 100644
 +
 +	boolean refreshRailSettings(int speed, @Nullable Rail currentRail) {
 +		final boolean oldCbtc = cbtcEnabled;
-+		cbtcEnabled = currentRail != null && currentRail.isCbtcEnabled();
++		cbtcEnabled = currentRail != null && currentRail.isCbtcSection();
++		if (currentRail != null && !currentRail.canHaveApproachSpeeds()) rail = currentRail;
 +		// Track can be re-laid at a lower speed while a train is out on this generated path.
 +		final long oldLimit = getSpeedLimitKilometersPerHour();
 +		// Siding copies of the main route must see replacements and subsequent brush edits too.
@@ -271,10 +272,10 @@ index 0abc719..2142f3c 100644
  
  	public double getRailLength() {
 diff --git a/src/main/java/org/mtr/core/data/Rail.java b/src/main/java/org/mtr/core/data/Rail.java
-index 0ddfe09..4be0f3a 100644
+index 0ddfe09..b374738 100644
 --- a/src/main/java/org/mtr/core/data/Rail.java
 +++ b/src/main/java/org/mtr/core/data/Rail.java
-@@ -7,13 +7,20 @@ import it.unimi.dsi.fastutil.longs.LongConsumer;
+@@ -7,13 +7,24 @@ import it.unimi.dsi.fastutil.longs.LongConsumer;
  import it.unimi.dsi.fastutil.objects.*;
  import org.mtr.core.generated.data.RailSchema;
  import org.mtr.core.serializer.ReaderBase;
@@ -284,18 +285,22 @@ index 0ddfe09..4be0f3a 100644
  import org.mtr.core.tool.Utilities;
  
 +import javax.annotation.Nullable;
++import java.util.ArrayDeque;
++import java.util.Collections;
++import java.util.Deque;
 +
  public final class Rail extends RailSchema {
  
  	private long manualBlockCooldown;
 +	private boolean routeMarker;
 +	private boolean cbtcEnabled;
++	@Nullable private CbtcSection cbtcSection;
 +	@Nullable private ApproachSpeeds approachSpeeds1, approachSpeeds2;
 +	private int mediumSpeed1, mediumSpeed2;
  
  	public final double speedLimit1MetersPerMillisecond;
  	public final double speedLimit2MetersPerMillisecond;
-@@ -52,21 +59,24 @@ public final class Rail extends RailSchema {
+@@ -52,21 +63,24 @@ public final class Rail extends RailSchema {
  	}
  
  	public static Rail copy(Rail rail, Shape newShape, double newVerticalRadius) {
@@ -328,7 +333,7 @@ index 0ddfe09..4be0f3a 100644
  	}
  
  	private Rail(
-@@ -93,6 +103,85 @@ public final class Rail extends RailSchema {
+@@ -93,6 +107,123 @@ public final class Rail extends RailSchema {
  		updateData(readerBase);
  	}
  
@@ -362,7 +367,45 @@ index 0ddfe09..4be0f3a 100644
 +	}
 +
 +	public void setCbtcEnabled(boolean enabled) {
++		if (cbtcEnabled != enabled) invalidateCbtc();
 +		cbtcEnabled = enabled && transportMode == TransportMode.TRAIN;
++	}
++
++	/** The brush flag is local. Authority requires the whole connected dye block,
++	 * including its part behind the cab. Never bypass an unpainted rail or points.
++	 * Overlapping colours are checked together, as a single interlocking. */
++	public boolean isCbtcSection() {
++		if (!cbtcEnabled || signalColors.isEmpty()) return false;
++		if (cbtcSection == null || !cbtcSection.valid) cbtcSection = new CbtcSection(this);
++		return cbtcSection.enabled;
++	}
++
++	private void invalidateCbtc() {
++		if (cbtcSection != null) cbtcSection.valid = false;
++	}
++
++	private static final class CbtcSection {
++		boolean valid = true;
++		boolean enabled = true;
++
++		CbtcSection(Rail first) {
++			final Deque<Rail> pending = new ArrayDeque<>();
++			pending.add(first);
++			while (!pending.isEmpty()) {
++				final Rail rail = pending.remove();
++				if (rail.cbtcSection == this) continue;
++				rail.cbtcSection = this;
++				enabled &= rail.cbtcEnabled && !rail.isSiding && !rail.canTurnBack &&
++						rail.connectedRails1.size() <= 1 && rail.connectedRails2.size() <= 1;
++				for (Rail next : rail.connectedRails1) if (!Collections.disjoint(rail.signalColors, next.signalColors)) pending.add(next);
++				for (Rail next : rail.connectedRails2) if (!Collections.disjoint(rail.signalColors, next.signalColors)) pending.add(next);
++			}
++		}
++	}
++
++	/** Redstone/manual signal holds remain effective even under moving authority. */
++	boolean hasManualBlock() {
++		return manualBlockCooldown > 0 || currentlyBlockedVehicleIds.containsValue(0L) || currentlyBlockedVehicleIdsOld.containsValue(0L);
 +	}
 +
 +	/** Maximum km/h when entering towards a stop signal. Zero disables the rule. */
@@ -414,7 +457,7 @@ index 0ddfe09..4be0f3a 100644
  	/**
  	 * A rail is valid if all the following conditions are met:
  	 * <ul>
-@@ -109,12 +198,12 @@ public final class Rail extends RailSchema {
+@@ -109,12 +240,12 @@ public final class Rail extends RailSchema {
  	}
  
  	@Override
@@ -429,6 +472,32 @@ index 0ddfe09..4be0f3a 100644
  		return position2;
  	}
  
+@@ -216,6 +347,7 @@ public final class Rail extends RailSchema {
+ 	}
+ 
+ 	public void copySignalColors(Rail rail) {
++		invalidateCbtc();
+ 		signalColors.clear();
+ 		signalColors.addAll(rail.signalColors);
+ 	}
+@@ -230,6 +362,9 @@ public final class Rail extends RailSchema {
+ 
+ 	public void applyModification(SignalModification signalModification) {
+ 		if (matchesPositions(signalModification)) {
++			invalidateCbtc();
++			connectedRails1.forEach(Rail::invalidateCbtc);
++			connectedRails2.forEach(Rail::invalidateCbtc);
+ 			if (signalModification.getIsClearAll()) {
+ 				signalColors.clear();
+ 			} else {
+@@ -275,6 +410,7 @@ public final class Rail extends RailSchema {
+ 	}
+ 
+ 	void writeConnectedRailsCacheFromMap(Object2ObjectOpenHashMap<Position, Object2ObjectOpenHashMap<Position, Rail>> positionsToRail) {
++		invalidateCbtc();
+ 		writeConnectedRailsCacheFromMap(positionsToRail, position1, connectedRails1);
+ 		writeConnectedRailsCacheFromMap(positionsToRail, position2, connectedRails2);
+ 	}
 diff --git a/src/main/java/org/mtr/core/data/RailSpeedLimit.java b/src/main/java/org/mtr/core/data/RailSpeedLimit.java
 new file mode 100644
 index 0000000..b88a5dc
@@ -567,10 +636,10 @@ index 36a7956..aa86d36 100644
  	public boolean isValid() {
  		return !name.isEmpty();
 diff --git a/src/main/java/org/mtr/core/data/RoutePlatformData.java b/src/main/java/org/mtr/core/data/RoutePlatformData.java
-index 6f0c1cb..985020e 100644
+index 6f0c1cb..6a57ae1 100644
 --- a/src/main/java/org/mtr/core/data/RoutePlatformData.java
 +++ b/src/main/java/org/mtr/core/data/RoutePlatformData.java
-@@ -1,11 +1,14 @@
+@@ -1,11 +1,20 @@
  package org.mtr.core.data;
  
  import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -581,23 +650,35 @@ index 6f0c1cb..985020e 100644
  
  public final class RoutePlatformData extends RoutePlatformDataSchema {
  
++	/** Passenger information for this particular call. All three types are physical stops. */
++	public enum StopType {
++		NORMAL, PICK_UP_ONLY, DROP_OFF_ONLY
++	}
++
 +	private final ObjectArrayList<String> routeMarkerIds = new ObjectArrayList<>();
++	private StopType stopType = StopType.NORMAL;
  	public Platform platform;
  
  	public RoutePlatformData(long platformId) {
-@@ -17,6 +20,26 @@ public final class RoutePlatformData extends RoutePlatformDataSchema {
+@@ -17,6 +26,44 @@ public final class RoutePlatformData extends RoutePlatformDataSchema {
  		updateData(readerBase);
  	}
  
 +	@Override
 +	public void updateData(ReaderBase readerBase) {
 +		super.updateData(readerBase);
++		try {
++			stopType = StopType.valueOf(readerBase.getString("pidStopType", StopType.NORMAL.name()));
++		} catch (IllegalArgumentException ignored) {
++			stopType = StopType.NORMAL;
++		}
 +		readerBase.iterateStringArray("routeMarkerIds", routeMarkerIds::clear, routeMarkerIds::add);
 +	}
 +
 +	@Override
 +	public void serializeData(WriterBase writerBase) {
 +		super.serializeData(writerBase);
++		writerBase.writeString("pidStopType", stopType.name());
 +		if (!routeMarkerIds.isEmpty()) {
 +			final WriterBase.Array markers = writerBase.writeArray("routeMarkerIds");
 +			routeMarkerIds.forEach(markers::writeString);
@@ -609,31 +690,77 @@ index 6f0c1cb..985020e 100644
 +		return routeMarkerIds;
 +	}
 +
++	public long getPlatformId() {
++		return platformId;
++	}
++
++	public StopType getStopType() {
++		return stopType;
++	}
++
++	public void setStopType(StopType stopType) {
++		this.stopType = stopType == null ? StopType.NORMAL : stopType;
++	}
++
  	public Platform getPlatform() {
  		return platform;
  	}
 diff --git a/src/main/java/org/mtr/core/data/Siding.java b/src/main/java/org/mtr/core/data/Siding.java
-index 1d7b168..0d68164 100644
+index 1d7b168..f70cbbd 100644
 --- a/src/main/java/org/mtr/core/data/Siding.java
 +++ b/src/main/java/org/mtr/core/data/Siding.java
-@@ -30,6 +30,8 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -21,7 +21,11 @@ import org.mtr.core.tool.Utilities;
+ import org.mtr.legacy.data.DataFixer;
+ 
+ import javax.annotation.Nullable;
++import java.util.Arrays;
+ import java.util.Collections;
++import java.util.IdentityHashMap;
++import java.util.List;
++import java.util.Map;
+ import java.util.Random;
+ import java.util.function.BiConsumer;
+ import java.util.function.LongConsumer;
+@@ -30,6 +34,10 @@ public final class Siding extends SidingSchema implements Utilities {
  
  	private PathData defaultPathData;
  	private double timeOffsetForRepeating;
 +	private double[] speedCurve = new double[0];
++	private boolean replanPerformance;
++	private boolean cbtcEnabled;
 +	private long plannedJourneyTime;
  
  	private final ObjectArrayList<SidingPathFinder<Depot, Siding, Station, Platform>> sidingPathFinderSidingToMainRoute = new ObjectArrayList<>();
  	private final ObjectArrayList<SidingPathFinder<Station, Platform, Depot, Siding>> sidingPathFinderMainRouteToSiding = new ObjectArrayList<>();
-@@ -85,9 +87,31 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -46,6 +54,11 @@ public final class Siding extends SidingSchema implements Utilities {
+ 	 * Mapping of platform ID to stop times
+ 	 */
+ 	private final Long2ObjectAVLTreeMap<ObjectArraySet<Trip.StopTime>> platformTripStopTimes = new Long2ObjectAVLTreeMap<>();
++	// A circular service can visit the same platform twice, with different remaining paths.
++	private final Map<Trip.StopTime, Integer> stopPathIndices = new IdentityHashMap<>();
++	// Planner clock at the start of each rail, including rails with no scheduled call.
++	private long[] railEntryMillis = new long[0];
++	private long firstPlatformMillis = Long.MAX_VALUE;
+ 	/**
+ 	 * Absolute departures (millis after 12am UTC) for this siding only
+ 	 */
+@@ -84,10 +97,49 @@ public final class Siding extends SidingSchema implements Utilities {
+ 
  	@Override
  	public void updateData(ReaderBase readerBase) {
++		final double previousLimit = maxManualSpeed, previousAcceleration = acceleration, previousDeceleration = deceleration;
++		final double[] previousCurve = speedCurve;
  		super.updateData(readerBase);
 +		if (transportMode == TransportMode.TRAIN) {
++			setCbtcEnabled(readerBase.getBoolean("cbtcEnabled", cbtcEnabled));
 +			speedCurve = TrainPerformance.read(readerBase, speedCurve);
 +			if (speedCurve.length > 0) {
 +				setAcceleration(acceleration);
 +				setDeceleration(deceleration);
++			}
++			if (defaultPathData != null && !pathMainRoute.isEmpty() && (previousLimit != maxManualSpeed ||
++					previousAcceleration != acceleration || previousDeceleration != deceleration || !Arrays.equals(previousCurve, speedCurve))) {
++				replanPerformance = true;
 +			}
 +		}
  		vehicles.removeIf(vehicle -> !vehicle.getIsOnRoute());
@@ -642,7 +769,17 @@ index 1d7b168..0d68164 100644
 +	@Override
 +	public void serializeData(WriterBase writerBase) {
 +		super.serializeData(writerBase);
++		if (transportMode == TransportMode.TRAIN) writerBase.writeBoolean("cbtcEnabled", cbtcEnabled);
 +		if (transportMode == TransportMode.TRAIN) TrainPerformance.write(writerBase, speedCurve);
++	}
++
++	public boolean isCbtcEnabled() {
++		return cbtcEnabled;
++	}
++
++	public void setCbtcEnabled(boolean enabled) {
++		cbtcEnabled = enabled && transportMode == TransportMode.TRAIN;
++		vehicles.forEach(vehicle -> vehicle.vehicleExtraData.setCbtcEnabled(cbtcEnabled));
 +	}
 +
 +	public double[] getSpeedCurve() {
@@ -657,7 +794,7 @@ index 1d7b168..0d68164 100644
  	@Override
  	public void serializeFullData(WriterBase writerBase) {
  		super.serializeFullData(writerBase);
-@@ -310,7 +334,16 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -310,7 +362,16 @@ public final class Siding extends SidingSchema implements Utilities {
  				if (trainsAtDepot > 1) {
  					trainsToRemove.add(vehicle);
  				} else if (!pathSidingToMainRoute.isEmpty() && !getIsManual()) {
@@ -675,7 +812,94 @@ index 1d7b168..0d68164 100644
  					if (departureIndex >= 0 && departureIndex < departures.size()) {
  						if (!transportMode.continuousMovement && vehicles.stream().anyMatch(checkVehicle -> checkVehicle.getDepartureIndex() == departureIndex)) {
  							if (millisElapsed <= MILLIS_PER_HOUR) {
-@@ -511,6 +544,7 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -389,6 +450,86 @@ public final class Siding extends SidingSchema implements Utilities {
+ 		vehicles.forEach(vehicle -> vehicle.vehicleExtraData.iterateRidingEntities(vehicleRidingEntity -> consumer.accept(vehicle.vehicleExtraData, vehicleRidingEntity)));
+ 	}
+ 
++	/** Read-only survey of physical platform movements, independent of passenger calls.
++	 * A negative time means some part of the train still occupies the platform rail. */
++	@FunctionalInterface
++	public interface PlatformTraffic {
++		void visit(PathData part, long trainId, long millisToEntry, boolean stopping);
++	}
++
++	public void collectPlatformTraffic(long now, long horizon, PlatformTraffic traffic) {
++		if (transportMode != TransportMode.TRAIN || area == null || railEntryMillis.length == 0) return;
++		for (Vehicle vehicle : vehicles) {
++			if (vehicle.getIsOnRoute()) {
++				vehicle.surveyPlatforms(railEntryMillis, 0, horizon, traffic);
++			} else if (!getIsManual() && firstPlatformMillis <= horizon) {
++				// A platform can be less than 30 seconds from the yard. Only predict
++				// a launch when an actual train is available to work the departure.
++				final long interval = getRepeatInterval(MILLIS_PER_DAY);
++				long delay = Long.MAX_VALUE;
++				for (int i = 0; i < departures.size(); i++) {
++					final long difference = departures.getLong(i) - now;
++					final long wait = interval > 0 ? Math.floorMod(difference, interval) : difference;
++					if (wait < 0 || wait > horizon - firstPlatformMillis || wait >= delay) continue;
++					final int index = i;
++					if (vehicles.stream().noneMatch(other -> other.getIsOnRoute() && other.getDepartureIndex() == index)) delay = wait;
++				}
++				if (delay <= horizon) vehicle.surveyPlatforms(railEntryMillis, delay, horizon, traffic);
++			}
++		}
++	}
++
++	/** Simulator-thread view for platform screens. Keep timetable order, not
++	 * arrival order, and only retain the earliest requested departures. */
++	public void collectDepartures(long currentMillis, long platformId, int count, List<Departure> result) {
++		if (count <= 0 || transportMode != TransportMode.TRAIN || !platformTripStopTimes.containsKey(platformId)) return;
++		final long interval = getRepeatInterval(MILLIS_PER_DAY);
++		if (interval <= 0) return;
++		// A short loop may repeat thousands of times per day. Only the first
++		// few cycles can contribute to a board with at most four rows.
++		final long horizon = Math.min(MILLIS_PER_DAY, Math.min(MILLIS_PER_DAY, interval) * (count + 1L));
++		final List<PathData> path = fullPath();
++		iterateArrivals(currentMillis, platformId, 0, horizon, (trip, tripStopIndex, stop, arrival, departure, predicted, deviation, departureIndex, offset) -> {
++			final Integer index = stopPathIndices.get(stop);
++			if (index == null || index >= path.size()) return;
++			final long expected = departure + deviation;
++			final boolean atPlatform = predicted && arrival + deviation <= currentMillis;
++			int position = 0;
++			while (position < result.size() && (result.get(position).atPlatform == atPlatform ?
++					result.get(position).expected <= expected : result.get(position).atPlatform)) position++;
++			if (position >= count) return;
++			long closing = 0;
++			if (atPlatform) {
++				for (Vehicle vehicle : vehicles) {
++					if (vehicle.getDepartureIndex() == departureIndex && vehicle.stoppedAt(path.get(index), trip.tripIndexInBlock == 0 && tripStopIndex == 0)) {
++						closing = vehicle.doorClosingMillis();
++						break;
++					}
++				}
++			}
++			result.add(position, new Departure(stop, path, index, departure, expected, atPlatform, closing));
++			if (result.size() > count) result.remove(count);
++		});
++	}
++
++	public static final class Departure {
++		public final Trip.StopTime stop;
++		public final List<PathData> path;
++		public final int pathIndex;
++		public final long scheduled, expected, closingMillis;
++		public final boolean atPlatform;
++
++		private Departure(Trip.StopTime stop, List<PathData> path, int pathIndex, long scheduled, long expected, boolean atPlatform, long closingMillis) {
++			this.stop = stop;
++			this.path = path;
++			this.pathIndex = pathIndex;
++			this.scheduled = scheduled;
++			this.expected = expected;
++			this.atPlatform = atPlatform;
++			this.closingMillis = closingMillis;
++		}
++	}
++
+ 	public void getArrivals(long currentMillis, Platform platform, long count, ObjectArrayList<ArrivalResponse> arrivalResponseList) {
+ 		final long[] maxArrivalAndCount = {0, 0};
+ 		final ObjectArrayList<ArrivalResponse> tempArrivalResponseList = new ObjectArrayList<>();
+@@ -511,6 +652,7 @@ public final class Siding extends SidingSchema implements Utilities {
  	}
  
  	long getJourneyTime() {
@@ -683,10 +907,21 @@ index 1d7b168..0d68164 100644
  		final TimeSegment lastTimeSegment = Utilities.getElement(timeSegments, -1);
  		return lastTimeSegment == null ? 0 : (long) Math.ceil(lastTimeSegment.startTime + lastTimeSegment.startSpeed / lastTimeSegment.acceleration);
  	}
-@@ -518,6 +552,22 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -518,6 +660,33 @@ public final class Siding extends SidingSchema implements Utilities {
  	void writePathCache() {
  		PathData.writePathCache(pathSidingToMainRoute, data, transportMode);
  		PathData.writePathCache(pathMainRouteToSiding, data, transportMode);
++		// Wait for the dashboard update to finish. MAGIC may already have rebuilt
++		// the plan for a new speed cap or starting rate, but misses curve-only edits.
++		if (replanPerformance && area != null && !area.getPath().isEmpty() && !pathSidingToMainRoute.isEmpty() &&
++				(area.getRepeatInfinitely() || !pathMainRouteToSiding.isEmpty())) {
++			final ObjectArrayList<Vehicle> active = new ObjectArrayList<>(vehicles);
++			try {
++				generatePathDistancesAndTimeSegments();
++			} finally {
++				vehicles.addAll(active);
++			}
++		}
 +		refreshApproachSpeeds();
 +	}
 +
@@ -706,7 +941,7 @@ index 1d7b168..0d68164 100644
  	}
  
  	long getRepeatInterval(long defaultAmount) {
-@@ -569,12 +619,12 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -569,12 +738,12 @@ public final class Siding extends SidingSchema implements Utilities {
  		}
  	}
  
@@ -722,15 +957,28 @@ index 1d7b168..0d68164 100644
  				return i;
  			}
  		}
-@@ -705,6 +755,7 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -697,14 +866,19 @@ public final class Siding extends SidingSchema implements Utilities {
+ 	}
+ 
+ 	/**
+-	 * After a path is set, generate the distance and time values. Should only be called during initialization and after a path is generated.
++	 * Generate distances and times after path generation or a change to the siding performance.
+ 	 */
+ 	private void generatePathDistancesAndTimeSegments() {
++		replanPerformance = false;
+ 		vehicles.clear();
+ 		pathMainRoute.clear();
  		trips.clear();
  		platformTripStopTimes.clear();
++		stopPathIndices.clear();
++		railEntryMillis = new long[0];
++		firstPlatformMillis = Long.MAX_VALUE;
  		timeSegments.clear();
 +		plannedJourneyTime = 0;
  
  		if (pathSidingToMainRoute.isEmpty() || area == null || area.getPath().isEmpty() || !area.getRepeatInfinitely() && pathMainRouteToSiding.isEmpty()) {
  			pathSidingToMainRoute.clear();
-@@ -733,10 +784,10 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -733,10 +907,13 @@ public final class Siding extends SidingSchema implements Utilities {
  			SidingPathFinder.generatePathDataDistances(pathMainRoute, Utilities.getElement(pathSidingToMainRoute, -1).getEndDistance());
  			SidingPathFinder.generatePathDataDistances(pathMainRouteToSiding, Utilities.getElement(pathMainRoute, -1).getEndDistance());
  
@@ -741,11 +989,14 @@ index 1d7b168..0d68164 100644
 +			// generatePathDataDistances created private, per-occurrence sections for this siding.
 +			// These are also the sections used by its trains, including the approach from the yard.
 +			final ObjectArrayList<PathData> path = fullPath();
-+			if (transportMode == TransportMode.TRAIN) ApproachSpeeds.refresh(data, path);
++			if (transportMode == TransportMode.TRAIN) {
++				railEntryMillis = new long[path.size() + 1];
++				ApproachSpeeds.refresh(data, path);
++			}
  
  			final double totalDistance = Utilities.getElement(path, -1).getEndDistance();
  			final DoubleArrayList stoppingDistances = new DoubleArrayList();
-@@ -751,16 +802,20 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -751,21 +928,31 @@ public final class Siding extends SidingSchema implements Utilities {
  				final Route route = area.routes.get(i);
  				route.durations.clear();
  				for (int j = 0; j < route.getRoutePlatforms().size(); j++) {
@@ -769,7 +1020,18 @@ index 1d7b168..0d68164 100644
  			double speed = 0;
  			double time = 0;
  			LongConsumer writeRouteDuration = null;
-@@ -780,27 +835,43 @@ public final class Siding extends SidingSchema implements Utilities {
+ 			int tripStopIndex = 0;
+ 			for (int i = 0; i < path.size(); i++) {
++				if (transportMode == TransportMode.TRAIN) {
++					railEntryMillis[i] = (long) time;
++					// Most yard approaches are long enough to skip looking up a
++					// pending dispatch on every display refresh.
++					if (firstPlatformMillis == Long.MAX_VALUE && path.get(i).getRail().isPlatform()) firstPlatformMillis = railEntryMillis[i];
++				}
+ 				if (railProgress >= nextStoppingDistance) {
+ 					if (stoppingDistances.isEmpty()) {
+ 						nextStoppingDistance = totalDistance;
+@@ -780,27 +967,47 @@ public final class Siding extends SidingSchema implements Utilities {
  
  				final PathData pathData = path.get(i);
  				final double currentDistance = pathData.getEndDistance();
@@ -801,7 +1063,11 @@ index 1d7b168..0d68164 100644
  						speedChange = -1;
  					} else {
 -						final double upcomingSlowerSpeed = getUpcomingSlowerSpeed(path, i, railProgress, speed, deceleration);
-+						final double upcomingSlowerSpeed = getUpcomingSlowerSpeed(path, i, railProgress, speed, performance);
++						// Match Vehicle.simulateMoving. MAGIC caps the constant-rate overload
++						// while custom curves need the full braking profile.
++						final double upcomingSlowerSpeed = performance.scaled()
++								? getUpcomingSlowerSpeed(path, i, railProgress, speed, performance)
++								: getUpcomingSlowerSpeed(path, i, railProgress, speed, deceleration);
  						if (upcomingSlowerSpeed >= 0 && speed > upcomingSlowerSpeed) {
  							// Slower rail ahead
 -							speed = Math.max(speed - deceleration, upcomingSlowerSpeed);
@@ -820,7 +1086,7 @@ index 1d7b168..0d68164 100644
  								speedChange = 1;
  							} else {
  								speedChange = 0;
-@@ -808,14 +879,24 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -808,14 +1015,24 @@ public final class Siding extends SidingSchema implements Utilities {
  						}
  					}
  
@@ -848,7 +1114,27 @@ index 1d7b168..0d68164 100644
  				if (pathData.getSavedRailBaseId() != 0) {
  					final long startTime = Math.round(time);
  					time += pathData.getDwellTime();
-@@ -849,6 +930,10 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -833,14 +1050,17 @@ public final class Siding extends SidingSchema implements Utilities {
+ 						}
+ 
+ 						final Trip currentTrip = Utilities.getElement(trips, -1);
++						final Trip.StopTime stop;
+ 						if (currentTrip == null || routePlatformInfo.routeIndex != currentTrip.routeIndex) {
+ 							final Trip trip = new Trip(routePlatformInfo.route, routePlatformInfo.routeIndex, trips.size(), this);
+ 							tripStopIndex = 0;
+-							platformTripStopTimes.get(pathData.getSavedRailBaseId()).add(trip.addStopTime(startTime, endTime, pathData.getSavedRailBaseId(), 0, routePlatformInfo.customDestination));
++							stop = trip.addStopTime(startTime, endTime, pathData.getSavedRailBaseId(), 0, routePlatformInfo.customDestination);
+ 							trips.add(trip);
+ 						} else {
+-							platformTripStopTimes.get(pathData.getSavedRailBaseId()).add(currentTrip.addStopTime(startTime, endTime, pathData.getSavedRailBaseId(), tripStopIndex, routePlatformInfo.customDestination));
++							stop = currentTrip.addStopTime(startTime, endTime, pathData.getSavedRailBaseId(), tripStopIndex, routePlatformInfo.customDestination);
+ 						}
++						platformTripStopTimes.get(pathData.getSavedRailBaseId()).add(stop);
++						stopPathIndices.put(stop, i);
+ 
+ 						if (writeRouteDuration != null) {
+ 							writeRouteDuration.accept(startTime);
+@@ -849,6 +1069,10 @@ public final class Siding extends SidingSchema implements Utilities {
  						writeRouteDuration = newStartTime -> routePlatformInfo.route.durations.add(newStartTime - endTime);
  						tripStopIndex++;
  						routePlatformInfoList.removeFirst();
@@ -859,15 +1145,17 @@ index 1d7b168..0d68164 100644
  					}
  				} else {
  					time += pathData.getDwellTime();
-@@ -860,6 +945,7 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -859,7 +1083,9 @@ public final class Siding extends SidingSchema implements Utilities {
+ 				}
  			}
  
++			if (transportMode == TransportMode.TRAIN) railEntryMillis[path.size()] = (long) time;
  			timeOffsetForRepeating = time - timeOffsetForRepeating;
 +			if (performance.scaled()) plannedJourneyTime = (long) time;
  		}
  	}
  
-@@ -882,6 +968,7 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -882,6 +1108,7 @@ public final class Siding extends SidingSchema implements Utilities {
  	}
  
  	public static double roundAcceleration(double acceleration) {
@@ -875,29 +1163,35 @@ index 1d7b168..0d68164 100644
  		final double tempAcceleration = Utilities.round(acceleration, 8);
  		return tempAcceleration <= 0 ? ACCELERATION_DEFAULT : Math.clamp(tempAcceleration, MIN_ACCELERATION, MAX_ACCELERATION);
  	}
-@@ -892,7 +979,11 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -892,7 +1119,16 @@ public final class Siding extends SidingSchema implements Utilities {
  	 * @return the new slower speed or -1 if no change
  	 */
  	public static double getUpcomingSlowerSpeed(ObjectList<PathData> path, int currentIndex, double railProgress, double currentSpeed, double deceleration) {
 -		final double stoppingDistance = 0.5 * currentSpeed * currentSpeed / deceleration;
-+		return getUpcomingSlowerSpeed(path, currentIndex, railProgress, currentSpeed, new TrainPerformance(ACCELERATION_DEFAULT, deceleration));
++		// The timetable invokes this every simulated millisecond. Keep constant braking allocation-free.
++		return getUpcomingSlowerSpeed(path, currentIndex, railProgress, currentSpeed, deceleration, null);
 +	}
 +
 +	static double getUpcomingSlowerSpeed(ObjectList<PathData> path, int currentIndex, double railProgress, double currentSpeed, TrainPerformance performance) {
-+		final double stoppingDistance = performance.stoppingDistance(currentSpeed);
++		return getUpcomingSlowerSpeed(path, currentIndex, railProgress, currentSpeed, 0, performance);
++	}
++
++	private static double getUpcomingSlowerSpeed(ObjectList<PathData> path, int currentIndex, double railProgress, double currentSpeed, double deceleration, @Nullable TrainPerformance performance) {
++		final double stoppingDistance = performance == null ? 0.5 * currentSpeed * currentSpeed / deceleration : performance.stoppingDistance(currentSpeed);
  		int index = currentIndex + 1;
  		double railSpeed = -1;
  		double bestDistance = 0;
-@@ -905,7 +996,7 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -905,7 +1141,8 @@ public final class Siding extends SidingSchema implements Utilities {
  
  			final double newRailSpeed = pathData.getSpeedLimitMetersPerMillisecond();
  			final double distance = pathData.getStartDistance() - railProgress;
 -			if (newRailSpeed < currentSpeed && distance >= bestDistance && distance <= 0.5 * (currentSpeed * currentSpeed - newRailSpeed * newRailSpeed) / deceleration) {
-+			if (newRailSpeed < currentSpeed && distance >= bestDistance && distance <= performance.brakingDistance(currentSpeed, newRailSpeed)) {
++			if (newRailSpeed < currentSpeed && distance >= bestDistance && distance <= (performance == null ?
++					0.5 * (currentSpeed * currentSpeed - newRailSpeed * newRailSpeed) / deceleration : performance.brakingDistance(currentSpeed, newRailSpeed))) {
  				railSpeed = newRailSpeed;
  				bestDistance = distance;
  			}
-@@ -924,12 +1015,14 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -924,12 +1161,14 @@ public final class Siding extends SidingSchema implements Utilities {
  		private final int routeIndex;
  		private final long platformId;
  		private final String customDestination;
@@ -913,7 +1207,7 @@ index 1d7b168..0d68164 100644
  		}
  	}
  
-@@ -941,6 +1034,7 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -941,6 +1180,7 @@ public final class Siding extends SidingSchema implements Utilities {
  		private final int speedChange;
  		private final double acceleration;
  		private final double deceleration;
@@ -921,7 +1215,7 @@ index 1d7b168..0d68164 100644
  
  		private TimeSegment(double startRailProgress, double startSpeed, double startTime, int speedChange, double acceleration, double deceleration) {
  			this.startRailProgress = startRailProgress;
-@@ -958,6 +1052,9 @@ public final class Siding extends SidingSchema implements Utilities {
+@@ -958,6 +1198,9 @@ public final class Siding extends SidingSchema implements Utilities {
  
  		private double getTimeAlongRoute(double railProgress) {
  			final double distance = railProgress - startRailProgress;
@@ -932,10 +1226,17 @@ index 1d7b168..0d68164 100644
  				return startTime + distance / startSpeed;
  			} else {
 diff --git a/src/main/java/org/mtr/core/data/Vehicle.java b/src/main/java/org/mtr/core/data/Vehicle.java
-index dbe8d97..4bc9c31 100644
+index dbe8d97..b4f426a 100644
 --- a/src/main/java/org/mtr/core/data/Vehicle.java
 +++ b/src/main/java/org/mtr/core/data/Vehicle.java
-@@ -13,6 +13,7 @@ import org.mtr.core.Main;
+@@ -7,17 +7,20 @@ import it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
+ import it.unimi.dsi.fastutil.longs.Long2LongAVLTreeMap;
+ import it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
+ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
++import it.unimi.dsi.fastutil.objects.ObjectList;
+ import it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair;
+ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+ import org.mtr.core.Main;
  import org.mtr.core.generated.data.VehicleSchema;
  import org.mtr.core.path.SidingPathFinder;
  import org.mtr.core.serializer.ReaderBase;
@@ -943,32 +1244,44 @@ index dbe8d97..4bc9c31 100644
  import org.mtr.core.simulation.Simulator;
  import org.mtr.core.tool.Utilities;
  import org.mtr.core.tool.Vector;
-@@ -33,7 +34,12 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 
+ import javax.annotation.Nullable;
++import java.util.Collections;
+ import java.util.UUID;
+ 
+ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -33,7 +36,18 @@ public class Vehicle extends VehicleSchema implements Utilities {
  	 */
  	private long manualCooldown;
  	private long doorCooldown;
 +	private long departureCountdown = -1;
++	private long stationaryMillis;
++	public static final int CBTC_CHANGEOVER_MILLIS = 3000;
++	// Let at least one 10 Hz signal survey see the released aspect at a zero-dwell platform.
++	private static final int CBTC_MINIMUM_DWELL = CBTC_CHANGEOVER_MILLIS + 100;
++	public static final int TRAIN_SEPARATION = 25;
 +	private final TrainHorns horns = new TrainHorns();
 +	@Nullable private TrainHorns.Dispatcher hornDispatcher;
  	private boolean atoOverride;
 +	private boolean manualProtection;
++	private boolean onNextLap;
 +	private int lastEnteredRail = -1;
  
  	public final VehicleExtraData vehicleExtraData;
  	private final Siding siding;
-@@ -51,6 +57,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -51,6 +65,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
  		super(transportMode, data);
  		this.siding = siding;
  		this.vehicleExtraData = vehicleExtraData;
-+		if (siding != null) vehicleExtraData.setSpeedCurve(siding.getSpeedCurve());
++		applySidingSettings();
  		this.isClientside = !(data instanceof Simulator);
  	}
  
-@@ -58,8 +65,14 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -58,8 +73,14 @@ public class Vehicle extends VehicleSchema implements Utilities {
  		super(readerBase, data);
  		this.siding = siding;
  		this.vehicleExtraData = vehicleExtraData;
-+		if (siding != null) vehicleExtraData.setSpeedCurve(siding.getSpeedCurve());
++		applySidingSettings();
  		this.isClientside = !(data instanceof Simulator);
  		updateData(readerBase);
 +		if (!isClientside && transportMode == TransportMode.TRAIN && getIsOnRoute()) {
@@ -979,13 +1292,14 @@ index dbe8d97..4bc9c31 100644
  	}
  
  	/**
-@@ -70,6 +83,25 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -70,6 +91,62 @@ public class Vehicle extends VehicleSchema implements Utilities {
  		this(new VehicleExtraData(readerBase), null, readerBase, new ClientData());
  	}
  
 +	@Override
 +	public void serializeData(WriterBase writer) {
 +		super.serializeData(writer);
++		if (onNextLap) writer.writeBoolean("onNextLap", true);
 +		// World saves and vehicle updates both include the vehicle. Clients may have only a slice of the path.
 +		if (vehicleExtraData.getMediumSpeed() > 0) {
 +			writer.writeInt("mediumSpeed", vehicleExtraData.getMediumSpeed());
@@ -996,16 +1310,52 @@ index dbe8d97..4bc9c31 100644
 +	@Override
 +	public void updateData(ReaderBase reader) {
 +		super.updateData(reader);
++		onNextLap = reader.getBoolean("onNextLap", false);
 +		final int kmh = reader.getInt("mediumSpeed", 0);
 +		final double end = reader.getDouble("mediumSpeedEnd", 0);
 +		if (kmh > 0 && Double.isFinite(end) && end >= railProgress) vehicleExtraData.setMediumSpeed(kmh, end);
 +		else vehicleExtraData.setMediumSpeed(0, 0);
 +	}
 +
++	private void applySidingSettings() {
++		if (siding != null) {
++			vehicleExtraData.setSpeedCurve(siding.getSpeedCurve());
++			vehicleExtraData.setCbtcEnabled(siding.isCbtcEnabled());
++		}
++	}
++
++	/** A protective brake must not switch a manually driven train into moving block. */
++	public boolean isCbtcAutomatic() {
++		return transportMode == TransportMode.TRAIN && vehicleExtraData.isCbtcEnabled() &&
++				!manualProtection && !vehicleExtraData.getIsCurrentlyManual();
++	}
++
++	private boolean cbtcDriver() {
++		return transportMode == TransportMode.TRAIN && vehicleExtraData.isCbtcEnabled() && !manualProtection && !isCurrentlyManual();
++	}
++
++	public boolean changeoverComplete() {
++		return speed == 0 && stationaryMillis >= CBTC_CHANGEOVER_MILLIS;
++	}
++
++	/** After a lap the rear is still on the last route rails, not on the siding approach. */
++	public int previousPathIndex(int index) {
++		return onNextLap && index == vehicleExtraData.getRepeatIndex1() && vehicleExtraData.getRepeatIndex2() > index ?
++				vehicleExtraData.getRepeatIndex2() - 1 : index - 1;
++	}
++
++	private boolean changeover(int index) {
++		if (index <= 0 || !cbtcDriver()) return false;
++		final PathData previous = vehicleExtraData.immutablePath.get(index - 1);
++		final PathData next = Utilities.getElement(vehicleExtraData.immutablePath, vehicleExtraData.nextPathIndex(index - 1));
++		return previous.getRail().isPlatform() && next != null && !previous.isOppositeRail(next) &&
++				previous.getRail().isCbtcSection() != next.getRail().isCbtcSection();
++	}
++
  	@Override
  	public boolean isValid() {
  		return true;
-@@ -79,6 +111,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -79,16 +156,96 @@ public class Vehicle extends VehicleSchema implements Utilities {
  		return speed != 0;
  	}
  
@@ -1014,10 +1364,96 @@ index dbe8d97..4bc9c31 100644
 +		return departureCountdown;
 +	}
 +
++	boolean stoppedAt(PathData part, boolean firstCall) {
++		if (!getIsOnRoute() || speed != 0) return false;
++		if (railProgress == part.getEndDistance()) return true;
++		// On a repeating depot the timetable suppresses the last arrival and
++		// lists the next lap's first call, while the nose is still at the end.
++		if (firstCall) {
++			for (int i = vehicleExtraData.getRepeatIndex2() - 1; i >= 0; i--) {
++				final PathData last = vehicleExtraData.immutablePath.get(i);
++				if (last.getSavedRailBaseId() != 0) return railProgress == last.getEndDistance() && part.getSavedRailBaseId() == last.getSavedRailBaseId();
++			}
++		}
++		return false;
++	}
++
++	long doorClosingMillis() {
++		return vehicleExtraData.getDoorMultiplier() < 0 ? Math.max(0, doorCooldown - DOOR_DELAY) : 0;
++	}
++
  	public boolean getIsOnRoute() {
  		return railProgress > vehicleExtraData.getDefaultPosition();
  	}
-@@ -96,9 +133,12 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 
++	/** Sample the real footprint separately from the forward prediction. A train
++	 * can cover several rails, or still have its tail on the previous lap. */
++	void surveyPlatforms(long[] entry, long dispatchDelay, long horizon, Siding.PlatformTraffic traffic) {
++		final ObjectList<PathData> path = vehicleExtraData.immutablePath;
++		final int end = entry.length - 1;
++		final int current = Utilities.getIndexFromConditionalList(path, railProgress);
++		if (current < 0 || current >= path.size() || current > end || path.size() < end || siding == null) return;
++		final boolean running = getIsOnRoute();
++		final boolean boundary = current == end || railProgress == path.get(current).getStartDistance();
++		long clock = -dispatchDelay;
++		if (running) {
++			double nose = railProgress;
++			final double length = vehicleExtraData.getTotalVehicleLength();
++			int i = current;
++			for (int visited = 0; i >= 0 && visited < path.size(); visited++) {
++				final PathData part = path.get(i);
++				if (nose - length >= part.getEndDistance()) break;
++				if (i < end && nose > part.getStartDistance()) reportPlatform(i, -1, traffic);
++				final int previous = previousPathIndex(i);
++				if (previous >= i) nose += path.get(previous).getEndDistance() - part.getStartDistance();
++				i = previous;
++			}
++			if (boundary && current > 0) {
++				final long dwell = path.get(current - 1).getDwellTime() - elapsedDwellTime;
++				clock = entry[current] - Math.max(0, Math.max(dwell, departureCountdown));
++			} else {
++				// Use the same speed profile as the departure predictions. A delayed
++				// or held train advances this clock only as it advances along the path.
++				final long planned = Math.round(siding.getTimeAlongRoute(railProgress));
++				clock = Math.max(entry[current], Math.min(planned, entry[current + 1] - path.get(current).getDwellTime()));
++			}
++		}
++
++		int i = boundary ? current - 1 : current;
++		for (int visited = 0; visited < end; visited++) {
++			final int next = vehicleExtraData.nextPathIndex(i);
++			if (next < 0 || next >= end) break;
++			if (next <= i) clock -= entry[end] - entry[next];
++			final long remaining = entry[next] - clock;
++			if (remaining > horizon) break;
++			reportPlatform(next, Math.max(0, remaining), traffic);
++			i = next;
++		}
++	}
++
++	private void reportPlatform(int index, long remaining, Siding.PlatformTraffic traffic) {
++		final PathData part = vehicleExtraData.immutablePath.get(index);
++		if (!part.getRail().isPlatform()) return;
++		// A platform reversal also includes the same rail in the outbound
++		// direction without another saved call. It is still the stopping train.
++		final int previous = previousPathIndex(index);
++		final boolean stopping = part.getSavedRailBaseId() != 0 || part.getDwellTime() > 0 ||
++				previous >= 0 && part.isOppositeRail(vehicleExtraData.immutablePath.get(previous));
++		traffic.visit(part, id, remaining, stopping);
++	}
++
+ 	public boolean getReversed() {
+ 		return reversed;
+ 	}
+ 
+ 	public boolean closeToDepot() {
+-		return !getIsOnRoute() || railProgress < vehicleExtraData.getTotalVehicleLength() + vehicleExtraData.getRailLength();
++		final double spawnClearance = transportMode == TransportMode.TRAIN ? vehicleExtraData.getDefaultPosition() + TRAIN_SEPARATION : 0;
++		return !getIsOnRoute() || railProgress < vehicleExtraData.getTotalVehicleLength() + Math.max(vehicleExtraData.getRailLength(), spawnClearance);
+ 	}
+ 
+ 	public void initVehiclePositions(Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>> vehiclePositions) {
+@@ -96,9 +253,14 @@ public class Vehicle extends VehicleSchema implements Utilities {
  	}
  
  	public void simulate(long millisElapsed, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> vehiclePositions, @Nullable Long2LongAVLTreeMap vehicleTimesAlongRoute) {
@@ -1027,10 +1463,12 @@ index dbe8d97..4bc9c31 100644
  		final BooleanBooleanImmutablePair containsDriverAndDoorOverride = vehicleExtraData.containsDriverAndDoorOverride();
  		manualCooldown = vehicleExtraData.getIsManualAllowed() && containsDriverAndDoorOverride.leftBoolean() ? vehicleExtraData.getManualToAutomaticTime() : Math.max(0, manualCooldown - millisElapsed);
 +		if (manualCooldown == 0 || !atoOverride) manualProtection = false;
++		// Dwell can be shortened for late running. Changeovers always use actual stationary time.
++		stationaryMillis = speed == 0 && getIsOnRoute() ? Math.min(CBTC_MINIMUM_DWELL, stationaryMillis + millisElapsed) : 0;
  		doorCooldown = vehicleExtraData.getDoorMultiplier() > 0 || containsDriverAndDoorOverride.rightBoolean() ? DOOR_MOVE_TIME + DOOR_DELAY : Math.max(0, doorCooldown - millisElapsed);
  
  		if (getIsOnRoute()) {
-@@ -112,14 +152,22 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -112,14 +274,22 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			} else {
  				// If the vehicle is on route normally
  				currentIndex = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress);
@@ -1053,7 +1491,7 @@ index dbe8d97..4bc9c31 100644
  			}
  		} else {
  			currentIndex = 0;
-@@ -128,6 +176,12 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -128,8 +298,23 @@ public class Vehicle extends VehicleSchema implements Utilities {
  
  		stoppingCooldown = Math.max(0, stoppingCooldown - millisElapsed);
  
@@ -1061,12 +1499,24 @@ index dbe8d97..4bc9c31 100644
 +			if (departureCountdown < 0 || isCurrentlyManual()) horns.cancel();
 +			// Send the active driving mode in the same update as its speed target and power level.
 +			vehicleExtraData.setIsCurrentlyManual(isCurrentlyManual());
++			if (vehicleExtraData.isCbtcEnabled()) {
++				int nose = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress);
++				// The nose sits on a boundary during dwell. Keep the incoming cab mode until transfer.
++				if (nose > 0 && railProgress == vehicleExtraData.immutablePath.get(nose).getStartDistance() && changeover(nose)) {
++					nose = changeoverComplete() ? vehicleExtraData.nextPathIndex(nose - 1) : nose - 1;
++				}
++				vehicleExtraData.setCbtcActive(getIsOnRoute() && isCbtcAutomatic() && nose >= 0 && vehicleExtraData.immutablePath.get(nose).getRail().isCbtcSection());
++			}
 +		}
 +
  		if (vehiclePositions != null && vehiclePositions.size() > 1) {
- 			writeVehiclePositions(currentIndex, vehiclePositions.get(1));
+-			writeVehiclePositions(currentIndex, vehiclePositions.get(1));
++			// A crossing tick can span several short rails. Publish the actual nose and tail.
++			writeVehiclePositions(transportMode == TransportMode.TRAIN ? Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress) : currentIndex, vehiclePositions.get(1));
  		}
-@@ -139,17 +193,26 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 
+ 		if (vehicleTimesAlongRoute != null) {
+@@ -139,17 +324,26 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			}
  		}
  
@@ -1101,7 +1551,7 @@ index dbe8d97..4bc9c31 100644
  	public void startUp(long newDepartureIndex, long newSidingDepartureTime) {
  		if (isClientside) {
  			Main.LOGGER.warn("Vehicle#startUp should only be called on the server side!");
-@@ -159,6 +222,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -159,6 +353,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
  
  		// Ensure doors are closed before starting up
  		if (doorCooldown == 0) {
@@ -1109,7 +1559,7 @@ index dbe8d97..4bc9c31 100644
  			departureIndex = newDepartureIndex;
  			sidingDepartureTime = newSidingDepartureTime;
  			railProgress += Siding.ACCELERATION_DEFAULT;
-@@ -242,6 +306,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -242,6 +437,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
  
  					if (vehicleRidingEntity.manualToggleAto()) {
  						atoOverride = speed > 0 && !atoOverride;
@@ -1117,16 +1567,17 @@ index dbe8d97..4bc9c31 100644
  					}
  
  					if (vehicleRidingEntity.manualAccelerate()) {
-@@ -264,6 +329,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -264,6 +460,9 @@ public class Vehicle extends VehicleSchema implements Utilities {
  	}
  
  	private void simulateInDepot() {
++		onNextLap = false;
 +		lastEnteredRail = -1;
 +		vehicleExtraData.setMediumSpeed(0, 0);
  		railProgress = vehicleExtraData.getDefaultPosition();
  		reversed = false;
  		speed = 0;
-@@ -295,7 +362,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -295,12 +494,13 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			if (railProgress == pathData.getStartDistance()) {
  				// Stopped behind a node
  				final PathData currentPathData = Utilities.getElement(vehicleExtraData.immutablePath, currentIndex - 1);
@@ -1135,7 +1586,13 @@ index dbe8d97..4bc9c31 100644
  				final boolean isOpposite = currentPathData != null && nextPathData != null && currentPathData.isOppositeRail(nextPathData);
  				final double nextStartDistance = nextPathData == null ? 0 : nextPathData.getStartDistance() + (isOpposite ? vehicleExtraData.getTotalVehicleLength() : 0);
  
-@@ -318,7 +385,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 				if (vehicleExtraData.getPowerLevel() > 0 && railBlockedDistance(currentIndex, nextStartDistance, 0, vehiclePositions, true, false) < 0) {
+ 					if (doorCooldown == 0) {
++						if (currentIndex > 0 && currentIndex == vehicleExtraData.getRepeatIndex2()) onNextLap = true;
+ 						railProgress = nextStartDistance;
+ 						if (isOpposite) {
+ 							reversed = !reversed;
+@@ -318,7 +518,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			if (railProgress == pathData.getStartDistance()) {
  				// Stopped behind a node
  				final PathData currentPathData = Utilities.getElement(vehicleExtraData.immutablePath, currentIndex - 1);
@@ -1144,12 +1601,16 @@ index dbe8d97..4bc9c31 100644
  				final boolean isOpposite = currentPathData != null && nextPathData != null && currentPathData.isOppositeRail(nextPathData);
  				final double nextStartDistance = nextPathData == null ? 0 : nextPathData.getStartDistance() + (isOpposite ? vehicleExtraData.getTotalVehicleLength() : 0);
  				final long totalDwellMillis = currentPathData == null ? 0 : currentPathData.getDwellTime();
-@@ -327,13 +394,13 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -326,14 +526,16 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 
  				if (totalDwellMillis > 0 && elapsedDwellTime >= DOOR_DELAY && elapsedDwellTime < doorCloseTime) {
  					vehicleExtraData.openDoors();
- 				} else if (elapsedDwellTime >= doorCloseTime && railBlockedDistance(currentIndex, nextStartDistance, 0, vehiclePositions, true, false) < 0) {
+-				} else if (elapsedDwellTime >= doorCloseTime && railBlockedDistance(currentIndex, nextStartDistance, 0, vehiclePositions, true, false) < 0) {
 -					if (doorCooldown == 0) {
++				} else if (elapsedDwellTime >= doorCloseTime && (!changeover(currentIndex) || stationaryMillis >= CBTC_MINIMUM_DWELL) &&
++						railBlockedDistance(vehicleExtraData.nextPathIndex(currentIndex - 1), nextStartDistance, 0, vehiclePositions, true, false) < 0) {
 +					if (readyToDepart(millisElapsed, isOpposite)) {
++						if (currentIndex > 0 && currentIndex == vehicleExtraData.getRepeatIndex2()) onNextLap = true;
  						railProgress = nextStartDistance;
  						if (isOpposite) {
  							reversed = !reversed;
@@ -1160,7 +1621,7 @@ index dbe8d97..4bc9c31 100644
  				}
  
  				final long deviationAdjustment;
-@@ -354,14 +421,45 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -354,14 +556,46 @@ public class Vehicle extends VehicleSchema implements Utilities {
  				elapsedDwellTime = Math.min(elapsedDwellTime + millisElapsed + deviationAdjustment, totalDwellMillis);
  			} else {
  				// Stopped anywhere else
@@ -1173,6 +1634,7 @@ index dbe8d97..4bc9c31 100644
  	}
  
 +	private boolean signalAtStop(int index, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions) {
++		if (cbtcDriver() && vehicleExtraData.immutablePath.get(index).getRail().isCbtcSection()) return false;
 +		return SignalBlocks.routedDistance(data, this, index, -1, positions, i -> checkAndBlockSignal(i, positions, false, false), 1) == 0;
 +	}
 +
@@ -1207,7 +1669,7 @@ index dbe8d97..4bc9c31 100644
  		// Tracks the distance
  		final double stoppingPoint;
  		// Tracks the speed
-@@ -374,7 +472,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -374,7 +608,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
  			speedTarget = vehicleExtraData.getSpeedTarget();
  			powerLevel = vehicleExtraData.getPowerLevel();
  		} else {
@@ -1216,7 +1678,21 @@ index dbe8d97..4bc9c31 100644
  			final double hardStoppingDistance = 0.5 * speed * speed / (Siding.MAX_ACCELERATION * 2);
  
  			// Set the stopping point
-@@ -406,6 +504,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -387,10 +621,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 				}
+ 			} else {
+ 				final double pathStoppingPoint = getPathStoppingPoint();
+-				if (stoppingCooldown > 0) {
++				if (stoppingCooldown > 0 && !isTrain) {
+ 					stoppingPoint = Math.min(vehicleExtraData.getStoppingPoint(), pathStoppingPoint);
+ 				} else {
+-					final double railBlockedDistance = railBlockedDistance(currentIndex, railProgress, safeStoppingDistance, vehiclePositions, true, false);
++					final double lookahead = isTrain ? Math.max(safeStoppingDistance, (speed + Siding.MAX_ACCELERATION * millisElapsed) * millisElapsed) : safeStoppingDistance;
++					final double railBlockedDistance = railBlockedDistance(currentIndex, railProgress, lookahead, vehiclePositions, true, false);
+ 					if (railBlockedDistance < 0) {
+ 						stoppingPoint = pathStoppingPoint;
+ 					} else {
+@@ -406,6 +641,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
  				// If blocked ahead, slow down (using normal deceleration for automatic and emergency brake for manual)
  				speedTarget = -1;
  				powerLevel = Math.min(vehicleExtraData.getPowerLevel(), isCurrentlyManual() && hardStoppingDistance > 2 ? -MAX_POWER_LEVEL - 1 : -POWER_LEVEL_RATIO);
@@ -1225,7 +1701,7 @@ index dbe8d97..4bc9c31 100644
  				atoOverride = true;
  			} else {
  				if (isCurrentlyManual()) {
-@@ -417,8 +517,17 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -417,8 +654,17 @@ public class Vehicle extends VehicleSchema implements Utilities {
  						powerLevel = vehicleExtraData.getPowerLevel();
  						speedTarget = powerLevel > 0 ? vehicleExtraData.getMaxManualSpeed() : powerLevel < 0 ? 0 : speed;
  					}
@@ -1244,7 +1720,7 @@ index dbe8d97..4bc9c31 100644
  					if (upcomingSlowerSpeed >= 0 && upcomingSlowerSpeed < speed) {
  						speedTarget = upcomingSlowerSpeed * deviationSpeedAdjustment;
  						powerLevel = -POWER_LEVEL_RATIO;
-@@ -436,21 +545,38 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -436,21 +682,38 @@ public class Vehicle extends VehicleSchema implements Utilities {
  		}
  
  		// Set speed
@@ -1290,15 +1766,54 @@ index dbe8d97..4bc9c31 100644
  		if (railProgress >= stoppingPoint) {
  			railProgress = stoppingPoint;
  			speed = 0;
-@@ -461,6 +587,7 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -461,6 +724,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
  				vehicleExtraData.setPowerLevel(Math.min(vehicleExtraData.getPowerLevel(), -1));
  			}
  		} else if (vehicleExtraData.getRepeatIndex2() > 0 && railProgress >= vehicleExtraData.getTotalDistance()) {
 +			horns.newLeg(false);
++			onNextLap = true;
  			railProgress = vehicleExtraData.immutablePath.get(vehicleExtraData.getRepeatIndex1()).getStartDistance() + railProgress - vehicleExtraData.getTotalDistance();
  		}
  	}
-@@ -565,7 +692,8 @@ public class Vehicle extends VehicleSchema implements Utilities {
+@@ -534,21 +799,25 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 	private void writeVehiclePositions(int currentIndex, Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>> vehiclePositions) {
+ 		final Position[] minMaxPositions = {null, null};
+ 		int index = currentIndex;
++		int firstOccupied = Math.max(0, currentIndex);
++		double progress = railProgress;
+ 
+-		while (index >= 0) {
++		for (int visited = 0; index >= 0 && visited < vehicleExtraData.immutablePath.size(); visited++) {
+ 			final PathData pathData = vehicleExtraData.immutablePath.get(index);
+ 			final Position position1 = pathData.getOrderedPosition1();
+ 			final Position position2 = pathData.getOrderedPosition2();
+ 			minMaxPositions[0] = Position.getMin(minMaxPositions[0], Position.getMin(position1, position2));
+ 			minMaxPositions[1] = Position.getMax(minMaxPositions[1], Position.getMax(position1, position2));
+ 
+-			if (railProgress - vehicleExtraData.getTotalVehicleLength() > pathData.getEndDistance()) {
++			if (progress - vehicleExtraData.getTotalVehicleLength() > pathData.getEndDistance()) {
+ 				break;
+ 			}
++			firstOccupied = Math.min(firstOccupied, index);
+ 
+ 			if (!transportMode.continuousMovement) {
+-				final DoubleDoubleImmutablePair blockedBounds = getBlockedBounds(pathData, railProgress - vehicleExtraData.getTotalVehicleLength(), railProgress - 0.01);
+-				if (blockedBounds.rightDouble() - blockedBounds.leftDouble() > 0.01) {
++				final boolean train = transportMode == TransportMode.TRAIN;
++				final DoubleDoubleImmutablePair blockedBounds = getBlockedBounds(pathData, progress - vehicleExtraData.getTotalVehicleLength(), progress - (train ? 0 : 0.01));
++				if (blockedBounds.rightDouble() - blockedBounds.leftDouble() > (train ? 0 : 0.01)) {
+ 					if (getIsOnRoute() && index > 0) {
+ 						Data.put(vehiclePositions, position1, position2, vehiclePosition -> {
+ 							final VehiclePosition newVehiclePosition = vehiclePosition == null ? new VehiclePosition() : vehiclePosition;
+@@ -560,14 +829,17 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 				}
+ 			}
+ 
+-			index--;
++			final int previous = previousPathIndex(index);
++			if (previous >= index) progress += vehicleExtraData.getTotalDistance() - pathData.getStartDistance();
++			index = previous;
+ 		}
  
  		if (siding != null) {
  			if (siding.area != null && data instanceof Simulator) {
@@ -1306,8 +1821,132 @@ index dbe8d97..4bc9c31 100644
 +				final boolean cabChanged = transportMode == TransportMode.TRAIN && vehicleExtraData.updateCabRoute(siding.area, currentIndex, railProgress, speed == 0);
 +				final boolean needsUpdate = vehicleExtraData.checkForUpdate() || cabChanged;
  				// TODO for continuous movement, maybe only send the path once rather than sending the entire path for each vehicle
- 				final int pathUpdateIndex = transportMode.continuousMovement ? 0 : Math.max(0, index + 1);
+-				final int pathUpdateIndex = transportMode.continuousMovement ? 0 : Math.max(0, index + 1);
++				final int pathUpdateIndex = transportMode.continuousMovement ? 0 : firstOccupied;
  				((Simulator) data).clients.forEach(client -> {
+ 					final Position position = client.getPosition();
+ 					final double updateRadius = client.getUpdateRadius();
+@@ -588,36 +860,67 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 	 */
+ 	private double railBlockedDistance(int currentIndex, double checkRailProgress, double checkDistance, @Nullable ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> vehiclePositions, boolean reserveRail, boolean secondPass) {
+ 		int index = currentIndex;
++		final boolean train = transportMode == TransportMode.TRAIN;
++		final boolean automatic = train && cbtcDriver();
++		final double gap = train && !secondPass ? TRAIN_SEPARATION : transportMode.stoppingSpace;
++		double checkRailProgressEnd = checkRailProgress + checkDistance + gap + (train ? 1E-6 : 0);
++		double signalLimit = Double.POSITIVE_INFINITY;
++		boolean nextLap = false;
+ 
+ 		while (vehiclePositions != null && index < vehicleExtraData.immutablePath.size()) {
++			// A scheduled lap ends at a stop. The last 25 blocks of the approach
++			// must still account for a rear just past that stop on the next lap.
++			if (train && index > 0 && index == vehicleExtraData.getRepeatIndex2()) {
++				if (nextLap || secondPass || checkRailProgressEnd <= vehicleExtraData.getTotalDistance()) break;
++				nextLap = true;
++				index = vehicleExtraData.getRepeatIndex1();
++				final double loopLength = vehicleExtraData.getTotalDistance() - vehicleExtraData.immutablePath.get(index).getStartDistance();
++				checkRailProgress -= loopLength;
++				checkRailProgressEnd -= loopLength;
++			}
+ 			final PathData pathData = vehicleExtraData.immutablePath.get(index);
+-			final double checkRailProgressEnd = checkRailProgress + checkDistance + transportMode.stoppingSpace;
+ 
+-			if (pathData.getStartDistance() >= checkRailProgressEnd) {
+-				return -1;
+-			}
++			if (pathData.getStartDistance() >= checkRailProgressEnd || pathData.getStartDistance() > checkRailProgress + signalLimit + gap) break;
+ 
+ 			final double blockedStartOffset = Math.max(0, pathData.getStartDistance() - checkRailProgress);
+ 
+-			if (checkAndBlockSignal(index, vehiclePositions, reserveRail, secondPass)) {
+-				return blockedStartOffset;
+-			} else if (Utilities.isIntersecting(pathData.getStartDistance(), pathData.getEndDistance(), checkRailProgress, checkRailProgressEnd)) {
+-				final DoubleDoubleImmutablePair blockedBounds = getBlockedBounds(pathData, checkRailProgress, checkRailProgressEnd);
+-				for (int i = 0; i < 2; i++) {
+-					final VehiclePosition vehiclePosition = Data.tryGet(vehiclePositions.get(i), pathData.getOrderedPosition1(), pathData.getOrderedPosition2());
+-					if (vehiclePosition != null) {
+-						final double closestOverlap = vehiclePosition.getClosestOverlap(blockedBounds.leftDouble(), blockedBounds.rightDouble(), pathData.reversePositions, id);
+-						if (closestOverlap >= 0) {
+-							return Math.max(0, blockedStartOffset + closestOverlap - transportMode.stoppingSpace);
+-						}
+-					}
++			// Only the following cab's authority changes. All trains still publish occupied
++			// spans and conventional reservations for fixed-block traffic behind them.
++			// A departure still needs a clear 25 m gap to the next train, but a
++			// second stop signal within that gap is a valid destination, not a
++			// reason to hold at the current platform.
++			if (!nextLap && !Double.isFinite(signalLimit) && (!train || checkDistance > 0 || blockedStartOffset == 0)) {
++				final boolean movingBlock = automatic && pathData.getRail().isCbtcSection();
++				if (automatic && !secondPass && blockedStartOffset > 0 && changeover(index) ||
++						(movingBlock ? pathData.getRail().hasManualBlock() : checkAndBlockSignal(index, vehiclePositions, reserveRail, secondPass))) {
++					signalLimit = blockedStartOffset;
++					if (!train || secondPass || signalLimit == 0) return signalLimit;
+ 				}
+ 			}
+ 
++			// Check beyond a red post too. A rear ten metres beyond it still
++			// requires the following nose to stop fifteen metres short.
++			if (Utilities.isIntersecting(pathData.getStartDistance(), pathData.getEndDistance(), checkRailProgress, checkRailProgressEnd)) {
++				final double nearest = blockedStartOffset + nearestOccupant(pathData, checkRailProgress, checkRailProgressEnd, vehiclePositions);
++				if (nearest <= checkDistance + gap) return Math.min(signalLimit, Math.max(0, nearest - gap));
++			}
++
+ 			index++;
+ 		}
+ 
+-		return -1;
++		return Double.isFinite(signalLimit) ? signalLimit : -1;
++	}
++
++	private double nearestOccupant(PathData part, double start, double end, ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> frames) {
++		final DoubleDoubleImmutablePair bounds = getBlockedBounds(part, start, end);
++		double nearest = Double.POSITIVE_INFINITY;
++		for (int i = 0; i < frames.size(); i++) {
++			final VehiclePosition spans = Data.tryGet(frames.get(i), part.getOrderedPosition1(), part.getOrderedPosition2());
++			if (spans == null) continue;
++			final double distance = spans.getClosestOverlap(bounds.leftDouble(), bounds.rightDouble(), part.reversePositions, id);
++			if (distance >= 0) nearest = Math.min(nearest, distance);
++		}
++		return nearest;
+ 	}
+ 
+ 	/**
+@@ -628,6 +931,23 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 	private boolean checkAndBlockSignal(int currentIndex, ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> vehiclePositions, boolean reserveRail, boolean secondPass) {
+ 		final PathData firstPathData = vehicleExtraData.immutablePath.get(currentIndex);
+ 
++		if (vehiclePositions != null && firstPathData.getRail().isCbtcSection() && !cbtcDriver()) {
++			// A conventional reservation holds one ID per colour, but several moving-block
++			// trains can be inside it. Check the actual spans even on the tick that ID leaves.
++			// Once inside, a cab must not be locked in by the reservation of its follower.
++			if (firstPathData.getRail().hasManualBlock()) return true;
++			final IntAVLTreeSet colors = firstPathData.getSignalColors();
++			final PathData before = currentIndex > 0 ? vehicleExtraData.immutablePath.get(currentIndex - 1) : null;
++			final boolean continuing = before != null && !firstPathData.isOppositeRail(before) && !Collections.disjoint(colors, before.getSignalColors());
++			if (continuing && firstPathData.getStartDistance() > railProgress && !secondPass) return false;
++			for (int i = currentIndex; i < vehicleExtraData.immutablePath.size(); i++) {
++				final PathData part = vehicleExtraData.immutablePath.get(i);
++				if (Collections.disjoint(colors, part.getSignalColors())) break;
++				if (part.getEndDistance() > railProgress && Double.isFinite(nearestOccupant(part, railProgress, part.getEndDistance(), vehiclePositions))) return true;
++			}
++			if (firstPathData.getStartDistance() < railProgress || continuing) return false;
++		}
++
+ 		if (secondPass) {
+ 			return firstPathData.isSignalBlocked(id, Rail.BlockReservation.DO_NOT_RESERVE);
+ 		} else {
+@@ -638,6 +958,11 @@ public class Vehicle extends VehicleSchema implements Utilities {
+ 				final PathData pathData = vehicleExtraData.immutablePath.get(index);
+ 
+ 				if (pathData.getSignalColors().intStream().noneMatch(signalColors::contains)) {
++					// The train stops at the transfer platform. The far side will use a
++					// measured movement limit, so no exclusive exit berth is needed.
++					if (cbtcDriver() && pathData.getRail().isCbtcSection() && changeover(index)) {
++						return firstPathData.isSignalBlocked(id, reserveRail ? Rail.BlockReservation.PRE_RESERVE : Rail.BlockReservation.DO_NOT_RESERVE);
++					}
+ 					// Only reserve the signal block after checking if the path after the signal block is clear, not before!
+ 					final double railBlockedDistance = railBlockedDistance(index, pathData.getStartDistance(), vehicleExtraData.getTotalVehicleLength(), vehiclePositions, false, true);
+ 					return railBlockedDistance >= 0 && railBlockedDistance < vehicleExtraData.getTotalVehicleLength() || firstPathData.isSignalBlocked(id, reserveRail ? Rail.BlockReservation.PRE_RESERVE : Rail.BlockReservation.DO_NOT_RESERVE);
 diff --git a/src/main/java/org/mtr/core/data/VehicleCar.java b/src/main/java/org/mtr/core/data/VehicleCar.java
 index 3cafb1d..1ea0ed3 100644
 --- a/src/main/java/org/mtr/core/data/VehicleCar.java
@@ -1351,7 +1990,7 @@ index 3cafb1d..1ea0ed3 100644
  		return vehicleId;
  	}
 diff --git a/src/main/java/org/mtr/core/data/VehicleExtraData.java b/src/main/java/org/mtr/core/data/VehicleExtraData.java
-index e4676bf..37ab031 100644
+index e4676bf..2866b5f 100644
 --- a/src/main/java/org/mtr/core/data/VehicleExtraData.java
 +++ b/src/main/java/org/mtr/core/data/VehicleExtraData.java
 @@ -8,6 +8,7 @@ import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
@@ -1362,11 +2001,13 @@ index e4676bf..37ab031 100644
  import org.mtr.core.tool.Utilities;
  
  import javax.annotation.Nullable;
-@@ -19,12 +20,20 @@ import java.util.function.Predicate;
+@@ -19,12 +20,22 @@ import java.util.function.Predicate;
  public class VehicleExtraData extends VehicleExtraDataSchema {
  
  	private int stopIndex = -1;
 +	private double[] speedCurve = new double[0];
++	private boolean cbtcEnabled;
++	private boolean cbtcActive;
 +	private TrainPerformance performance;
 +	private long cabRouteId;
 +	private String cabTerminus = "";
@@ -1383,7 +2024,7 @@ index e4676bf..37ab031 100644
  
  	public final ObjectImmutableList<PathData> immutablePath;
  	public final ObjectImmutableList<VehicleCar> immutableVehicleCars;
-@@ -32,6 +41,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -32,6 +43,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  	private VehicleExtraData(long depotId, long sidingId, double railLength, double totalVehicleLength, long repeatIndex1, long repeatIndex2, double acceleration, double deceleration, boolean isManualAllowed, double maxManualSpeed, long manualToAutomaticTime, double totalDistance, double defaultPosition, ObjectArrayList<VehicleCar> vehicleCars, ObjectArrayList<PathData> path) {
  		super(depotId, sidingId, railLength, totalVehicleLength, repeatIndex1, repeatIndex2, acceleration, deceleration, isManualAllowed, maxManualSpeed, manualToAutomaticTime, totalDistance, defaultPosition);
  		this.path.clear();
@@ -1391,7 +2032,7 @@ index e4676bf..37ab031 100644
  		this.path.addAll(path);
  		immutablePath = new ObjectImmutableList<>(path);
  		this.vehicleCars.clear();
-@@ -46,17 +56,83 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -46,17 +58,105 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		immutableVehicleCars = new ObjectImmutableList<>(vehicleCars);
  	}
  
@@ -1399,6 +2040,8 @@ index e4676bf..37ab031 100644
 +	public void updateData(ReaderBase readerBase) {
 +		super.updateData(readerBase);
 +		setSpeedCurve(TrainPerformance.read(readerBase, speedCurve));
++		cbtcEnabled = readerBase.getBoolean("cbtcEnabled", false);
++		cbtcActive = readerBase.getBoolean("cbtcActive", false);
 +		// Older servers send only the standard destination. Never take text from an adjacent route.
 +		cabRouteId = readerBase.getLong("cabRouteId", thisRouteId);
 +		cabTerminus = readerBase.getString("cabTerminus", thisRouteDestination);
@@ -1409,9 +2052,29 @@ index e4676bf..37ab031 100644
 +	public void serializeData(WriterBase writerBase) {
 +		super.serializeData(writerBase);
 +		if (speedCurve.length > 0) TrainPerformance.write(writerBase, speedCurve);
++		writerBase.writeBoolean("cbtcEnabled", cbtcEnabled);
++		writerBase.writeBoolean("cbtcActive", cbtcActive);
 +		writerBase.writeLong("cabRouteId", cabRouteId);
 +		writerBase.writeString("cabTerminus", cabTerminus);
 +		writerBase.writeString("cabSecondaryText", cabSecondaryText);
++	}
++
++	void setCbtcEnabled(boolean enabled) {
++		if (cbtcEnabled != enabled) approachSpeedsChanged();
++		cbtcEnabled = enabled;
++	}
++
++	void setCbtcActive(boolean active) {
++		if (cbtcActive != active) approachSpeedsChanged();
++		cbtcActive = active;
++	}
++
++	public boolean isCbtcEnabled() {
++		return cbtcEnabled;
++	}
++
++	public boolean isCbtcActive() {
++		return cbtcEnabled && !isCurrentlyManual && cbtcActive;
 +	}
 +
 +	void setSpeedCurve(double[] points) {
@@ -1477,7 +2140,7 @@ index e4676bf..37ab031 100644
  				} else {
  					break;
  				}
-@@ -243,7 +319,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -243,7 +343,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  	}
  
  	public double getMaxManualSpeed() {
@@ -1490,7 +2153,7 @@ index e4676bf..37ab031 100644
  	}
  
  	public boolean getIsManualAllowed() {
-@@ -262,6 +342,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -262,6 +366,11 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		return (int) repeatIndex2;
  	}
  
@@ -1502,7 +2165,7 @@ index e4676bf..37ab031 100644
  	protected long getManualToAutomaticTime() {
  		return manualToAutomaticTime;
  	}
-@@ -302,8 +387,30 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -302,8 +411,30 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		doorTarget = false;
  	}
  
@@ -1534,7 +2197,7 @@ index e4676bf..37ab031 100644
  		oldStoppingPoint = stoppingPoint;
  		oldDoorTarget = doorTarget;
  		oldPowerLevel = powerLevel;
-@@ -455,7 +562,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
+@@ -455,7 +586,7 @@ public class VehicleExtraData extends VehicleExtraDataSchema {
  		final double newDeceleration = Siding.roundAcceleration(deceleration);
  		final double totalDistance = path.isEmpty() ? 0 : repeatInfinitely && repeatIndex2 < path.size() ? Utilities.getElement(path, (int) repeatIndex2).getStartDistance() : Utilities.getElement(path, -1).getEndDistance();
  		final double defaultPosition = (newRailLength + newTotalVehicleLength) / 2;
@@ -1589,6 +2252,85 @@ index e303559..3f614e9 100644
 +
  	public long getRidingCar() {
  		return ridingCar;
+ 	}
+diff --git a/src/main/java/org/mtr/core/operation/ArrivalResponse.java b/src/main/java/org/mtr/core/operation/ArrivalResponse.java
+index 3470e00..82a3e3a 100644
+--- a/src/main/java/org/mtr/core/operation/ArrivalResponse.java
++++ b/src/main/java/org/mtr/core/operation/ArrivalResponse.java
+@@ -1,19 +1,35 @@
+ package org.mtr.core.operation;
+ 
++import it.unimi.dsi.fastutil.ints.IntArrayList;
+ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+ import org.mtr.core.data.Platform;
+ import org.mtr.core.data.Route;
++import org.mtr.core.data.RoutePlatformData;
+ import org.mtr.core.data.VehicleCar;
+ import org.mtr.core.generated.operation.ArrivalResponseSchema;
+ import org.mtr.core.serializer.ReaderBase;
++import org.mtr.core.serializer.WriterBase;
+ import org.mtr.core.tool.Utilities;
+ 
+ import java.util.function.Consumer;
+ 
+ public final class ArrivalResponse extends ArrivalResponseSchema implements Comparable<ArrivalResponse> {
+ 
++	// The same platform may occur more than once, with different PID rules on each visit.
++	private int pidStopIndex = -1;
++	private boolean pidDropOffOnly;
++	private final IntArrayList pidPickUpOnly = new IntArrayList();
++
+ 	public ArrivalResponse(String destination, long arrival, long departure, long deviation, boolean realtime, long departureIndex, int stopIndex, Route route, Platform platform) {
+ 		super(destination, arrival, departure, deviation, realtime, departureIndex, stopIndex == route.getRoutePlatforms().size() - 1, route.getId(), route.getName(), route.getRouteNumber(), route.getColor(), route.getCircularState(), platform.getId(), platform.getName());
++		final ObjectArrayList<RoutePlatformData> calls = route.getRoutePlatforms();
++		if (stopIndex >= 0 && stopIndex < calls.size() && calls.get(stopIndex).getPlatformId() == platform.getId()) {
++			pidStopIndex = stopIndex;
++			pidDropOffOnly = calls.get(stopIndex).getStopType() == RoutePlatformData.StopType.DROP_OFF_ONLY;
++			for (int i = stopIndex + 1; !pidDropOffOnly && i < calls.size(); i++) {
++				if (calls.get(i).getStopType() == RoutePlatformData.StopType.PICK_UP_ONLY) pidPickUpOnly.add(i);
++			}
++		}
+ 	}
+ 
+ 	public ArrivalResponse(ReaderBase readerBase) {
+@@ -21,6 +37,38 @@ public final class ArrivalResponse extends ArrivalResponseSchema implements Comp
+ 		updateData(readerBase);
+ 	}
+ 
++	@Override
++	public void updateData(ReaderBase readerBase) {
++		super.updateData(readerBase);
++		pidStopIndex = readerBase.getInt("pidStopIndex", -1);
++		pidDropOffOnly = readerBase.getBoolean("pidDropOffOnly", false);
++		pidPickUpOnly.clear();
++		readerBase.iterateIntArray("pidPickUpOnly", pidPickUpOnly::clear, pidPickUpOnly::add);
++	}
++
++	@Override
++	public void serializeData(WriterBase writerBase) {
++		super.serializeData(writerBase);
++		if (pidStopIndex >= 0) writerBase.writeInt("pidStopIndex", pidStopIndex);
++		if (pidDropOffOnly) writerBase.writeBoolean("pidDropOffOnly", true);
++		if (!pidPickUpOnly.isEmpty()) {
++			final WriterBase.Array indices = writerBase.writeArray("pidPickUpOnly");
++			for (int index : pidPickUpOnly) indices.writeInt(index);
++		}
++	}
++
++	public int getPidStopIndex() {
++		return pidStopIndex;
++	}
++
++	public boolean isPidDropOffOnly() {
++		return pidDropOffOnly;
++	}
++
++	public boolean isPidPickUpOnly(int index) {
++		return pidPickUpOnly.contains(index);
++	}
++
+ 	public String getDestination() {
+ 		return destination;
  	}
 diff --git a/src/main/java/org/mtr/core/operation/ListDataResponse.java b/src/main/java/org/mtr/core/operation/ListDataResponse.java
 index 88383cd..471ce24 100644

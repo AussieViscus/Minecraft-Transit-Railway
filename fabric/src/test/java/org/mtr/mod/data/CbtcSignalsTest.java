@@ -37,7 +37,7 @@ class CbtcSignalsTest {
 					: Rail.newRail(node(i), Angle.E, node(i + 1), Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), 80, 80, false, false, true, false, true, TransportMode.TRAIN);
 			rail.setCbtcEnabled(true);
 			final SignalModification paint = new SignalModification(node(i), node(i + 1), false);
-			paint.putColorToAdd(COLOUR);
+			paint.putColorToAdd(COLOUR + i);
 			rail.applyModification(paint);
 			rails[i] = rail;
 			sim.rails.add(rail);
@@ -60,111 +60,168 @@ class CbtcSignalsTest {
 	}
 
 	@Test
-	void twoActualSignalsMoveWithTheCabAndRespectFacingAndFilters() {
-		final Train train = train(HCMT, 90, 0, false, false);
+	void darkAtRestRegardlessOfModelAndThreePhysicalFacesForFixedWorking() {
+		final CbtcSignals.Face fourth = post(6, Angle.E);
 		final CbtcSignals.Face back = post(2, Angle.W);
 		final CbtcSignals.Face wrongColour = post(1, Angle.E, 123);
-		final CbtcSignals.Face duplicate = post(2, Angle.E, COLOUR);
-		survey(train);
-		assertEquals(DARK, first.indication());
-		assertEquals(DARK, duplicate.indication());
-		assertEquals(DARK, second.indication());
-		assertEquals(NORMAL, third.indication());
-		assertEquals(NORMAL, back.indication());
-		assertEquals(NORMAL, wrongColour.indication());
-		train.move(201);
-		survey(train);
-		assertEquals(NORMAL, first.indication());
-		assertEquals(DARK, second.indication());
-		assertEquals(DARK, third.indication());
 		survey();
+		for (CbtcSignals.Face face : new CbtcSignals.Face[]{first, second, third, fourth, back}) assertEquals(DARK, face.indication());
+		assertEquals(NORMAL, wrongColour.indication());
+		final Train equipped = train(OTHER, true, 105, 0, false, false);
+		survey(equipped);
+		assertEquals(DARK, first.indication());
+		for (Train ordinary : new Train[]{train(HCMT, false, 105, 0, false, false), train(OTHER, true, 105, 0, true, false)}) {
+			survey(ordinary);
+			assertEquals(NORMAL, first.indication());
+			assertEquals(NORMAL, second.indication());
+			assertEquals(NORMAL, third.indication());
+			assertEquals(DARK, fourth.indication());
+			assertEquals(DARK, back.indication());
+			ordinary.move(201);
+			survey(ordinary);
+			assertEquals(STOP, first.indication());
+			assertEquals(NORMAL, fourth.indication());
+			ordinary.move(212);
+			survey(ordinary);
+			assertEquals(DARK, first.indication());
+		}
+		survey();
+		assertEquals(DARK, second.indication());
+	}
+
+	@Test
+	void a160BlockConsistHoldsRedForExactlyEightyBlocks() {
+		final ObjectArrayList<VehicleCar> cars = new ObjectArrayList<>();
+		for (int i = 0; i < 8; i++) cars.add(new VehicleCar(OTHER, 20, 3, -7, 7, 0, 0));
+		final Train fixed = train(cars, false, 200.01, false, path(0, false));
+		assertEquals(160, fixed.vehicleExtraData.getTotalVehicleLength());
+		survey(fixed);
+		assertEquals(STOP, first.indication());
+		fixed.move(279.99);
+		survey(fixed);
+		assertEquals(STOP, first.indication());
+		fixed.move(280);
+		survey(fixed);
+		assertEquals(DARK, first.indication());
 		assertEquals(NORMAL, second.indication());
+	}
+
+	@Test
+	void threeFacesOnOneDyeConsumeAllThreeSlots() {
+		for (int index = 2; index <= 5; index++) {
+			final SignalModification paint = new SignalModification(node(index), node(index + 1), true);
+			paint.putColorToAdd(COLOUR);
+			rails[index].applyModification(paint);
+		}
+		final CbtcSignals.Face between = post(3, Angle.E);
+		survey(train(OTHER, false, 160, 0, false, false));
+		assertEquals(NORMAL, first.indication());
+		assertEquals(NORMAL, between.indication());
+		assertEquals(NORMAL, second.indication());
+		assertEquals(DARK, third.indication());
 	}
 
 	@Test
 	void removedOrRefilteredPostsFreeTheirSlot() {
-		final Train train = train(HCMT, 105, 0, false, false);
+		final CbtcSignals.Face fourth = post(6, Angle.E);
+		final Train train = train(OTHER, false, 105, 0, false, false);
 		cbtc.remove(first);
 		survey(train);
 		assertEquals(NORMAL, first.indication());
-		assertEquals(DARK, third.indication());
+		assertEquals(NORMAL, fourth.indication());
 		cbtc.observe(first, node(2), Angle.E.angleDegrees, new IntAVLTreeSet());
 		survey(train);
-		assertEquals(DARK, first.indication());
-		assertEquals(NORMAL, third.indication());
+		assertEquals(DARK, fourth.indication());
 		cbtc.observe(first, node(2), Angle.E.angleDegrees, new IntAVLTreeSet(new int[]{123}));
-		assertEquals(NORMAL, first.indication());
 		survey(train);
-		assertEquals(DARK, third.indication());
+		assertEquals(NORMAL, fourth.indication());
 	}
 
 	@Test
-	void cannotLookThroughAnUnmarkedGapOrOntoAnUnusedExit() {
-		final Train train = train(HCMT, 150, 0, false, false);
-		rails[3].setCbtcEnabled(false);
-		survey(train);
+	void fixedTrainCannotLightBeyondTheRearRegardlessOfIterationOrder() {
+		final Train following = train(OTHER, true, 110, 0, false, false);
+		final Train fixed = train(HCMT, false, 260, 0, false, false);
+		final Train ahead = train(OTHER, true, 514, 0, false, false);
+		survey(ahead, fixed, following);
 		assertEquals(DARK, first.indication());
 		assertEquals(NORMAL, second.indication());
-		rails[3].setCbtcEnabled(true);
-		rails[2].setCbtcEnabled(false);
-		// An enabled branch at the same node isn't the train's selected path.
-		final Rail branch = Rail.newRail(node(2), Angle.E, node(3).offset(0, 0, 12), Angle.W, Rail.Shape.QUADRATIC, 0,
-				new ObjectArrayList<>(), 80, 80, false, false, true, false, true, TransportMode.TRAIN);
-		branch.setCbtcEnabled(true);
-		sim.rails.add(branch);
-		sim.sync();
-		survey(train);
-		assertEquals(NORMAL, first.indication());
+		assertEquals(DARK, third.indication(), "The rear is at 490");
+		survey(following, fixed, ahead);
 		assertEquals(NORMAL, second.indication());
-		rails[1].setCbtcEnabled(false);
-		rails[2].setCbtcEnabled(true);
-		survey(train);
-		assertEquals(NORMAL, first.indication(), "A non-stopping service gets no early switch");
+		assertEquals(DARK, third.indication());
+		ahead.move(525);
+		survey(fixed, ahead);
+		assertEquals(NORMAL, third.indication());
 	}
 
 	@Test
-	void closerUnequippedOrManualTrainAlwaysWinsWhateverTheIterationOrder() {
-		final Train automatic = train(HCMT, 80, 0, false, false);
-		for (Train other : new Train[]{train(OTHER, 155, 0, false, false), train(HCMT, 155, 0, true, false)}) {
-			survey(other);
-			assertEquals(NORMAL, first.indication());
-			survey(automatic, other);
-			assertEquals(NORMAL, first.indication());
-			assertEquals(NORMAL, second.indication());
-			survey(other, automatic);
-			assertEquals(NORMAL, first.indication());
-			other.move(300);
-			survey(automatic, other);
-			assertEquals(DARK, first.indication());
-			assertEquals(NORMAL, second.indication());
-		}
-	}
-
-	@Test
-	void aConventionalTrainKeepsBothSignalsAcrossAScheduledStopAndWinsTies() {
-		final Train following = train(HCMT, 90, 0, false, false);
-		final Train ordinary = train(OTHER, 150, 12000, false, false);
-		survey(following, ordinary);
-		assertEquals(NORMAL, first.indication());
-		assertEquals(NORMAL, second.indication());
-		following.move(150);
-		survey(ordinary, following);
-		assertEquals(NORMAL, first.indication());
-		assertEquals(NORMAL, second.indication());
-		survey(following);
+	void oppositeDirectionOnlyLightsItsOwnFaces() {
+		final CbtcSignals.Face west = post(4, Angle.W);
+		final CbtcSignals.Face nextWest = post(2, Angle.W);
+		survey(train(OTHER, false, 155, 0, false, true));
+		assertEquals(NORMAL, west.indication());
+		assertEquals(NORMAL, nextWest.indication());
 		assertEquals(DARK, first.indication());
 		assertEquals(DARK, second.indication());
 	}
 
 	@Test
-	void noEarlyChangeForAPlatformTurnbackOrTheUnusedStraightAheadExit() {
+	void stationWithinCbtcStaysDarkAcrossTheWholeDwellEvenWhenTheDyeChanges() {
+		final Train train = train(OTHER, true, 175, 12000, false, false);
+		survey(train);
+		assertEquals(DARK, first.indication());
+		train.move(200);
+		final ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> frames =
+				ObjectArrayList.of(new Object2ObjectAVLTreeMap<>(), new Object2ObjectAVLTreeMap<>());
+		boolean opened = false, closed = false;
+		for (int i = 0; i < 300 && !train.isMoving(); i++) {
+			train.simulate(50, frames, null);
+			survey(train);
+			assertTrue(train.vehicleExtraData.isCbtcActive());
+			assertEquals(DARK, first.indication(), "Tick " + i);
+			opened |= train.vehicleExtraData.getDoorMultiplier() > 0;
+			closed |= opened && train.vehicleExtraData.getDoorMultiplier() < 0;
+		}
+		assertTrue(opened && closed && train.isMoving());
+	}
+
+	@Test
+	void bothPlatformTransitionsUseRealTimeStoppedNotTimeUntilDeparture() {
+		for (boolean entering : new boolean[]{true, false}) {
+			rails[1].setCbtcEnabled(!entering);
+			rails[2].setCbtcEnabled(entering);
+			survey();
+			assertEquals(NORMAL, first.indication());
+			final Train train = train(OTHER, true, 150, 15000, false, false);
+			survey(train);
+			assertEquals(STOP, first.indication());
+			train.move(200);
+			final ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> frames =
+					ObjectArrayList.of(new Object2ObjectAVLTreeMap<>(), new Object2ObjectAVLTreeMap<>());
+			for (int i = 1; i <= 60; i++) {
+				train.simulate(50, frames, null);
+				survey(train);
+				assertEquals(i < 60 ? STOP : entering ? DARK : NORMAL, first.indication(), "Tick " + i);
+				assertEquals(i < 60 ? !entering : entering, train.vehicleExtraData.isCbtcActive());
+			}
+			assertFalse(train.isMoving());
+			assertEquals(entering, train.vehicleExtraData.isCbtcActive());
+			survey(train(HCMT, false, 150, 15000, false, false));
+			assertEquals(NORMAL, first.indication());
+			survey(train(OTHER, true, 150, 15000, true, false));
+			assertEquals(NORMAL, first.indication());
+		}
+	}
+
+	@Test
+	void noChangeoverForAPlatformTurnback() {
 		rails[1].setCbtcEnabled(false);
 		final ObjectArrayList<PathData> path = ObjectArrayList.of(
 				new PathData(rails[0], 0, 0, 0, 0, 100, node(0), Angle.E, node(1), Angle.W),
 				new PathData(rails[1], 3, 12000, 0, 100, 200, node(1), Angle.E, node(2), Angle.W),
 				new PathData(rails[1], 3, 0, 0, 200, 300, node(2), Angle.W, node(1), Angle.E),
 				new PathData(rails[0], 0, 0, 0, 300, 400, node(1), Angle.W, node(0), Angle.E));
-		final Train turning = train(HCMT, 175, false, path);
+		final Train turning = train(HCMT, true, 175, false, path);
 		final CbtcSignals.Face behind = post(1, Angle.W);
 		survey(turning);
 		assertEquals(NORMAL, first.indication());
@@ -173,87 +230,6 @@ class CbtcSignalsTest {
 		survey(turning);
 		assertEquals(NORMAL, first.indication());
 		assertEquals(NORMAL, behind.indication());
-	}
-
-	@Test
-	void aDistantStationOnlyHoldsTheExitWhenBrakingForThatStop() {
-		rails[0].setCbtcEnabled(false);
-		rails[1].setCbtcEnabled(false);
-		final Train inbound = train(HCMT, 90, 15000, false, false);
-		survey(inbound);
-		assertEquals(NORMAL, first.indication());
-		final JsonObject snapshot = Utilities.getJsonObjectFromData(inbound.vehicleExtraData);
-		snapshot.addProperty("speedTarget", -1);
-		snapshot.addProperty("stoppingPoint", 100);
-		inbound.vehicleExtraData.updateData(new JsonReader(snapshot));
-		survey(inbound);
-		assertEquals(NORMAL, first.indication());
-		snapshot.addProperty("stoppingPoint", 200);
-		inbound.vehicleExtraData.updateData(new JsonReader(snapshot));
-		survey(inbound);
-		assertEquals(STOP, first.indication());
-		assertEquals(NORMAL, second.indication());
-	}
-
-	@Test
-	void oppositeDirectionOnlyExtinguishesItsOwnFaces() {
-		final CbtcSignals.Face west = post(4, Angle.W);
-		final CbtcSignals.Face nextWest = post(2, Angle.W);
-		survey(train("melbourne_hcmt_9901_cab_2", 155, 0, false, true));
-		assertEquals(DARK, west.indication());
-		assertEquals(DARK, nextWest.indication());
-		assertEquals(NORMAL, first.indication());
-		assertEquals(NORMAL, second.indication());
-	}
-
-	@Test
-	void actualStationInterlockHoldsStopUntilTwoSecondsBeforeTheClearedDeparture() {
-		rails[1].setCbtcEnabled(false);
-		final Train train = train(HCMT, 150, 12000, false, false);
-		survey(train);
-		assertEquals(STOP, first.indication());
-		assertEquals(NORMAL, second.indication());
-		train.move(200);
-		final ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> frames =
-				ObjectArrayList.of(new Object2ObjectAVLTreeMap<>(), new Object2ObjectAVLTreeMap<>());
-		final VehiclePosition leader = new VehiclePosition();
-		leader.addSegment(0, 50, 999);
-		frames.get(0).computeIfAbsent(node(2), key -> new Object2ObjectAVLTreeMap<>()).put(node(3), leader);
-		for (int i = 0; i < 300; i++) {
-			train.simulate(50, frames, null);
-			survey(train);
-			assertEquals(STOP, first.indication(), "Tick " + i);
-			assertEquals(NORMAL, second.indication());
-		}
-		assertFalse(train.isMoving());
-		frames.get(0).clear();
-		int darkMillis = 0;
-		for (int i = 0; i < 120 && !train.isMoving(); i++) {
-			train.simulate(50, frames, null);
-			survey(train);
-			if (!train.isMoving()) {
-				if (first.indication() == DARK) darkMillis += 50;
-				else assertEquals(STOP, first.indication());
-				assertEquals(NORMAL, second.indication());
-			}
-		}
-		assertTrue(train.isMoving());
-		assertEquals(2000, darkMillis);
-		assertEquals(NORMAL, first.indication());
-		assertEquals(DARK, second.indication());
-		assertEquals(DARK, third.indication());
-	}
-
-	@Test
-	void noPlatformOverrideForManualOtherStockOrUnmarkedExit() {
-		rails[1].setCbtcEnabled(false);
-		survey(train(OTHER, 200, 15000, false, false));
-		assertEquals(NORMAL, first.indication());
-		survey(train(HCMT, 200, 15000, true, false));
-		assertEquals(NORMAL, first.indication());
-		rails[2].setCbtcEnabled(false);
-		survey(train(HCMT, 200, 15000, false, false));
-		assertEquals(NORMAL, first.indication());
 	}
 
 	private void survey(Train... trains) {
@@ -271,7 +247,11 @@ class CbtcSignalsTest {
 		return new Position(i * 100, 64, 0);
 	}
 
-	private Train train(String id, double progress, long dwell, boolean manual, boolean backwards) {
+	private Train train(String id, boolean equipped, double progress, long dwell, boolean manual, boolean backwards) {
+		return train(id, equipped, progress, manual, path(dwell, backwards));
+	}
+
+	private ObjectArrayList<PathData> path(long dwell, boolean backwards) {
 		final ObjectArrayList<PathData> path = new ObjectArrayList<>();
 		final Angle direction = backwards ? Angle.W : Angle.E;
 		for (int i = 0; i < rails.length; i++) {
@@ -279,18 +259,23 @@ class CbtcSignalsTest {
 			path.add(new PathData(rails[index], index == 1 ? 3 : 0, index == 1 ? dwell : 0, 0,
 					i * 100, (i + 1) * 100, node(backwards ? index + 1 : index), direction, node(backwards ? index : index + 1), direction.getOpposite()));
 		}
-		return train(id, progress, manual, path);
+		return path;
 	}
 
-	private Train train(String id, double progress, boolean manual, ObjectArrayList<PathData> path) {
-		final VehicleExtraData data = VehicleExtraData.create(1, 2, 100, ObjectArrayList.of(new VehicleCar(id, 24, 3, -7, 7, 0, 0)),
+	private Train train(String id, boolean equipped, double progress, boolean manual, ObjectArrayList<PathData> path) {
+		return train(ObjectArrayList.of(new VehicleCar(id, 24, 3, -7, 7, 0, 0)), equipped, progress, manual, path);
+	}
+
+	private Train train(ObjectArrayList<VehicleCar> cars, boolean equipped, double progress, boolean manual, ObjectArrayList<PathData> path) {
+		final VehicleExtraData data = VehicleExtraData.create(1, 2, 100, cars,
 				ObjectArrayList.of(path.get(0)), new ObjectArrayList<>(path.subList(1, path.size() - 1)), ObjectArrayList.of(path.get(path.size() - 1)),
 				path.get(0), false, 0.000004, 0.000004, true, 80 / 3600D, 1000);
-		if (manual) {
+		{
 			final JsonObject snapshot = Utilities.getJsonObjectFromData(data);
-			snapshot.addProperty("isCurrentlyManual", true);
+			snapshot.addProperty("isCurrentlyManual", manual);
+			snapshot.addProperty("cbtcEnabled", equipped);
 			data.updateData(new JsonReader(snapshot));
-			assertTrue(data.getIsCurrentlyManual());
+			assertEquals(manual, data.getIsCurrentlyManual());
 		}
 		return new Train(data, sim, progress);
 	}

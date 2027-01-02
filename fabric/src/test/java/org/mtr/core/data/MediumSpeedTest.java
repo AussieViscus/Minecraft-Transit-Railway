@@ -13,6 +13,7 @@ import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.mtr.mod.data.TrainPreset;
 
 import java.nio.file.Path;
 import java.util.Collections;
@@ -109,6 +110,20 @@ class MediumSpeedTest {
 		assertEquals(0, train.vehicleExtraData.getMediumSpeed());
 		assertTrue(train.speedNow() > MEDIUM);
 		assertTrue(train.front() < 630, "The rear is still in C–D");
+	}
+
+	@Test
+	void cappedCurvesBrakeForTheMediumRailAndReleaseAtItsEnd() {
+		for (final TrainPreset preset : TrainPreset.values()) {
+			final Train train = new Train(110, 65, TrainPerformanceTest.withProfile(trainData(MAIN), preset, 70));
+			train.runTo(400);
+			assertEquals(MEDIUM, train.speedNow(), 1E-10, preset.label);
+			assertEquals(40, train.vehicleExtraData.getMediumSpeed());
+			train.runTo(500);
+			assertEquals(0, train.vehicleExtraData.getMediumSpeed());
+			train.tick();
+			assertTrue(train.speedNow() > MEDIUM, preset.label);
+		}
 	}
 
 	@Test

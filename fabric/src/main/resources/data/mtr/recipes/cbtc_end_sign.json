@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		{
+			"item": "mtr:cbtc_start_sign"
+		},
+		{
+			"item": "minecraft:red_dye"
+		}
+	],
+	"result": {
+		"item": "mtr:cbtc_end_sign"
+	}
+}

@@ -186,7 +186,7 @@ public final class DrivingGuiRenderer {
 			// Draw ATO status
 			graphicsHolder.push();
 			graphicsHolder.translate(0, -TOOL_SIZE * 0.15F - SMALL_LINE_SPACING, 0);
-			drawCenteredText(graphicsHolder, "ATO", vehicleExtraData.getIsCurrentlyManual() ? 0xFF222222 : 0xFF00FF00);
+			drawCenteredText(graphicsHolder, vehicleExtraData.isCbtcActive() ? "CBTC" : "ATO", vehicleExtraData.getIsCurrentlyManual() ? 0xFF222222 : 0xFF00FF00);
 			graphicsHolder.pop();
 
 			// Draw door status

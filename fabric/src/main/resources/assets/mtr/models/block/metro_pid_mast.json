@@ -1,0 +1,7 @@
+{
+	"ambientocclusion": false,
+	"textures": {"particle": "minecraft:block/gray_concrete", "body": "minecraft:block/black_concrete", "atlas": "mtr:block/vr_overhead"},
+	"elements": [
+		{"from":[6.55,0,6.55],"to":[9.45,16,9.45],"faces":{"north":{"uv":[8.08,8.08,11.92,11.92],"texture":"#atlas","rotation":90},"east":{"uv":[8.08,8.08,11.92,11.92],"texture":"#atlas","rotation":90},"south":{"uv":[8.08,8.08,11.92,11.92],"texture":"#atlas","rotation":90},"west":{"uv":[8.08,8.08,11.92,11.92],"texture":"#atlas","rotation":90}}}
+	]
+}

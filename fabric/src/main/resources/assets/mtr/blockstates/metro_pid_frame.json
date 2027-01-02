@@ -1,0 +1,310 @@
+{
+	"variants": {
+		"facing=north,part=0,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 0
+		},
+		"facing=east,part=0,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 90
+		},
+		"facing=south,part=0,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 180
+		},
+		"facing=west,part=0,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 270
+		},
+		"facing=north,part=0,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 0
+		},
+		"facing=east,part=0,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 90
+		},
+		"facing=south,part=0,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 180
+		},
+		"facing=west,part=0,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 270
+		},
+		"facing=north,part=0,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 0
+		},
+		"facing=east,part=0,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 90
+		},
+		"facing=south,part=0,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 180
+		},
+		"facing=west,part=0,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 270
+		},
+		"part=1": {
+			"model": "mtr:block/metro_pid_mast"
+		},
+		"part=2": {
+			"model": "mtr:block/metro_pid_mast"
+		},
+		"part=3": {
+			"model": "mtr:block/metro_pid_mast"
+		},
+		"facing=north,part=4": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 0
+		},
+		"facing=east,part=4": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 90
+		},
+		"facing=south,part=4": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 180
+		},
+		"facing=west,part=4": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 270
+		},
+		"facing=north,part=5": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 0
+		},
+		"facing=east,part=5": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 90
+		},
+		"facing=south,part=5": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 180
+		},
+		"facing=west,part=5": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 270
+		},
+		"facing=north,part=6": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 0
+		},
+		"facing=east,part=6": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 90
+		},
+		"facing=south,part=6": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 180
+		},
+		"facing=west,part=6": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 270
+		},
+		"facing=north,part=7": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 180
+		},
+		"facing=east,part=7": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 270
+		},
+		"facing=south,part=7": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 0
+		},
+		"facing=west,part=7": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 90
+		},
+		"facing=north,part=8": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 180
+		},
+		"facing=east,part=8": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 270
+		},
+		"facing=south,part=8": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 0
+		},
+		"facing=west,part=8": {
+			"model": "mtr:block/metro_pid_elbow",
+			"y": 90
+		},
+		"part=9": {
+			"model": "mtr:block/metro_pid_mast"
+		},
+		"part=10": {
+			"model": "mtr:block/metro_pid_mast"
+		},
+		"part=11": {
+			"model": "mtr:block/metro_pid_mast"
+		},
+		"facing=north,part=12,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 180
+		},
+		"facing=east,part=12,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 270
+		},
+		"facing=south,part=12,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 0
+		},
+		"facing=west,part=12,footing=0": {
+			"model": "mtr:block/metro_pid_foot",
+			"y": 90
+		},
+		"facing=north,part=12,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 180
+		},
+		"facing=east,part=12,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 270
+		},
+		"facing=south,part=12,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 0
+		},
+		"facing=west,part=12,footing=1": {
+			"model": "mtr:block/metro_pid_foot_slab",
+			"y": 90
+		},
+		"facing=north,part=12,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 180
+		},
+		"facing=east,part=12,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 270
+		},
+		"facing=south,part=12,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 0
+		},
+		"facing=west,part=12,footing=2": {
+			"model": "mtr:block/metro_pid_foot_platform",
+			"y": 90
+		},
+		"facing=north,part=13": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 0
+		},
+		"facing=east,part=13": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 90
+		},
+		"facing=south,part=13": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 180
+		},
+		"facing=west,part=13": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 270
+		},
+		"facing=north,part=14": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 0
+		},
+		"facing=east,part=14": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 90
+		},
+		"facing=south,part=14": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 180
+		},
+		"facing=west,part=14": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 270
+		},
+		"facing=north,part=15": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 180
+		},
+		"facing=east,part=15": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 270
+		},
+		"facing=south,part=15": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 0
+		},
+		"facing=west,part=15": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 90
+		},
+		"facing=north,part=16": {
+			"model": "mtr:block/metro_pid_junction",
+			"y": 0
+		},
+		"facing=east,part=16": {
+			"model": "mtr:block/metro_pid_junction",
+			"y": 90
+		},
+		"facing=south,part=16": {
+			"model": "mtr:block/metro_pid_junction",
+			"y": 180
+		},
+		"facing=west,part=16": {
+			"model": "mtr:block/metro_pid_junction",
+			"y": 270
+		},
+		"facing=north,part=17": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 0
+		},
+		"facing=east,part=17": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 90
+		},
+		"facing=south,part=17": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 180
+		},
+		"facing=west,part=17": {
+			"model": "mtr:block/metro_pid_hanger",
+			"y": 270
+		},
+		"facing=north,part=18": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 0
+		},
+		"facing=east,part=18": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 90
+		},
+		"facing=south,part=18": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 180
+		},
+		"facing=west,part=18": {
+			"model": "mtr:block/metro_pid_beam",
+			"y": 270
+		},
+		"facing=north,part=19": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 180
+		},
+		"facing=east,part=19": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 270
+		},
+		"facing=south,part=19": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 0
+		},
+		"facing=west,part=19": {
+			"model": "mtr:block/metro_pid_tip",
+			"y": 90
+		}
+	}
+}

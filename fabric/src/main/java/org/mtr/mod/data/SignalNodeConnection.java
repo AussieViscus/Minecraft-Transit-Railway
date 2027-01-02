@@ -21,6 +21,14 @@ public final class SignalNodeConnection {
 	private SignalNodeConnection() {
 	}
 
+	/** Optional node blocks that support train signals without MTR's block state properties. */
+	public interface UniversalNode {
+	}
+
+	public static boolean isNode(Object block) {
+		return block instanceof BlockNode || block instanceof UniversalNode;
+	}
+
 	/** Measure from the signal block itself, even when a mount adjusts the automatic search height. */
 	public static boolean inRange(BlockPos signal, BlockPos node) {
 		final long dx = (long) signal.getX() - node.getX();
@@ -31,7 +39,7 @@ public final class SignalNodeConnection {
 	public static boolean available(World world, BlockPos node) {
 		if (!world.isChunkLoaded(node.getX() >> 4, node.getZ() >> 4)) return false;
 		final Block block = world.getBlockState(node).getBlock();
-		return block.data instanceof BlockNode && ((BlockNode) block.data).transportMode == TransportMode.TRAIN;
+		return block.data instanceof UniversalNode || block.data instanceof BlockNode && ((BlockNode) block.data).transportMode == TransportMode.TRAIN;
 	}
 
 	public static void select(CompoundTag brush, String dimension, BlockPos node) {

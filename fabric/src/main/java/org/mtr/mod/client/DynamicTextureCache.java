@@ -99,6 +99,14 @@ public class DynamicTextureCache implements IGui {
 		return getPanel(page.key, loaded -> MetroDisplayTexture.paint(page, loaded.latin, loaded.cjk));
 	}
 
+	public DynamicResource getMetroPid(MetroPidTexture.Page page) {
+		return getPanel(page.key, loaded -> MetroPidTexture.paint(page, loaded.latin, loaded.cjk));
+	}
+
+	public DynamicResource getMetroPidClock(MetroPidTexture.Page page) {
+		return getPanel(page.clockKey, loaded -> MetroPidTexture.paint(page, loaded.latin, loaded.cjk, true));
+	}
+
 	/** Prepare both sides of a platform transition. Keep the normal trip available
 	 * even on a long platform or when a train stops at a signal mid-platform. */
 	public DynamicResource getHcmtDisplay(HcmtTrip trip, boolean map, boolean opposite, int doors, long now) {

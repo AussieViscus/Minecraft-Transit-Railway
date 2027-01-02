@@ -3,12 +3,32 @@ package org.mtr.mod.data;
 import org.junit.jupiter.api.Test;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.CompoundTag;
+import org.mtr.mod.render.RenderSignalBase;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SignalNodeConnectionTest {
+
+	@Test
+	void magicCanRecogniseAUniversalNodeInTheClientSignalLookup() throws IOException {
+		final ClassNode renderer = new ClassNode();
+		try (InputStream stream = RenderSignalBase.class.getResourceAsStream("RenderSignalBase.class")) {
+			new ClassReader(stream).accept(renderer, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+		}
+		final var lookup = renderer.methods.stream().filter(method -> method.name.equals("getNodePos")).findFirst().orElseThrow();
+		for (final var instruction : lookup.instructions) {
+			if (instruction.getOpcode() == Opcodes.INSTANCEOF && ((TypeInsnNode) instruction).desc.equals("org/mtr/mod/block/BlockNode")) return;
+		}
+		fail("MAGIC 1.7.1 requires a BlockNode check in RenderSignalBase.getNodePos");
+	}
 
 	@Test
 	void horizontalRadiusAndRailRelativeHeightAreIndependentAndInclusive() {

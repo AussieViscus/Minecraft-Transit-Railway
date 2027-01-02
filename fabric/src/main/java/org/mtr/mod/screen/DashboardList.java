@@ -1,5 +1,6 @@
 package org.mtr.mod.screen;
 
+import org.mtr.core.data.RoutePlatformData;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -47,6 +48,10 @@ public class DashboardList implements IGui {
 
 	private final Supplier<String> getSearch;
 	private final Consumer<String> setSearch;
+	@Nullable private final Supplier<? extends List<?>> orderedList;
+	@Nullable private RouteEditorPoint followPoint;
+	@Nullable RoutePlatformData editingStop;
+	private boolean orderRefreshed;
 
 	private ObjectArrayList<DashboardListItem> dataSorted = new ObjectArrayList<>();
 	private final Int2ObjectAVLTreeMap<DashboardListItem> dataFiltered = new Int2ObjectAVLTreeMap<>();
@@ -68,6 +73,7 @@ public class DashboardList implements IGui {
 	public <T> DashboardList(@Nullable Callback onFind, @Nullable Callback onDrawArea, @Nullable Callback onEdit, @Nullable Runnable onSort, @Nullable Callback onAdd, @Nullable Callback onDelete, @Nullable Supplier<List<T>> getList, Supplier<String> getSearch, Consumer<String> setSearch, boolean playSound) {
 		this.getSearch = getSearch;
 		this.setSearch = setSearch;
+		orderedList = getList;
 		textFieldSearch = new TextFieldWidgetExtension(0, 0, 0, SQUARE_SIZE, 256, TextCase.DEFAULT, null, TranslationProvider.GUI_MTR_SEARCH.getString());
 		buttonPrevPage = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_left.png"), new Identifier("textures/gui/sprites/mtr/icon_left_highlighted.png"), button -> setPage(page - 1));
 		buttonNextPage = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_right.png"), new Identifier("textures/gui/sprites/mtr/icon_right_highlighted.png"), button -> setPage(page + 1));
@@ -75,20 +81,10 @@ public class DashboardList implements IGui {
 		buttonDrawArea = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_draw_area.png"), new Identifier("textures/gui/sprites/mtr/icon_draw_area_highlighted.png"), button -> onClick(onDrawArea));
 		buttonEdit = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_edit.png"), new Identifier("textures/gui/sprites/mtr/icon_edit_highlighted.png"), button -> onClick(onEdit));
 		buttonUp = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_up.png"), new Identifier("textures/gui/sprites/mtr/icon_up_highlighted.png"), button -> {
-			if (getList != null) {
-				onUp(getList);
-			}
-			if (onSort != null) {
-				onSort.run();
-			}
+			moveSelected(-1, onSort);
 		});
 		buttonDown = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_down.png"), new Identifier("textures/gui/sprites/mtr/icon_down_highlighted.png"), button -> {
-			if (getList != null) {
-				onDown(getList);
-			}
-			if (onSort != null) {
-				onSort.run();
-			}
+			moveSelected(1, onSort);
 		});
 		buttonAdd = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_add.png"), new Identifier("textures/gui/sprites/mtr/icon_add_highlighted.png"), button -> onClick(onAdd));
 		buttonDelete = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_delete.png"), new Identifier("textures/gui/sprites/mtr/icon_delete_highlighted.png"), button -> onClick(onDelete));
@@ -140,6 +136,15 @@ public class DashboardList implements IGui {
 
 		final int dataSize = dataFiltered.size();
 		totalPages = dataSize == 0 ? 1 : (int) Math.ceil((double) dataSize / itemsToShow());
+		if (orderRefreshed && followPoint != null && text.isEmpty()) {
+			for (int i = 0; i < dataSorted.size(); i++) {
+				if (dataSorted.get(i).routePoint == followPoint) {
+					page = i / itemsToShow();
+					break;
+				}
+			}
+		}
+		if (orderRefreshed) followPoint = null;
 		setPage(page);
 	}
 
@@ -151,6 +156,7 @@ public class DashboardList implements IGui {
 
 	public void setData(ObjectArrayList<? extends DashboardListItem> dataList, boolean hasFind, boolean hasDrawArea, boolean hasEdit, boolean hasSort, boolean hasAdd, boolean hasDelete) {
 		dataSorted = new ObjectArrayList<>(dataList);
+		orderRefreshed = true;
 		this.hasFind = hasFind;
 		final boolean hasPermission = MinecraftClientData.hasPermission();
 		this.hasDrawArea = hasPermission && hasDrawArea;
@@ -167,20 +173,31 @@ public class DashboardList implements IGui {
 	public void render(GraphicsHolder graphicsHolder, boolean formatted) {
 		graphicsHolder.drawCenteredText(String.format("%s/%s", page + 1, totalPages), x + SQUARE_SIZE * 2, y + TEXT_PADDING + TEXT_FIELD_PADDING / 2, ARGB_WHITE);
 		final int itemsToShow = itemsToShow();
+		final IntArrayList sortedKeys = new IntArrayList(dataFiltered.keySet());
+		Collections.sort(sortedKeys);
 		for (int i = 0; i < itemsToShow; i++) {
 			if (i + itemsToShow * page < dataFiltered.size()) {
 				final int drawY = SQUARE_SIZE * i + TEXT_PADDING + TOP_OFFSET;
-				final IntArrayList sortedKeys = new IntArrayList(dataFiltered.keySet());
-				Collections.sort(sortedKeys);
 				final DashboardListItem data = dataFiltered.get(sortedKeys.getInt(i + itemsToShow * page));
+				final RoutePlatformData stop = data.routePoint == null ? null : data.routePoint.stop;
 
 				final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 				guiDrawing.beginDrawingRectangle();
+				if (stop != null && stop == editingStop) {
+					final int top = y + drawY - TEXT_PADDING;
+					guiDrawing.drawRectangle(x, top, x + width, top + SQUARE_SIZE, 0xFF213B53);
+					guiDrawing.drawRectangle(x, top, x + 2, top + SQUARE_SIZE, 0xFF97D9FF);
+				}
 				guiDrawing.drawRectangle(x + TEXT_PADDING, y + drawY, x + TEXT_PADDING + TEXT_HEIGHT, y + drawY + TEXT_HEIGHT, ARGB_BLACK | data.getColor(formatted));
 				guiDrawing.finishDrawingRectangle();
 
 				final String drawString = IGui.formatStationName(data.getName(formatted));
-				final int textStart = TEXT_PADDING * 2 + TEXT_HEIGHT;
+				int textStart = TEXT_PADDING * 2 + TEXT_HEIGHT;
+				if (stop != null && stop.getStopType() != RoutePlatformData.StopType.NORMAL) {
+					final boolean pickUp = stop.getStopType() == RoutePlatformData.StopType.PICK_UP_ONLY;
+					graphicsHolder.drawText(pickUp ? "P" : "D", x + textStart, y + drawY, pickUp ? 0xFF7FE1F6 : 0xFFFFBE65, false, GraphicsHolder.getDefaultLight());
+					textStart += 10;
+				}
 				final int textWidth = GraphicsHolder.getTextWidth(drawString);
 				final int availableSpace = width - textStart;
 				graphicsHolder.push();
@@ -207,9 +224,12 @@ public class DashboardList implements IGui {
 			hoverIndex = ((int) mouseY - y - TOP_OFFSET) / SQUARE_SIZE;
 			final int dataSize = dataFiltered.size();
 			final int itemsToShow = itemsToShow();
-			final boolean hasSortFiltered = hasSort && dataSize == dataSorted.size();
 			if (hoverIndex >= 0 && hoverIndex + page * itemsToShow < dataSize) {
 				final DashboardListItem item = dataFiltered.get(getHoverItemIndex());
+				final boolean routeRow = item.routePoint != null && orderedList != null && hasEdit;
+				final List<?> order = routeRow ? orderedList.get() : null;
+				final int index = routeRow ? order.indexOf(item.routePoint) : hoverIndex + itemsToShow * page;
+				final boolean hasSortFiltered = (routeRow || hasSort) && index >= 0 && textFieldSearch.getText2().isEmpty();
 				final boolean editable = hasEdit && item.canEdit();
 				final boolean drawArea = hasDrawArea && item.canDrawArea();
 				buttonFind.visible = hasFind;
@@ -220,8 +240,8 @@ public class DashboardList implements IGui {
 				buttonAdd.visible = hasAdd;
 				buttonDelete.visible = hasDelete;
 
-				buttonUp.active = hoverIndex + itemsToShow * page > 0;
-				buttonDown.active = hoverIndex + itemsToShow * page < dataSize - 1;
+				buttonUp.active = index > 0;
+				buttonDown.active = index < (routeRow ? order.size() : dataSize) - 1;
 
 				final int renderOffset = y + hoverIndex * SQUARE_SIZE + TOP_OFFSET;
 				IDrawing.setPositionAndWidth(buttonFind, x + width - SQUARE_SIZE * (1 + (hasDelete ? 1 : 0) + (hasAdd ? 1 : 0) + (hasSortFiltered ? 2 : 0) + (editable ? 1 : 0) + (drawArea ? 1 : 0)), renderOffset, SQUARE_SIZE);
@@ -269,38 +289,29 @@ public class DashboardList implements IGui {
 		}
 	}
 
-	private <T> void onUp(Supplier<List<T>> getList) {
-		if (textFieldSearch.getText2().isEmpty()) {
-			final int index = hoverIndex + itemsToShow() * page;
-			final List<T> list = getList.get();
-			if (Screen.hasShiftDown()) {
-				list.add(0, list.remove(index));
-			} else {
-				final T aboveItem = list.get(index - 1);
-				final T thisItem = list.get(index);
-				list.set(index - 1, thisItem);
-				list.set(index, aboveItem);
-			}
+	private void moveSelected(int step, @Nullable Runnable onSort) {
+		if (orderedList == null || !textFieldSearch.getText2().isEmpty()) return;
+		final int visibleIndex = getHoverItemIndex();
+		final DashboardListItem item = dataFiltered.get(visibleIndex);
+		if (item == null || (item.routePoint == null ? !hasSort : !hasEdit || !MinecraftClientData.hasPermission())) return;
+		if (moveItem(orderedList.get(), item, visibleIndex, step, Screen.hasShiftDown())) {
+			followPoint = item.routePoint;
+			orderRefreshed = false;
+			if (onSort != null) onSort.run();
 		}
 	}
 
-	private <T> void onDown(Supplier<List<T>> getList) {
-		if (textFieldSearch.getText2().isEmpty()) {
-			final int index = hoverIndex + itemsToShow() * page;
-			final List<T> list = getList.get();
-			if (Screen.hasShiftDown()) {
-				list.add(list.remove(index));
-			} else {
-				final T thisItem = list.get(index);
-				final T belowItem = list.get(index + 1);
-				list.set(index, belowItem);
-				list.set(index + 1, thisItem);
-			}
-		}
+	/** Folder headings have no route position. A repeated station has one distinct point per visit. */
+	static <T> boolean moveItem(List<T> order, DashboardListItem item, int visibleIndex, int step, boolean toEnd) {
+		final int index = item.routePoint == null ? visibleIndex : order.indexOf(item.routePoint);
+		final int target = toEnd ? step < 0 ? 0 : order.size() - 1 : index + step;
+		if (index < 0 || index >= order.size() || target < 0 || target >= order.size() || index == target) return false;
+		order.add(target, order.remove(index));
+		return true;
 	}
 
 	private int itemsToShow() {
-		return (height - TOP_OFFSET) / SQUARE_SIZE;
+		return Math.max(1, (height - TOP_OFFSET) / SQUARE_SIZE);
 	}
 
 	@FunctionalInterface

@@ -1,0 +1,14 @@
+{
+	"type": "minecraft:crafting_shapeless",
+	"ingredients": [
+		{
+			"item": "mtr:metro_pid_platform"
+		},
+		{
+			"item": "minecraft:paper"
+		}
+	],
+	"result": {
+		"item": "mtr:metro_pid_station"
+	}
+}

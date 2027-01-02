@@ -121,6 +121,45 @@ class TrainSpeedLimitTest {
 	}
 
 	@Test
+	void speedCurveRemainsInControlThroughTheSidingCapAndFinalStop(@TempDir Path save) {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final JsonArray path = new JsonArray();
+		path.add(section(0, 2000, 130));
+		path.add(section(2000, 3000, 70));
+		final double cap = 97 / 3600D;
+		final VehicleExtraData extra = vehicleData(path, 3000, cap, cap);
+		extra.setSpeedCurve(new double[]{25, 1.2, 1.1, 60, 0.9, 0.85, 110, 0.5, 0.8});
+		extra.setCbtcEnabled(true);
+		final TestVehicle train = new TestVehicle(extra, TransportMode.TRAIN, simulator, 90, Siding.ACCELERATION_DEFAULT);
+		int cruising = 0;
+		boolean clearedLimit = false;
+		double lowPower = 0, highPower = 0, highBrake = 0, lowBrake = 0;
+		for (int i = 0; i < 5000 && train.getSpeed() > 0; i++) {
+			final double before = train.getSpeed();
+			train.simulate(50, null, null);
+			final double kmh = before * 3600;
+			final double rate = (train.getSpeed() - before) * 1E6 / 50;
+			assertTrue(train.getSpeed() <= cap);
+			if (before == cap && train.getSpeed() == cap) cruising++;
+			if (rate > 0 && Math.abs(kmh - 25) < 0.2) lowPower = rate;
+			if (rate > 0 && Math.abs(kmh - 90) < 0.2) highPower = rate;
+			if (rate < 0 && Math.abs(kmh - 90) < 0.2) highBrake = -rate;
+			if (rate < 0 && Math.abs(kmh - 25) < 0.2) lowBrake = -rate;
+			if (!clearedLimit && train.getRailProgress() >= 2000) {
+				assertEquals(SEVENTY, train.getSpeed(), 0.00006);
+				clearedLimit = true;
+			}
+		}
+		assertTrue(cruising > 100 && clearedLimit);
+		assertEquals(1.2, lowPower, 0.01);
+		assertEquals(0.593, highPower, 0.01);
+		assertEquals(0.82, highBrake, 0.01);
+		assertEquals(1.1, lowBrake, 0.02);
+		assertEquals(0, train.getSpeed());
+		assertEquals(3000, train.getRailProgress(), 1E-6);
+	}
+
+	@Test
 	void driverAndAtoShareTheOriginatingSidingMaximum(@TempDir Path save) {
 		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
 		final double limit = 115 / 3600D;

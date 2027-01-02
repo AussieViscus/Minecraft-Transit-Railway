@@ -29,6 +29,8 @@ Head over to the [Modrinth page](https://modrinth.com/mod/minecraft-transit-rail
 
 The [Victorian railway changelog](CHANGELOG.md) covers signal aspects, train operation, the VicTrains fleet, construction tools and rendering changes.
 
+See [CBTC and Metro passenger displays](tools/victrains/CBTC.md) to set up moving block, mark the two boundaries and configure a platform or station board. The [mounting guide](tools/victrains/CBTC.md#hang-a-pid) covers automatic ceiling bolts, wall arms and single- or double-arm poles.
+
 The [VicTrains driving guide](tools/victrains/DRIVING.md) covers cab horns, ATO warnings, speed curves, saved templates and platform alignment.
 
 The [X'Trapolis 2.0 guide](tools/victrains/XT2.md) covers adding a six-car set, coupling two sets, fitting the platform screens and using the driving desk.
@@ -69,18 +71,20 @@ Crowdin is a cloud-based platform for translators to contribute to a project. Wi
 
 The root `build/` directory contains disposable output. Gradle can start with it empty. Keep the wrapper, `buildSrc/`, `libs/`, module sources and website sources. [VicTrains asset generation](tools/victrains/README.md#resource-pack-sources) is a separate workflow.
 
-Local builds and [GitHub Actions](.github/workflows/build.yml) target Minecraft 1.20.1 on Fabric and Forge. On a fresh checkout, follow the workflow to generate the website files and compile the Angular app into `website/dist/`. Then run these commands from the repository root.
+Build and package **Fabric for Minecraft 1.20.1** for Victorian releases. Both local builds and [GitHub Actions](.github/workflows/build.yml) use this target by default. On a fresh checkout, follow the workflow to generate the website files and compile the Angular app into `website/dist/`. Then run these commands from the repository root.
 
 ```gradle
-gradlew fabric:setupFiles forge:setupFiles
-gradlew build
+gradlew fabric:setupFiles
+gradlew fabric:build
 ```
 
-Gradle writes the mod JARs here.
+Gradle writes the full client and singleplayer mod here.
 
 ```
-<root>/build/release/MTR-<fabric|forge>-<mod version>+1.20.1.jar
+<root>/build/release/MTR-fabric-<mod version>+1.20.1.jar
 ```
+
+Run `gradlew fabric:build -PexcludeAssets=true` for the dedicated server JAR. The optional Forge project loads only when explicitly requested by task name or with `-PwithForge=true`.
 
 ## License
 

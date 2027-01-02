@@ -46,6 +46,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 	private final ButtonWidgetExtension buttonDoneEditingStation;
 	private final ButtonWidgetExtension buttonDoneEditingRoute;
 	private final ButtonWidgetExtension buttonDoneEditingRouteDestination;
+	private final ButtonWidgetExtension buttonStopType;
 	private final ButtonWidgetExtension buttonZoomIn;
 	private final ButtonWidgetExtension buttonZoomOut;
 	private final TexturedButtonWidgetExtension buttonMapTopView;
@@ -83,6 +84,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		buttonDoneEditingStation = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.done"), button -> onDoneEditingArea());
 		buttonDoneEditingRoute = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.done"), button -> onDoneEditingRoute());
 		buttonDoneEditingRouteDestination = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.translatable("gui.done"), button -> onDoneEditingRouteDestination());
+		buttonStopType = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_PID_STOP_NORMAL.getMutableText(), button -> cycleStopType());
 		buttonZoomIn = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("+"), button -> widgetMap.scale(1));
 		buttonZoomOut = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TextHelper.literal("-"), button -> widgetMap.scale(-1));
 		buttonMapTopView = TexturedButtonWidgetHelper.create(0, 0, 0, SQUARE_SIZE, new Identifier("textures/gui/sprites/mtr/icon_map_top_view.png"), new Identifier("textures/gui/sprites/mtr/icon_map_top_view_highlighted.png"), new Identifier("textures/gui/sprites/mtr/icon_map_top_view_disabled.png"), button -> {
@@ -121,6 +123,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		IDrawing.setPositionAndWidth(buttonDoneEditingStation, 0, bottomRowY, PANEL_WIDTH);
 		IDrawing.setPositionAndWidth(buttonDoneEditingRoute, 0, bottomRowY, PANEL_WIDTH);
 		IDrawing.setPositionAndWidth(buttonDoneEditingRouteDestination, 0, bottomRowY, PANEL_WIDTH);
+		IDrawing.setPositionAndWidth(buttonStopType, 0, bottomRowY - SQUARE_SIZE * 2 - TEXT_FIELD_PADDING, PANEL_WIDTH);
 		IDrawing.setPositionAndWidth(buttonZoomIn, width - SQUARE_SIZE * 2, bottomRowY - SQUARE_SIZE, SQUARE_SIZE);
 		IDrawing.setPositionAndWidth(buttonZoomOut, width - SQUARE_SIZE, bottomRowY - SQUARE_SIZE, SQUARE_SIZE);
 		IDrawing.setPositionAndWidth(buttonMapCurrentY, width - SQUARE_SIZE * 2, bottomRowY, SQUARE_SIZE);
@@ -151,6 +154,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		addChild(new ClickableWidget(buttonDoneEditingStation));
 		addChild(new ClickableWidget(buttonDoneEditingRoute));
 		addChild(new ClickableWidget(buttonDoneEditingRouteDestination));
+		addChild(new ClickableWidget(buttonStopType));
 		addChild(new ClickableWidget(buttonZoomIn));
 		addChild(new ClickableWidget(buttonZoomOut));
 		addChild(new ClickableWidget(buttonRailActions));
@@ -169,6 +173,8 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 
 	@Override
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
+		// MAGIC can reserve a row above the destination field for alternative platforms.
+		if (buttonStopType.visible) buttonStopType.setY2(dashboardList.y + dashboardList.height);
 		widgetMap.render(graphicsHolder, mouseX, mouseY, delta);
 		graphicsHolder.push();
 		graphicsHolder.translate(0, 0, 500);
@@ -615,6 +621,23 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		stopEditing();
 	}
 
+	private void cycleStopType() {
+		refreshPublishedStops();
+		if (editingDestination == null || replacingMarker != null || !MinecraftClientData.hasPermission()) return;
+		switch (editingDestination.getStopType()) {
+			case NORMAL:
+				editingDestination.setStopType(RoutePlatformData.StopType.PICK_UP_ONLY);
+				break;
+			case PICK_UP_ONLY:
+				editingDestination.setStopType(RoutePlatformData.StopType.DROP_OFF_ONLY);
+				break;
+			default:
+				editingDestination.setStopType(RoutePlatformData.StopType.NORMAL);
+		}
+		InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getDashboardInstance()).addRoute(editingRoute)));
+		toggleButtons();
+	}
+
 	private void onDoneEditingRouteDestination() {
 		refreshPublishedStops();
 		if (editingDestination != null) {
@@ -662,6 +685,14 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		buttonDoneEditingRoute.active = replacingMarker != null || validRouteEndpoints();
 		buttonDoneEditingRoute.setMessage2(new Text(TextHelper.translatable(replacingMarker == null ? "gui.done" : "gui.cancel").data));
 		buttonDoneEditingRouteDestination.visible = selectedTab == SelectedTab.ROUTES && editingRoute != null && showRouteDestinationFields;
+		buttonStopType.visible = buttonDoneEditingRouteDestination.visible;
+		dashboardList.editingStop = buttonStopType.visible ? editingDestination : null;
+		buttonStopType.active = hasPermission;
+		if (buttonStopType.visible) {
+			final RoutePlatformData.StopType type = editingDestination.getStopType();
+			buttonStopType.setMessage2((type == RoutePlatformData.StopType.PICK_UP_ONLY ? TranslationProvider.GUI_MTR_PID_STOP_PICK_UP :
+					type == RoutePlatformData.StopType.DROP_OFF_ONLY ? TranslationProvider.GUI_MTR_PID_STOP_DROP_OFF : TranslationProvider.GUI_MTR_PID_STOP_NORMAL).getText());
+		}
 
 		buttonMapTopView.active = !widgetMap.isMapOverlayMode(WorldMap.MapOverlayMode.TOP_VIEW);
 		buttonMapCurrentY.active = !widgetMap.isMapOverlayMode(WorldMap.MapOverlayMode.CURRENT_Y);
@@ -670,7 +701,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 		textFieldName.visible = showTextFields;
 		textFieldCustomDestination.visible = showRouteDestinationFields;
 		colorSelector.visible = showTextFields;
-		dashboardList.height = height - SQUARE_SIZE * 2 - (showTextFields || showRouteDestinationFields ? SQUARE_SIZE + TEXT_FIELD_PADDING : 0);
+		dashboardList.height = height - SQUARE_SIZE * 2 - (showTextFields || showRouteDestinationFields ? SQUARE_SIZE + TEXT_FIELD_PADDING : 0) - (buttonStopType.visible ? SQUARE_SIZE : 0);
 	}
 
 	private enum SelectedTab {STATIONS, ROUTES, DEPOTS}

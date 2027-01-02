@@ -7,6 +7,7 @@ import org.mtr.core.serializer.MessagePackWriter;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.com.google.gson.JsonArray;
 import org.mtr.libraries.com.google.gson.JsonObject;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.org.msgpack.core.MessagePack;
 import org.mtr.mod.data.TrainPreset;
 import org.objectweb.asm.ClassReader;
@@ -20,15 +21,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TrainPerformanceTest {
 
+	/** Reuse the real, cached rails of a non-repeating test route with a capped speed curve. */
+	static VehicleExtraData withProfile(VehicleExtraData route, TrainPreset preset, int capKmh) {
+		final var path = route.immutablePath;
+		final int last = path.size() - 1;
+		final VehicleExtraData data = VehicleExtraData.create(route.getDepotId(), route.getSidingId(), route.getRailLength(),
+				new ObjectArrayList<>(route.immutableVehicleCars), ObjectArrayList.of(path.get(0)), new ObjectArrayList<>(path.subList(1, last)),
+				ObjectArrayList.of(path.get(last)), path.get(0), false, preset.acceleration / 1E6, preset.braking / 1E6,
+				route.getIsManualAllowed(), capKmh / 3600D, route.getManualToAutomaticTime());
+		data.setSpeedCurve(preset.curve());
+		return data;
+	}
+
 	@Test
 	void magicCanStillRedirectBothOriginalSpeedLimitCalls() throws IOException {
-		// MAGIC 1.1.0 requires these invocations in simulateMoving even on a train
-		// using the new curve overload. A missing target prevents Vehicle loading.
-		final ClassNode vehicle = new ClassNode();
-		try (InputStream stream = Vehicle.class.getResourceAsStream("Vehicle.class")) {
-			new ClassReader(stream).accept(vehicle, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+		// MAGIC 1.1.0 targets moving vehicles. 1.7.1 also caps the timetable planner.
+		assertSpeedHooks(Vehicle.class, "simulateMoving");
+		assertSpeedHooks(Siding.class, "generatePathDistancesAndTimeSegments");
+	}
+
+	private static void assertSpeedHooks(Class<?> type, String name) throws IOException {
+		final ClassNode node = new ClassNode();
+		try (InputStream stream = type.getResourceAsStream(type.getSimpleName() + ".class")) {
+			new ClassReader(stream).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
 		}
-		final var movement = vehicle.methods.stream().filter(method -> "simulateMoving".equals(method.name)).findFirst().orElseThrow();
+		final var movement = node.methods.stream().filter(method -> name.equals(method.name)).findFirst().orElseThrow();
 		boolean upcoming = false;
 		boolean posted = false;
 		for (final var instruction : movement.instructions) {

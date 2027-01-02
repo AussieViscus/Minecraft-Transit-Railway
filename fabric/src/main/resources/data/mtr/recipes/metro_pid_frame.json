@@ -1,0 +1,22 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		"III",
+		"IBI",
+		" C "
+	],
+	"key": {
+		"I": {
+			"item": "minecraft:iron_ingot"
+		},
+		"B": {
+			"item": "minecraft:iron_bars"
+		},
+		"C": {
+			"item": "minecraft:gray_concrete"
+		}
+	},
+	"result": {
+		"item": "mtr:metro_pid_frame"
+	}
+}

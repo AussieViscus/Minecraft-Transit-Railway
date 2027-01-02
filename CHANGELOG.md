@@ -4,6 +4,16 @@ This guide groups the changes on `devbranch_gpt_AspectJunctionUplift` by feature
 
 [Signals](#signals-and-junctions) · [Train operation](#train-operation) · [Fleet](#trains-and-sounds) · [Construction](#construction) · [Performance](#performance) · [Builds](#building-the-mod)
 
+## Route stops and MAGIC
+
+**[Express trains](tools/victrains/CBTC.md#non-stopping-trains).** Platform displays warn passengers 30 seconds before a non-stopping train reaches the platform rail. The warning stays up until the last carriage clears. Pick-up-only and drop-off-only stops keep their usual messages. Metro, legacy and standard MTR PIDs now render up to 128 blocks away in loaded chunks.
+
+**[Platform displays](tools/victrains/CBTC.md#display-sizes).** Metro and legacy platform boards now highlight the current station in the route colour. The departure warning stays on through the closed-door wait. All five designs show seconds on the live clock and keep scheduled times in hours and minutes.
+
+**[Passenger stop settings](tools/victrains/CBTC.md#set-passenger-stops).** Use the pencil on a route stop and cycle the PID button through Normal, Pick-up only and Drop-off only. Earlier boards grey out pick-up-only stops or show a dash. A drop-off-only service shows **Not Taking Suburban Passengers** at that platform and hides its times. Train stops, doors and passenger movement stay unchanged. Hover over a stop or marker for the reorder arrows. Shift moves the entry to either end.
+
+**[MAGIC compatibility](tools/victrains/CBTC.md#upgrading-with-magic).** The Fabric build supports MAGIC 1.1.0 and 1.7.1. Universal nodes can connect to Victorian signals. Alternative platform controls have their own row. Siding curves now update estimated journey times even when only one higher-speed point changes. Existing trains retain their original performance. Use matching MTR client and server builds for the new passenger information packets.
+
 ## Signals and junctions
 
 **Choose a rail node for a signal.** Right-click a train rail node with the brush and choose **Select node for signals**. Then brush the signal face and choose **Connect to brush node**. Check the coordinates above the buttons. You can place the signal between nodes or beside a parallel track. It will monitor the selected node even if another is closer.
@@ -30,11 +40,13 @@ For a passing loop, put Blue on the approach, Pink and Orange on the main, and R
 
 **Smoother ATO arrivals.** The client now uses each frame's elapsed time once and eases position corrections as the train approaches its stop. This fixes skips at high frame rates and the visible jump back at platforms, sidings and turnbacks, both on board and from the trackside. Server braking, stopping points and door timing are unchanged.
 
-**CBTC**. Use the brush on a train rail node and switch **CBTC Enabled** on for each rail in the section. The setting applies in both directions and defaults to off, including in existing worlds. Mark a platform rail as well if it belongs to the section.
+**[CBTC and mixed running](tools/victrains/CBTC.md).** Select **CBTC equipped** in a train siding and save it in a template. This works with any fleet. Existing sidings and older templates start with the option off, including those with an HCMT. Brush **CBTC Enabled** onto every rail of a connected signal colour on plain track. Leave junctions and turnbacks under fixed-block signalling.
 
-An HCMT in automatic train operation (ATO) uses its leading cab to determine when it enters the section. At steady speed the motor alternates between traction and coast. The next two signals along the selected path go dark, including route indicators. A signal protecting an unmarked exit stays lit. Manual trains and other fleets continue to use normal indications. The visual change leaves reservations, braking and redstone outputs intact.
+Automatic equipped trains can follow the rear of another train to a 25-block gap. Entry and exit signals show Stop until the train has been stationary for three seconds. The entry goes dark and the exit steps through its normal aspects. At intermediate stations the signals stay dark. Manual and unequipped trains work to fixed blocks and light up to three physical signals ahead. Each passed signal holds Stop until half the train has passed. Two-block **CBTC Start** and **CBTC End** signs mark the boundaries.
 
-For a station at the entrance, leave the platform rail unmarked and enable CBTC on the departure rail. An automatic HCMT scheduled to stop there sees Stop at the exit. Once the route is clear, that signal goes dark about two seconds before departure. A through service or a train taking another exit keeps the normal indication.
+**[Metro passenger displays](tools/victrains/CBTC.md#metro-passenger-displays).** The new and legacy platform boards fit in a 3 × 1 or 3 × 2 space. The Metro Station PID has four rows. Each comes in single- and double-sided versions. Use the brush to assign platforms. Boards use dashboard route colours, actual platform rails and the onward route at a through terminus. Platform boards show a blue progress bar while the doors close.
+
+**[PID mounts](tools/victrains/CBTC.md#hang-a-pid).** Click the underside of a full block to bolt a Metro, Legacy Metro or standard MTR display to the ceiling. The ten Victorian displays also clip onto single-arm poles, double-arm poles and wall arms. A double-arm pole holds two independently configured boards on one post. Existing two-legged frames stay in place until picked up and reinstalled. Full platform and station cases are 1⅝ blocks tall and retain their width. Both limited cases keep their original dimensions.
 
 | Setting | When it applies | When it ends |
 | --- | --- | --- |
@@ -85,6 +97,6 @@ In either cab of the [Balance](tools/victrains/BALANCE.md) HCMT, X'Trapolis, Sie
 
 **Quilt startup fix.** Some Fabric builds for Minecraft 1.20.1 crashed before the main menu with a `RailNodeChunkMixin` error about `setBlockState`. Loom now writes the runtime method name directly into the JAR. The Fabric build checks the packaged method name and signature before copying the release.
 
-Local builds and the [GitHub Actions Build workflow](.github/workflows/build.yml) target Minecraft 1.20.1. Follow the [local build instructions](README.md#building) to generate both Fabric and Forge JARs in `build/release/`. Manual workflow runs build the selected branch or tag. Local edits require a local build until pushed.
+Local builds and the [GitHub Actions Build workflow](.github/workflows/build.yml) target Fabric 1.20.1. Follow the [local build instructions](README.md#building) to generate the Fabric JARs in `build/release/`. Manual workflow runs build the selected branch or tag. Local edits require a local build until pushed.
 
 Install one base MTR JAR for the loader and Minecraft version. Match the server and clients in multiplayer. Keep the resource pack folder or ZIP separate in `resourcepacks`. Back up worlds before switching to a revision that predates blocks or saved settings in use.

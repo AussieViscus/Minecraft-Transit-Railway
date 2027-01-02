@@ -65,6 +65,9 @@ class CbtcRailTest {
 			path.add(new PathData(rail, 0, 0, 0, 100 * i, 100 * i + 100, start, Angle.E, end, Angle.W));
 		}
 		network.sync();
+		final SignalModification paint = new SignalModification(A.offset(200, 0, 0), B.offset(200, 0, 0), false);
+		paint.putColorToAdd(123);
+		path.get(2).getRail().applyModification(paint);
 		path.get(2).getRail().setCbtcEnabled(true);
 		assertTrue(ApproachSpeeds.refresh(network, path));
 		assertFalse(ApproachSpeeds.refresh(network, path));
@@ -73,6 +76,8 @@ class CbtcRailTest {
 		data.setStoppingPoint(350);
 		data.setPowerLevel(0);
 		data.setSpeedTarget(SPEED);
+		data.setCbtcEnabled(true);
+		data.setCbtcActive(true);
 		final VehicleExtraData client = new VehicleExtraData(new JsonReader(Utilities.getJsonObjectFromData(data.copy(1))));
 		PathData.writePathCache(client.immutablePath, new ClientData(), TransportMode.TRAIN);
 		final HcmtSpeedHold sound = new HcmtSpeedHold();

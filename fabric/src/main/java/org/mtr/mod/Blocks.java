@@ -13,6 +13,7 @@ import org.mtr.mapping.registry.BlockRegistryObject;
 import org.mtr.mapping.registry.CreativeModeTabHolder;
 import org.mtr.mod.block.*;
 import org.mtr.mod.item.ItemBlockEnchanted;
+import org.mtr.mod.item.ItemTallPid;
 import org.mtr.mod.overhead.OverheadSupport;
 
 import java.nio.charset.StandardCharsets;
@@ -26,6 +27,7 @@ import java.util.stream.Stream;
 
 
 public final class Blocks {
+	public static final EnumMap<BlockMetroPid.Variant, BlockRegistryObject> METRO_PIDS = new EnumMap<>(BlockMetroPid.Variant.class);
 
 	public static final EnumMap<OverheadSupport.Kind, BlockRegistryObject> OVERHEADS = new EnumMap<>(OverheadSupport.Kind.class);
 	public static final BlockRegistryObject OVERHEAD_SECTION;
@@ -71,12 +73,20 @@ public final class Blocks {
 		LIFT_DOOR_ODD_1 = registerBlock(new Identifier(Init.MOD_ID, "lift_door_odd_1"), () -> new Block(new BlockLiftDoorOdd()));
 
 		// PIDS projectors
+		for (BlockMetroPid.Variant variant : BlockMetroPid.Variant.values()) {
+			final Supplier<Block> pid = () -> new Block(new BlockMetroPid(variant));
+			METRO_PIDS.put(variant, variant.style.compact ? registerBlockWithBlockItem(variant.identifier, pid, CreativeModeTabs.RAILWAY_FACILITIES) :
+					registerBlockWithBlockItem(variant.identifier, pid, ItemTallPid::new, CreativeModeTabs.RAILWAY_FACILITIES));
+		}
+		METRO_PID_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "metro_pid_pole"), () -> new Block(new BlockMetroPidMount(BlockMetroPidMount.Kind.POLE)), CreativeModeTabs.RAILWAY_FACILITIES);
+		METRO_PID_FRAME = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "metro_pid_frame"), () -> new Block(new BlockMetroPidMount(BlockMetroPidMount.Kind.ISLAND)), CreativeModeTabs.RAILWAY_FACILITIES);
+		METRO_PID_WALL_ARM = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "metro_pid_wall_arm"), () -> new Block(new BlockMetroPidMount(BlockMetroPidMount.Kind.WALL)), CreativeModeTabs.RAILWAY_FACILITIES);
 		PIDS_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_1"), () -> new Block(new BlockPIDSHorizontal1()), CreativeModeTabs.RAILWAY_FACILITIES);
 		PIDS_2 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_2"), () -> new Block(new BlockPIDSHorizontal2()), CreativeModeTabs.RAILWAY_FACILITIES);
 		PIDS_3 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_3"), () -> new Block(new BlockPIDSHorizontal3()), CreativeModeTabs.RAILWAY_FACILITIES);
-		PIDS_4 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_4"), () -> new Block(new BlockPIDSVertical1()), CreativeModeTabs.RAILWAY_FACILITIES);
+		PIDS_4 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_4"), () -> new Block(new BlockPIDSVertical1()), ItemTallPid::new, CreativeModeTabs.RAILWAY_FACILITIES);
 		PIDS_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_pole"), () -> new Block(new BlockPIDSPole(createDefaultBlockSettings(false))), CreativeModeTabs.RAILWAY_FACILITIES);
-		PIDS_SINGLE_ARRIVAL_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_single_arrival_1"), () -> new Block(new BlockPIDSVerticalSingleArrival1()), CreativeModeTabs.RAILWAY_FACILITIES);
+		PIDS_SINGLE_ARRIVAL_1 = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "pids_single_arrival_1"), () -> new Block(new BlockPIDSVerticalSingleArrival1()), ItemTallPid::new, CreativeModeTabs.RAILWAY_FACILITIES);
 		ARRIVAL_PROJECTOR_1_SMALL = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "arrival_projector_1_small"), () -> new Block(new BlockArrivalProjector1Small()), CreativeModeTabs.RAILWAY_FACILITIES);
 		ARRIVAL_PROJECTOR_1_MEDIUM = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "arrival_projector_1_medium"), () -> new Block(new BlockArrivalProjector1Medium()), CreativeModeTabs.RAILWAY_FACILITIES);
 		ARRIVAL_PROJECTOR_1_LARGE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "arrival_projector_1_large"), () -> new Block(new BlockArrivalProjector1Large()), CreativeModeTabs.RAILWAY_FACILITIES);
@@ -151,6 +161,8 @@ public final class Blocks {
 		CURVE_SPEED_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign"), () -> new Block(new BlockCurveSpeedSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		CURVE_SPEED_SIGN_POLE = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "curve_speed_sign_pole"), () -> new Block(new BlockCurveSpeedSignPole(createDefaultBlockSettings(false))), CreativeModeTabs.RAILWAY_FACILITIES);
 		VR_SPEED_ROUTE_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_speed_route_sign"), () -> new Block(new BlockVRSpeedRouteSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
+		CBTC_START_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "cbtc_start_sign"), () -> new Block(new BlockCbtcSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
+		CBTC_END_SIGN = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "cbtc_end_sign"), () -> new Block(new BlockCbtcSign(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 		VR_WHISTLE_POST = registerBlockWithBlockItem(new Identifier(Init.MOD_ID, "vr_whistle_post"), () -> new Block(new BlockWhistlePost(createDefaultBlockSettings(true))), CreativeModeTabs.RAILWAY_FACILITIES);
 
 		// name
@@ -339,6 +351,9 @@ public final class Blocks {
 	public static final BlockRegistryObject PIDS_3;
 	public static final BlockRegistryObject PIDS_4;
 	public static final BlockRegistryObject PIDS_POLE;
+	public static final BlockRegistryObject METRO_PID_POLE;
+	public static final BlockRegistryObject METRO_PID_FRAME;
+	public static final BlockRegistryObject METRO_PID_WALL_ARM;
 	public static final BlockRegistryObject PIDS_SINGLE_ARRIVAL_1;
 	public static final BlockRegistryObject VR_PLATFORM, VR_PLATFORM_METRO, VR_PLATFORM_REGIONAL;
 	public static final BlockRegistryObject VR_TUNNEL_PLATFORM, VR_TUNNEL_EDGE, VR_METRO_GLASS, VR_METRO_DOOR;
@@ -394,6 +409,8 @@ public final class Blocks {
 	public static final BlockRegistryObject CURVE_SPEED_SIGN;
 	public static final BlockRegistryObject CURVE_SPEED_SIGN_POLE;
 	public static final BlockRegistryObject VR_SPEED_ROUTE_SIGN;
+	public static final BlockRegistryObject CBTC_START_SIGN;
+	public static final BlockRegistryObject CBTC_END_SIGN;
 	public static final BlockRegistryObject VR_WHISTLE_POST;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_1;
 	public static final BlockRegistryObject SIGNAL_SEMAPHORE_2;

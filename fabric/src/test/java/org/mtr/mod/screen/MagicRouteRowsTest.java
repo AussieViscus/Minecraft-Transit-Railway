@@ -4,9 +4,10 @@ import org.junit.jupiter.api.Test;
 import org.mtr.core.data.*;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 class MagicRouteRowsTest {
 
@@ -42,6 +43,43 @@ class MagicRouteRowsTest {
 
 	private Platform platform(int x) {
 		return new Platform(new Position(x, 0, 0), new Position(x + 10, 0, 0), TransportMode.TRAIN, data);
+	}
+
+	@Test
+	void arrowsFollowTheSelectedVisitPastHiddenMembersAndKeepItsOwnSettings() {
+		final List<RouteEditorPoint> order = new ArrayList<>(Arrays.asList(departure, intermediate, arrival));
+		final DashboardListItem folder = new DashboardListItem(100, "Branch", 0);
+		arrival.stop.setStopType(RoutePlatformData.StopType.DROP_OFF_ONLY);
+		arrival.stop.setCustomDestination("Southern Cross");
+		new MagicRouteRows.Layout(route, order, Arrays.asList(folder, firstA, lastA),
+				new int[]{-1, 0, 2}, new boolean[3]);
+		assertNull(folder.routePoint);
+		assertSame(departure, firstA.routePoint);
+		assertSame(arrival, lastA.routePoint);
+		assertFalse(DashboardList.moveItem(order, firstA, 1, -1, false));
+		assertTrue(DashboardList.moveItem(order, lastA, 2, -1, false));
+		assertEquals(Arrays.asList(departure, arrival, intermediate), order);
+		assertEquals("Southern Cross", order.get(1).stop.getCustomDestination());
+		assertEquals(RoutePlatformData.StopType.DROP_OFF_ONLY, order.get(1).stop.getStopType());
+		assertEquals(RoutePlatformData.StopType.NORMAL, order.get(0).stop.getStopType());
+		assertTrue(DashboardList.moveItem(order, lastA, 2, -1, true));
+		assertSame(arrival, order.get(0));
+		assertTrue(DashboardList.moveItem(order, lastA, 2, 1, true));
+		assertSame(arrival, order.get(2));
+		order.remove(arrival);
+		assertFalse(DashboardList.moveItem(order, lastA, 1, -1, false));
+	}
+
+	@Test
+	void arrowsCanMoveAnAppendedStopOrAMarkerInThePhysicalRouteOrder() {
+		final List<RouteEditorPoint> order = new ArrayList<>(points);
+		assertTrue(DashboardList.moveItem(order, arrival, 4, -1, false));
+		assertTrue(DashboardList.moveItem(order, arrival, 3, -1, false));
+		assertTrue(DashboardList.moveItem(order, m2, 4, -1, false));
+		assertEquals(Arrays.asList(departure, m1, arrival, m2, intermediate), order);
+		assertFalse(DashboardList.moveItem(order, intermediate, 4, 1, false));
+		assertTrue(DashboardList.moveItem(order, m1, 1, 1, false));
+		assertEquals(Arrays.asList(departure, arrival, m1, m2, intermediate), order);
 	}
 
 	private RouteEditorPoint stop(Platform platform) {

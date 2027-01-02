@@ -34,17 +34,15 @@ jobs:
         run: npm run build --prefix website
       - name: Setup Fabric files
         run: ./gradlew fabric:setupFiles -PminecraftVersion="${{ matrix.minecraft }}" -PcrowdinApiKey="${{ secrets.CROWDIN_API_KEY }}" -PpatreonApiKey="${{ secrets.PATREON_API_KEY }}"
-      - name: Setup Forge files
-        run: ./gradlew forge:setupFiles -PminecraftVersion="${{ matrix.minecraft }}"
       - name: Build ${{ matrix.minecraft }}
-        run: ./gradlew build -PminecraftVersion="${{ matrix.minecraft }}"
+        run: ./gradlew fabric:build -PminecraftVersion="${{ matrix.minecraft }}"
       - name: Build ${{ matrix.minecraft }} (server)
-        run: ./gradlew build -PminecraftVersion="${{ matrix.minecraft }}" -PexcludeAssets=true
+        run: ./gradlew fabric:build -PminecraftVersion="${{ matrix.minecraft }}" -PexcludeAssets=true
       - name: Capture release artifacts
         # if: env.BUILD_ARTIFACTS == 'true'
         uses: actions/upload-artifact@main
         with:
-          name: Fabric and Forge ${{ matrix.minecraft }}
+          name: Fabric ${{ matrix.minecraft }}
           path: |
-            build/release/MTR-*+${{ matrix.minecraft }}.jar
-            build/release/MTR-*+${{ matrix.minecraft }}-server.jar
+            build/release/MTR-fabric-*+${{ matrix.minecraft }}.jar
+            build/release/MTR-fabric-*+${{ matrix.minecraft }}-server.jar

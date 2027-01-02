@@ -12,6 +12,9 @@ plugins {
 }
 
 include("fabric")
-include("forge")
+// The Victorian release targets Fabric 1.20.1. Keep the other toolchain opt-in.
+if (providers.gradleProperty("withForge").orNull?.toBoolean() || gradle.startParameter.taskNames.any { it ==~ /:?forge:.+/ }) {
+	include("forge")
+}
 
 rootProject.name = "Minecraft-Transit-Railway"

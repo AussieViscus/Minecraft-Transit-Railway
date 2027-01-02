@@ -5,6 +5,7 @@ import @chunkPackage@.@sectionType@;
 import @positionPackage@.BlockPos;
 import @statePackage@.BlockState;
 import org.mtr.mod.block.BlockNode;
+import org.mtr.mod.data.SignalNodeConnection;
 import org.mtr.mod.block.BlockPSDAPGDoorBase;
 import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.BlockStationColorPole;
@@ -99,7 +100,8 @@ public abstract class RailNodeChunkMixin implements RailNodeChunk, DoorwayChunk,
 		if (previous == null || previous == state) {
 			return;
 		}
-		if (mtr$railNodeIndex != null && (previous.getBlock() instanceof BlockNode) != (state.getBlock() instanceof BlockNode)) {
+		if (mtr$railNodeIndex != null && ((previous.getBlock() instanceof BlockNode) != (state.getBlock() instanceof BlockNode) ||
+				(previous.getBlock() instanceof SignalNodeConnection.UniversalNode) != (state.getBlock() instanceof SignalNodeConnection.UniversalNode))) {
 			mtr$railNodeIndex.invalidate(pos.getY() >> 4);
 		}
 		if (mtr$doorwayRevision != 0 && (mtr$affectsDoorway(previous) || mtr$affectsDoorway(state))) {

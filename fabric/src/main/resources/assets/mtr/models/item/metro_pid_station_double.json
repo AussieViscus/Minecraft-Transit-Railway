@@ -1,0 +1,6 @@
+{
+	"parent": "mtr:item/metro_pid_tall_double",
+	"textures": {
+		"line": "minecraft:block/purple_concrete"
+	}
+}

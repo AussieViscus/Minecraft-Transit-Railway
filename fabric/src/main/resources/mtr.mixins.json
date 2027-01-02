@@ -4,6 +4,7 @@
 	"package": "org.mtr.mixin",
 	"compatibilityLevel": "JAVA_8",
 	"mixins": [
+		"compat.MagicUniversalNodeMixin",
 		"PlayerTeleportationStateAccessor",
 		"sound.VehicleSoundRangeMixin",
 		"signal.MainAccessor",

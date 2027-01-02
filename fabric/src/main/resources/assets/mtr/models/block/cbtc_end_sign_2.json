@@ -1,0 +1,6 @@
+{
+	"parent": "mtr:block/cbtc_start_sign_2",
+	"textures": {
+		"face": "mtr:block/cbtc_end_sign"
+	}
+}

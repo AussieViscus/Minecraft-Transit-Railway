@@ -23,7 +23,7 @@ public final class HcmtSpeedHold {
 		final int index = Utilities.getIndexFromConditionalList(data.immutablePath, progress);
 		final PathData head = index < 0 || index >= data.immutablePath.size() ? null : data.immutablePath.get(index);
 		final boolean cbtc = head != null && progress >= head.getStartDistance() && progress < head.getEndDistance() && head.isCbtcEnabled();
-		update(millis, onRoute && cbtc, data.getIsCurrentlyManual(), data.getPowerLevel(), data.getSpeedTarget(), speed, oldSpeed);
+		update(millis, onRoute && cbtc && data.isCbtcActive(), data.getIsCurrentlyManual(), data.getPowerLevel(), data.getSpeedTarget(), speed, oldSpeed);
 	}
 
 	public void update(long millis, boolean onCbtcRoute, boolean manual, int powerLevel, double target, double speed, double oldSpeed) {

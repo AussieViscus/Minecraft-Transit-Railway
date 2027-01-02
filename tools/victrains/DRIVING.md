@@ -4,6 +4,8 @@ Use the matching **MTR 4.0.5 for Minecraft 1.20.1** on the client and server. Ch
 
 For the **[X'Trapolis 2.0 (200)](XT2.md)** use this branch's updated mod. In an empty train siding, search for **XT2** and add **8105 → 8205 → 8305 → 8405 → 8505 → 8605** individually. Allow 145 blocks for one set or 289 for two. A second set in the same formation removes the two facing nose covers. Apply the speed curve below before saving your template.
 
+For [CBTC and Metro passenger displays](CBTC.md), enable **CBTC equipped** on each participating siding and save the template again. The driving display shows **CBTC** during automatic moving-block operation. Taking manual control restores fixed-block protection.
+
 ## Sound a horn
 
 Take a driver key that can drive this depot into either driving cab. You can stand at the controls or right-click the driver's chair to sit.
@@ -52,7 +54,9 @@ The **VicRail Whistle Post** (`mtr:vr_whistle_post`) is a separate two-block-hig
 2. Choose a fleet or enter your own figures. The green line shows acceleration and the orange line shows service braking. The graph appears when the window has room.
 3. Select **Apply curve**. The check mark on **Speed curve** confirms it is active. The two main sliders now set the rates at rest. Set **Maximum Train Speed** separately.
 4. To reuse the setup, open **Templates**, give it a name and choose **Save template**. At another siding, use **Templates → Apply to siding**. The template includes the train and its settings, including all four rows, while retaining the target siding number. Templates live in `config/mtr-siding-templates.json`.
-5. Dispatch a fresh train to test a change. An already dispatched train keeps the performance it started with.
+5. Dispatch a fresh train to test a change. An already dispatched train keeps the performance it started with. Saving a change to a single row also updates the siding’s planned journey times.
+
+With MAGIC 1.7.1, the **Maximum Train Speed** slider caps the curve. You can adjust the cap independently or use **No limit** to follow the track and signal limits. MAGIC’s minimum dwell and custom departure times still apply. A faster profile can therefore mean a longer wait at a timed stop.
 
 **Use constant** removes the speed-dependent rows and uses the existing sliders at every speed. **Cancel** or Escape leaves the original settings in place. Old saves and templates without a curve continue to use constant rates.
 

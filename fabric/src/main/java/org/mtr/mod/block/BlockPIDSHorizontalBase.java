@@ -12,6 +12,7 @@ public abstract class BlockPIDSHorizontalBase extends BlockPIDSBase {
 
 	public BlockPIDSHorizontalBase(int maxArrivals) {
 		super(maxArrivals, BlockPIDSHorizontalBase::canStoreData, BlockPIDSHorizontalBase::getBlockPosWithData);
+		setDefaultState2(getDefaultState2().with(new Property<>(BOLTED.data), false));
 	}
 
 
@@ -21,7 +22,7 @@ public abstract class BlockPIDSHorizontalBase extends BlockPIDSBase {
 		if (IBlock.getStatePropertySafe(state, FACING) == direction && !neighborState.isOf(new Block(this))) {
 			return Blocks.getAirMapped().getDefaultState();
 		} else {
-			return state;
+			return direction == Direction.UP ? withBolt(state, BlockView.cast(world), pos) : state;
 		}
 	}
 
@@ -29,7 +30,8 @@ public abstract class BlockPIDSHorizontalBase extends BlockPIDSBase {
 	public void onPlaced2(World world, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack itemStack) {
 		if (!world.isClient()) {
 			final Direction direction = IBlock.getStatePropertySafe(state, FACING);
-			world.setBlockState(pos.offset(direction), getDefaultState2().with(new Property<>(FACING.data), direction.getOpposite().data), 3);
+			final BlockPos other = pos.offset(direction);
+			world.setBlockState(other, withBolt(getDefaultState2().with(new Property<>(FACING.data), direction.getOpposite().data), BlockView.cast(world), other), 3);
 			world.updateNeighbors(pos, Blocks.getAirMapped());
 			state.updateNeighbors(new WorldAccess(world.data), pos, 3);
 			// TODO copy NBT when copying block
@@ -39,7 +41,7 @@ public abstract class BlockPIDSHorizontalBase extends BlockPIDSBase {
 	@Override
 	public BlockState getPlacementState2(ItemPlacementContext ctx) {
 		final Direction direction = ctx.getPlayerFacing().getOpposite();
-		return IBlock.isReplaceable(ctx, direction, 2) ? getDefaultState2().with(new Property<>(FACING.data), direction.data) : null;
+		return IBlock.isReplaceable(ctx, direction, 2) ? withBolt(getDefaultState2().with(new Property<>(FACING.data), direction.data), BlockView.cast(ctx.getWorld()), ctx.getBlockPos()) : null;
 	}
 
 	@Override
@@ -59,6 +61,7 @@ public abstract class BlockPIDSHorizontalBase extends BlockPIDSBase {
 	@Override
 	public void addBlockProperties(List<HolderBase<?>> properties) {
 		properties.add(FACING);
+		properties.add(BOLTED);
 	}
 
 	private static boolean canStoreData(World world, BlockPos blockPos) {

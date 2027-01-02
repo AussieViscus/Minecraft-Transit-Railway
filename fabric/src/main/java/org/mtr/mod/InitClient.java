@@ -20,10 +20,12 @@ import org.mtr.mod.block.BlockStationNameTallStanding;
 import org.mtr.mod.block.BlockTactileMap;
 import org.mtr.mod.block.BlockTrainAnnouncer;
 import org.mtr.mod.block.BlockVictorianSignal;
+import org.mtr.mod.block.BlockMetroPid;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.client.MetroPidCache;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.entity.EntityRendering;
@@ -78,6 +80,8 @@ public final class InitClient {
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.CABLE_CAR_NODE_UPPER);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.CLOCK);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.VR_WHISTLE_POST);
+		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.CBTC_START_SIGN);
+		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.CBTC_END_SIGN);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getTranslucent(), Blocks.GLASS_FENCE_CIO);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getTranslucent(), Blocks.GLASS_FENCE_CKT);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getTranslucent(), Blocks.GLASS_FENCE_HEO);
@@ -184,6 +188,9 @@ public final class InitClient {
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_LIGHT_3_ASPECT_2, RenderConfigurableSignalLight::threeAspect);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_LIGHT_4_ASPECT_1, RenderConfigurableSignalLight::fourAspect);
 		REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.SIGNAL_LIGHT_4_ASPECT_2, RenderConfigurableSignalLight::fourAspect);
+		for (BlockMetroPid.Variant variant : BlockMetroPid.Variant.values()) {
+			REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.METRO_PIDS.get(variant), RenderMetroPid::new);
+		}
 		for (BlockVictorianSignal.Variant variant : BlockVictorianSignal.Variant.values()) {
 			REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.VICTORIAN_SIGNALS.get(variant));
 			REGISTRY_CLIENT.registerBlockEntityRenderer(BlockEntityTypes.VICTORIAN_SIGNALS.get(variant), dispatcher -> RenderConfigurableSignalLight.victorian(dispatcher, variant));
@@ -476,6 +483,7 @@ public final class InitClient {
 		});
 
 		REGISTRY_CLIENT.eventRegistryClient.registerEndClientTick(() -> {
+			MetroPidCache.tick();
 			if (movePlayer != null) {
 				movePlayer.run();
 				movePlayer = null;

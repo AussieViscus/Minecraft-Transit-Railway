@@ -1,0 +1,25 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"pattern": [
+		"BWB",
+		" I ",
+		" P "
+	],
+	"key": {
+		"B": {
+			"item": "minecraft:black_dye"
+		},
+		"W": {
+			"item": "minecraft:white_dye"
+		},
+		"I": {
+			"item": "minecraft:iron_ingot"
+		},
+		"P": {
+			"item": "minecraft:iron_bars"
+		}
+	},
+	"result": {
+		"item": "mtr:cbtc_start_sign"
+	}
+}

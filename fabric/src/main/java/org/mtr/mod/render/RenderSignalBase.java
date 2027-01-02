@@ -13,6 +13,7 @@ import org.mtr.mapping.mapper.BlockEntityRenderer;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
+import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.BlockVictorianSignal;
 import org.mtr.mod.block.BlockVictorianSignalExtension;
@@ -162,12 +163,21 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 			return null;
 		}
 
-		final BlockPos startPos = BlockSignalBase.getNodePos(new World(clientWorld.data), blockPos, Direction.fromRotation(angle));
+		final BlockPos startPos = getNodePos(new World(clientWorld.data), blockPos, Direction.fromRotation(angle));
 		if (startPos == null) {
 			return null;
 		}
 
 		return getAspectAtNode(startPos, angle);
+	}
+
+	/** A caller may supply the node itself or the signal that controls it. MAGIC's
+	 * universal node support redirects the BlockNode test in this method. */
+	@Nullable
+	public static BlockPos getNodePos(World world, BlockPos pos, Direction facing) {
+		if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return null;
+		if (world.getBlockState(pos).getBlock().data instanceof BlockNode) return pos;
+		return BlockSignalBase.getNodePos(world, pos, facing);
 	}
 
 	public static AspectState getAspectAtNode(BlockPos startPos, float angle) {

@@ -133,6 +133,8 @@ class RouteMarkerTest {
 		network.arrival.getRouteMarkerIds().add(network.firstMarker.getHexId());
 		network.arrival.getRouteMarkerIds().add(network.secondMarker.getHexId());
 		network.arrival.setCustomDestination("Central");
+		network.route.getRoutePlatforms().get(0).setStopType(RoutePlatformData.StopType.PICK_UP_ONLY);
+		network.arrival.setStopType(RoutePlatformData.StopType.DROP_OFF_ONLY);
 		network.simulator.stop();
 		final Simulator reloaded = openWorld(save);
 		final ClientData dashboard = new ClientData();
@@ -143,6 +145,8 @@ class RouteMarkerTest {
 			final Route route = data.routeIdMap.get(network.route.getId());
 			assertEquals(network.arrival.getRouteMarkerIds(), route.getRoutePlatforms().get(1).getRouteMarkerIds());
 			assertEquals("Central", route.getRoutePlatforms().get(1).getCustomDestination());
+			assertEquals(RoutePlatformData.StopType.PICK_UP_ONLY, route.getRoutePlatforms().get(0).getStopType());
+			assertEquals(RoutePlatformData.StopType.DROP_OFF_ONLY, route.getRoutePlatforms().get(1).getStopType());
 			final Rail marker = data.railIdMap.get(network.firstMarker.getHexId());
 			assertTrue(marker.isRouteMarker());
 			assertEquals(Arrays.asList(BRIDGE_STYLE), marker.getStyles());
@@ -152,6 +156,19 @@ class RouteMarkerTest {
 		assertEquals(2, dashboard.rails.size());
 		assertFalse(Utilities.getJsonObjectFromData(network.fastTrack).has("routeMarker"));
 		assertFalse(Utilities.getJsonObjectFromData(network.route.getRoutePlatforms().get(0)).has("routeMarkerIds"));
+	}
+
+	@Test
+	void oldStopsAndUnknownPidRulesDefaultToNormalAndResetCleanly() {
+		final RoutePlatformData stop = new RoutePlatformData(new JsonReader(Utilities.parseJson("{\"platformId\":42}")));
+		assertEquals(42, stop.getPlatformId());
+		assertEquals(RoutePlatformData.StopType.NORMAL, stop.getStopType());
+		stop.setStopType(RoutePlatformData.StopType.PICK_UP_ONLY);
+		stop.updateData(new JsonReader(Utilities.parseJson("{\"pidStopType\":\"FUTURE_VALUE\"}")));
+		assertEquals(RoutePlatformData.StopType.NORMAL, stop.getStopType());
+		stop.setStopType(RoutePlatformData.StopType.DROP_OFF_ONLY);
+		stop.updateData(new JsonReader(Utilities.getJsonObjectFromData(new RoutePlatformData(42))));
+		assertEquals(RoutePlatformData.StopType.NORMAL, stop.getStopType());
 	}
 
 	private static Simulator openWorld(Path save) {

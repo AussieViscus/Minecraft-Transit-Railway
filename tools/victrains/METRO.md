@@ -89,7 +89,7 @@ The generator checks the SHA-256 of `resourcepacksforgpt/MTR_VicTrains_RP-HCMT.z
 For this build I ran the Gradle wrapper with Java 21 and used the repository’s Java 17 compilation toolchain. Minecraft 1.20.1 is now the default.
 
 ```powershell
-.\gradlew.bat fabric:setupFiles forge:setupFiles fabric:remapJar forge:reobfShadowJar
+.\gradlew.bat fabric:setupFiles fabric:remapJar
 .\gradlew.bat fabric:test --tests "*MetroDisplayTest" --tests "*Cab*Test" --tests "*EndConditionTest" --tests "*VLineDisplayStateTest"
 ```
 
