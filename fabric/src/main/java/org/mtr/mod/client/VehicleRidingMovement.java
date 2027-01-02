@@ -11,10 +11,12 @@ import org.mtr.mapping.holder.*;
 import org.mtr.mapping.mapper.EntityHelper;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.KeyBindings;
+import org.mtr.mod.data.HornCommand;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.item.ItemDepotDriverKey;
 import org.mtr.mod.item.ItemDriverKey;
 import org.mtr.mod.packet.PacketUpdateVehicleRidingEntities;
+import org.mtr.mod.sound.TrainHornSound;
 import org.mtr.mod.render.PositionAndRotation;
 import org.mtr.mod.render.RenderVehicleHelper;
 import org.mtr.mod.screen.LiftSelectionScreen;
@@ -55,6 +57,7 @@ public class VehicleRidingMovement {
 	private static int pressingDoorsTicks = 0;
 	private static int pressingAtoTicks = 0;
 	private static int doorOverrideTicks;
+	private static final HornControl HORN = new HornControl();
 
 	public static final int SEND_UPDATE_FREQUENCY = 1000;
 	private static final float VEHICLE_WALKING_SPEED_MULTIPLIER = 0.005F;
@@ -91,14 +94,21 @@ public class VehicleRidingMovement {
 		}
 
 		final boolean isHoldingDriverKeyNew = driverKey != null;
+		final boolean canSound = ridingVehicleId != 0 && driverKey != null && driverKey.canDrive && !isOnGangway &&
+				(driverSeat == null || driverSeat.inCab(ridingVehicleZ)) && minecraftClient.getCurrentScreenMapped() == null;
+		final HornCommand horn = HORN.tick(InitClient.getGameMillis(), canSound, ridingVehicleCarNumber,
+				KeyBindings.TRAIN_HORN_LOW.isPressed(), KeyBindings.TRAIN_HORN_HIGH.isPressed(),
+				hornTap(KeyBindings.TRAIN_HORN_LOW), hornTap(KeyBindings.TRAIN_HORN_HIGH));
+		final boolean sounded = horn != null && TrainHornSound.play(ridingSidingId, ridingVehicleId, horn);
+		if (horn != null && !sounded) HORN.release();
 		pressingAccelerateTicks = isHoldingDriverKeyNew && driverKey.canDrive && KeyBindings.TRAIN_ACCELERATE.isPressed() ? pressingAccelerateTicks + 1 : 0;
 		pressingBrakeTicks = isHoldingDriverKeyNew && driverKey.canDrive && KeyBindings.TRAIN_BRAKE.isPressed() ? pressingBrakeTicks + 1 : 0;
 		pressingDoorsTicks = isHoldingDriverKeyNew && driverKey.canOpenDoors && KeyBindings.TRAIN_TOGGLE_DOORS.isPressed() ? pressingDoorsTicks + 1 : 0;
 		pressingAtoTicks = isHoldingDriverKeyNew && driverKey.canDrive && KeyBindings.TRAIN_TOGGLE_DOORS.isPressed() ? pressingAtoTicks + 1 : 0;
 
-		if (sendPositionUpdateTime > 0 && sendPositionUpdateTime <= System.currentTimeMillis() || isHoldingDriverKeyNew != isHoldingDriverKey || pressingAccelerateTicks == 1 || pressingBrakeTicks == 1 || pressingDoorsTicks == 1 || pressingAtoTicks == 1 || doorOverrideTicks == 1) {
+		if (sounded || sendPositionUpdateTime > 0 && sendPositionUpdateTime <= System.currentTimeMillis() || isHoldingDriverKeyNew != isHoldingDriverKey || pressingAccelerateTicks == 1 || pressingBrakeTicks == 1 || pressingDoorsTicks == 1 || pressingAtoTicks == 1 || doorOverrideTicks == 1) {
 			isHoldingDriverKey = isHoldingDriverKeyNew;
-			sendUpdate(false);
+			sendUpdate(false, sounded ? horn : null);
 		}
 
 		if (doorOverrideTicks > 0) {
@@ -124,6 +134,12 @@ public class VehicleRidingMovement {
 				shiftHoldingTicks = 0;
 			}
 		}
+	}
+
+	private static boolean hornTap(KeyBinding key) {
+		boolean pressed = false;
+		while (key.wasPressed()) pressed = true;
+		return pressed;
 	}
 
 	/** Intercept only clicks that actually land on the driver's chair in the current car. */
@@ -190,11 +206,15 @@ public class VehicleRidingMovement {
 	}
 
 	private static void dismount() {
-		sendUpdate(true);
+		final HornCommand release = HORN.release();
+		if (release != null) TrainHornSound.play(ridingSidingId, ridingVehicleId, release);
+		sendUpdate(true, release);
 		reset();
 	}
 
 	static void reset() {
+		final HornCommand release = HORN.release();
+		if (release != null) TrainHornSound.play(ridingSidingId, ridingVehicleId, release);
 		ridingDepotId = 0;
 		ridingSidingId = 0;
 		ridingVehicleId = 0;
@@ -359,8 +379,13 @@ public class VehicleRidingMovement {
 					clampPosition(floorsAndDoorways, ridingVehicleX + movementX - RenderVehicleHelper.HALF_PLAYER_WIDTH, ridingVehicleZ + movementZ + RenderVehicleHelper.HALF_PLAYER_WIDTH, offsets);
 
 					if (offsets.isEmpty()) {
-						// Player is not standing on any floor, dismount player
+						// Finish the outward step before releasing the player. Reusing
+						// the last riding position here can board them again next frame.
+						final Vector3d exit = positionAndRotation.transformForwards(new Vector3d(ridingVehicleX + movementX, ridingVehicleY, ridingVehicleZ + movementZ),
+								Vector3d::rotateX, Vector3d::rotateY, Vector3d::add);
+						movePlayer(exit.getXMapped(), exit.getYMapped(), exit.getZMapped());
 						dismount();
+						return;
 					} else {
 						// Find the highest amounts to clamp the player movement in both the X and Z direction and apply the clamps
 						double clampX = 0;
@@ -523,8 +548,14 @@ public class VehicleRidingMovement {
 	}
 
 	private static void sendUpdate(boolean dismount) {
+		sendUpdate(dismount, null);
+	}
+
+	private static void sendUpdate(boolean dismount, @Nullable HornCommand horn) {
 		if (ridingVehicleId != 0) {
-			InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketUpdateVehicleRidingEntities.create(ridingSidingId, ridingVehicleId, dismount ? -1 : ridingVehicleCarNumber, ridingVehicleX, ridingVehicleY, ridingVehicleZ, isOnGangway, isHoldingDriverKey, pressingAccelerateTicks == 1, pressingBrakeTicks == 1, pressingDoorsTicks == 1, pressingAtoTicks == 1, doorOverrideTicks > 1, seated));
+			final PacketUpdateVehicleRidingEntities update = PacketUpdateVehicleRidingEntities.create(ridingSidingId, ridingVehicleId, dismount ? -1 : ridingVehicleCarNumber, ridingVehicleX, ridingVehicleY, ridingVehicleZ, isOnGangway, isHoldingDriverKey, pressingAccelerateTicks == 1, pressingBrakeTicks == 1, pressingDoorsTicks == 1, pressingAtoTicks == 1, doorOverrideTicks > 1, seated);
+			if (horn != null) update.soundHorn(horn);
+			InitClient.REGISTRY_CLIENT.sendPacketToServer(update);
 			sendPositionUpdateTime = 0;
 		}
 	}

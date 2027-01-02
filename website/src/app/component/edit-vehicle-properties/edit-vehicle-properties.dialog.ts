@@ -56,6 +56,10 @@ export class EditVehiclePropertiesDialog {
 			hasBarrier2: new FormControl(this.vehicleResourceWrapperDTO.hasBarrier2),
 			soundType: new FormControl(!this.vehicleResourceWrapperDTO.bveSoundBaseResource && (this.vehicleResourceWrapperDTO.legacySpeedSoundBaseResource || this.vehicleResourceWrapperDTO.legacyDoorSoundBaseResource) ? "legacy" : "bve"),
 			bveSoundBaseResource: new FormControl(this.vehicleResourceWrapperDTO.bveSoundBaseResource),
+			hornLowSoundResource: new FormControl(this.vehicleResourceWrapperDTO.hornLowSoundResource),
+			hornHighSoundResource: new FormControl(this.vehicleResourceWrapperDTO.hornHighSoundResource),
+			hornLowLoop: new FormControl(this.vehicleResourceWrapperDTO.hornLowLoop),
+			hornHighLoop: new FormControl(this.vehicleResourceWrapperDTO.hornHighLoop),
 			legacySpeedSoundBaseResource: new FormControl(this.vehicleResourceWrapperDTO.legacySpeedSoundBaseResource),
 			legacySpeedSoundCount: new FormControl(this.vehicleResourceWrapperDTO.legacySpeedSoundCount),
 			legacyUseAccelerationSoundsWhenCoasting: new FormControl(this.vehicleResourceWrapperDTO.legacyUseAccelerationSoundsWhenCoasting),
@@ -85,6 +89,10 @@ export class EditVehiclePropertiesDialog {
 		this.vehicleResourceWrapperDTO.hasBarrier1 = newData.hasBarrier1 ?? defaultVehicleResource.hasBarrier1;
 		this.vehicleResourceWrapperDTO.hasBarrier2 = newData.hasBarrier2 ?? defaultVehicleResource.hasBarrier2;
 		this.vehicleResourceWrapperDTO.bveSoundBaseResource = (newData.soundType === "bve" ? newData.bveSoundBaseResource : "") ?? defaultVehicleResource.bveSoundBaseResource;
+		this.vehicleResourceWrapperDTO.hornLowSoundResource = newData.hornLowSoundResource?.trim() ?? "";
+		this.vehicleResourceWrapperDTO.hornHighSoundResource = newData.hornHighSoundResource?.trim() ?? "";
+		this.vehicleResourceWrapperDTO.hornLowLoop = newData.hornLowLoop?.trim() ?? "";
+		this.vehicleResourceWrapperDTO.hornHighLoop = newData.hornHighLoop?.trim() ?? "";
 		this.vehicleResourceWrapperDTO.legacySpeedSoundBaseResource = (newData.soundType === "bve" ? "" : newData.legacySpeedSoundBaseResource) ?? defaultVehicleResource.legacySpeedSoundBaseResource;
 		this.vehicleResourceWrapperDTO.legacySpeedSoundCount = Math.max(1, Math.round((newData.soundType === "bve" ? 0 : newData.legacySpeedSoundCount) ?? defaultVehicleResource.legacySpeedSoundCount));
 		this.vehicleResourceWrapperDTO.legacyUseAccelerationSoundsWhenCoasting = (newData.soundType === "bve" ? false : newData.legacyUseAccelerationSoundsWhenCoasting) ?? defaultVehicleResource.legacyUseAccelerationSoundsWhenCoasting;

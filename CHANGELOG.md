@@ -26,6 +26,8 @@ For a passing loop, put Blue on the approach, Pink and Orange on the main, and R
 
 ## Train operation
 
+**[Cab horns and siding speed curves](tools/victrains/DRIVING.md).** Hold a driver key in a fitted cab. Tap **H** for the standard low blast or **U** for high. Hold either key for at least 0.2 seconds to control its length, then release to hear the ending. ATO sounds departure and approach warnings. Brush a train rail node to set **Horn required**. A VicRail Whistle Post is a separate trackside marker. In **Speed curve**, choose a fleet preset or enter your own acceleration and service braking rates. **Templates** stores the curve with the train.
+
 **Smoother ATO arrivals.** The client now uses each frame's elapsed time once and eases position corrections as the train approaches its stop. This fixes skips at high frame rates and the visible jump back at platforms, sidings and turnbacks, both on board and from the trackside. Server braking, stopping points and door timing are unchanged.
 
 **CBTC**. Use the brush on a train rail node and switch **CBTC Enabled** on for each rail in the section. The setting applies in both directions and defaults to off, including in existing worlds. Mark a platform rail as well if it belongs to the section.
@@ -48,6 +50,10 @@ For a station at the entrance, leave the platform rail unmarked and enable CBTC 
 **Siding templates** (`eeeed177`). In Railway Dashboard, choose **Templates** beside **Edit** to reuse a formation, speed and acceleration settings, timing and driving controls. The picker checks transport mode, missing cars and train length. Applying a template keeps the destination siding number. Editing the vehicle preserves unsaved siding settings. Back up `config/mtr-siding-templates.json` to keep the local library across worlds.
 
 ## Trains and sounds
+
+Train sound packs can set an optional [audible distance for each motor slot or sound](tools/victrains/DRIVING.md#set-individual-sound-distances). Balance doubles Metro traction range to **80 blocks** and triples VLocity traction range to **120 blocks**. Stationary idle and powered motors have the same range and comparable loudness. From the active driving cab, low horns reach **256 blocks** and high horns reach **768 blocks**, even beyond visual tracking. That train’s running sounds ease back during the warning. Update both the client and the server for the new horn packets.
+
+**[VicTrains Balance](tools/victrains/BALANCE.md)** adds two horn events to each end of the HCMT, Comeng, Siemens, X'Trapolis 100 and VLocity. All five use the VR deck height when stepping across a doorway. Comeng motor and trailer vestibules now include the open floor behind the transverse seats.
 
 In either cab of the [Balance](tools/victrains/BALANCE.md) HCMT, X'Trapolis, Siemens, Comeng or VLocity, right-click the driver's chair to sit facing the desk. The updated seats sit a little higher and closer to the desk. The HCMT blind is also higher. Look up in first person to lean towards the windscreen and see a gantry signal three or four blocks beyond the stopping node. Tap **Left Shift** (Sneak) to stand in the cab. Release it before holding Sneak again to leave the train. Driving still uses the usual driver key.
 

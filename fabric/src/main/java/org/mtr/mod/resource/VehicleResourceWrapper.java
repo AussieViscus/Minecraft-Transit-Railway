@@ -78,6 +78,14 @@ public final class VehicleResourceWrapper extends VehicleResourceWrapperSchema {
 		updateData(readerBase);
 	}
 
+	VehicleResourceWrapper withHorns(String low, String high, String lowLoop, String highLoop) {
+		hornLowSoundResource = low;
+		hornHighSoundResource = high;
+		hornLowLoop = lowLoop;
+		hornHighLoop = highLoop;
+		return this;
+	}
+
 	public VehicleResource toVehicleResource(
 			ResourceProvider resourceProvider,
 			@Nullable Object2ObjectArrayMap<String, ModelProperties> modelPropertiesMap,
@@ -113,7 +121,7 @@ public final class VehicleResourceWrapper extends VehicleResourceWrapperSchema {
 				legacyDoorSoundBaseResource,
 				legacyDoorCloseSoundTime,
 				resourceProvider
-		);
+		).withHorns(hornLowSoundResource, hornHighSoundResource, hornLowLoop, hornHighLoop);
 	}
 
 	public String getId() {

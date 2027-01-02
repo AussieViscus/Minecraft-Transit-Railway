@@ -15,8 +15,8 @@ import org.mtr.mod.render.DoorwayCache;
 import org.mtr.mod.resource.DoorAnimationType;
 import org.mtr.mod.resource.Interpolation;
 import org.mtr.mod.resource.VehicleResource;
-import org.mtr.mod.sound.BlendedVehicleSound;
 import org.mtr.mod.sound.HcmtSpeedHold;
+import org.mtr.mod.sound.HornMix;
 import org.mtr.mod.sound.VehicleSoundBase;
 import org.mtr.mod.structure.HcmtDoors;
 
@@ -46,7 +46,9 @@ public final class PersistentVehicleData {
 	private final ObjectImmutableList<VehicleCar> cars;
 	@Nullable
 	private final HcmtSpeedHold hcmtSpeedHold;
-	private final ObjectArrayList<VehicleSoundBase> vehicleSoundBaseList = new ObjectArrayList<>();
+	public final HornMix hornMix = new HornMix();
+	private final VehicleSoundBase[] carSounds;
+	private final VehicleResource[] soundModels;
 	private final ObjectArrayList<ObjectArrayList<ScrollingText>> scrollingTexts = new ObjectArrayList<>();
 	private final ObjectArrayList<Oscillation> oscillations = new ObjectArrayList<>();
 	private final ObjectArrayList<DoorwayCache> doorwayCaches = new ObjectArrayList<>();
@@ -55,6 +57,8 @@ public final class PersistentVehicleData {
 
 	public PersistentVehicleData(ObjectImmutableList<VehicleCar> immutableVehicleCars, TransportMode transportMode) {
 		cars = immutableVehicleCars;
+		carSounds = new VehicleSoundBase[cars.size()];
+		soundModels = new VehicleResource[cars.size()];
 		rayTracing = new boolean[immutableVehicleCars.size()];
 		longestDimensions = new double[immutableVehicleCars.size()];
 		for (int i = 0; i < immutableVehicleCars.size(); i++) {
@@ -125,7 +129,7 @@ public final class PersistentVehicleData {
 		if (railProgressSmoothingAdjustment > 0 && approach > correction && data.getDeceleration() > 0) {
 			// A stop packet can arrive while the displayed train is still short.
 			// Limit catch-up to the braking speed for the distance left on screen.
-			final double brakingSpeed = Math.sqrt(2 * data.getDeceleration() * (stoppingPoint - smoothedRailProgress));
+			final double brakingSpeed = data.getPerformance().brakingSpeed(stoppingPoint - smoothedRailProgress);
 			approach = Math.min(approach, brakingSpeed * millisElapsed - distance);
 		}
 		return getSmoothedRailProgress(railProgress, Math.max(correction, approach));
@@ -223,26 +227,33 @@ public final class PersistentVehicleData {
 	}
 
 	public void playMotorSound(VehicleResource vehicleResource, int carNumber, BlockPos bogiePosition, float speed, float speedChange, float acceleration, boolean isOnRoute) {
-		final VehicleSoundBase sound = getVehicleSoundBase(vehicleResource, carNumber);
-		if (hcmtSpeedHold != null && sound instanceof BlendedVehicleSound) {
-			((BlendedVehicleSound) sound).playMotorSound(bogiePosition, speed, speedChange, isOnRoute, hcmtSpeedHold);
-		} else {
-			sound.playMotorSound(bogiePosition, speed, speedChange, acceleration, isOnRoute);
-		}
+		getVehicleSoundBase(vehicleResource, carNumber).playMotorSound(bogiePosition, speed, speedChange, acceleration, isOnRoute,
+				hcmtSpeedHold, hornMix);
 	}
 
 	public void playDoorSound(VehicleResource vehicleResource, int carNumber, BlockPos vehiclePosition) {
-		getVehicleSoundBase(vehicleResource, carNumber).playDoorSound(vehiclePosition, doorValue, oldDoorValue);
+		playDoorSound(vehicleResource, carNumber, vehiclePosition, false);
+	}
+
+	public void playDoorSound(VehicleResource vehicleResource, int carNumber, BlockPos vehiclePosition, boolean audioOnly) {
+		if (doorValue != oldDoorValue) getVehicleSoundBase(vehicleResource, carNumber).playDoorSound(vehiclePosition, doorValue, oldDoorValue, audioOnly);
 	}
 
 	private VehicleSoundBase getVehicleSoundBase(VehicleResource vehicleResource, int carNumber) {
-		return getElement(vehicleSoundBaseList, carNumber, vehicleResource.createVehicleSoundBase);
+		// The first audible car need not be the first car in the train.
+		// Recreate just its own sound player after a resource pack reload.
+		if (soundModels[carNumber] != vehicleResource) {
+			if (carSounds[carNumber] != null) carSounds[carNumber].dispose();
+			carSounds[carNumber] = vehicleResource.createVehicleSoundBase.get();
+			soundModels[carNumber] = vehicleResource;
+		}
+		return carSounds[carNumber];
 	}
 
 	public void dispose() {
 		doorwayCaches.clear();
-		for (VehicleSoundBase sounds : vehicleSoundBaseList) {
-			sounds.dispose();
+		for (VehicleSoundBase sounds : carSounds) {
+			if (sounds != null) sounds.dispose();
 		}
 	}
 

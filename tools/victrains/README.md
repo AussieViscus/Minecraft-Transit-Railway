@@ -2,6 +2,8 @@
 
 See the [branch changelog](../../CHANGELOG.md) for the combined features and [how to build MTR](../../CHANGELOG.md#building-the-mod). The guides below describe individual milestones.
 
+[**VicTrains driving**](DRIVING.md) covers manual and automatic horns, editable speed curves, saved train templates and the five Balance fleets at VR platforms.
+
 [**VicTrains Infrastructure**](INFRASTRUCTURE.md) adds VR platform edges and paving, automatic escalator landings, rail-following bridge and tunnel construction, and face-mounted signals.
 
 Use **[VicTrains Balance](BALANCE.md)** for the updated HCMT, Siemens Nexas, Comeng and X'Trapolis 100 sounds. See [Clarity](CLARITY.md) for the earlier mix.
@@ -39,7 +41,13 @@ git restore --source=83407f15 --worktree -- resourcepacksforgpt/MTR_VicTrains_RP
 git restore --source=83407f15 --worktree -- resourcepacksforgpt/MTR_VicTrains_RP-HCMT.zip
 ```
 
-The original VLocity tests use the first ZIP. To make the Overhead input for the [Balance sound generator](BALANCE.md#rebuild), start with the HCMT ZIP and run the [Metro](METRO.md#rebuild-and-verify) and [Overhead](OVERHEAD.md#rebuild-and-compare) generators in order. Each checks the exact input checksum.
+The original VLocity tests use the first ZIP. For the [Balance sound generator](BALANCE.md#rebuild), you can restore the exact Overhead input directly if the file is missing.
+
+```sh
+git restore --source=632c5a24 --worktree -- resourcepacksforgpt/MTR_VicTrains_RP-Overhead.zip
+```
+
+To generate the Overhead input from scratch, start with the HCMT ZIP and run the [Metro](METRO.md#rebuild-and-verify) and [Overhead](OVERHEAD.md#rebuild-and-compare) generators in order. Each checks the exact input checksum.
 
 ```sh
 python -B tools/victrains/build_metro.py

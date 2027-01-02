@@ -100,6 +100,18 @@
 		"bveSoundBaseResource": {
 			"type": "string"
 		},
+		"hornLowSoundResource": {
+			"type": "string"
+		},
+		"hornHighSoundResource": {
+			"type": "string"
+		},
+		"hornLowLoop": {
+			"type": "string"
+		},
+		"hornHighLoop": {
+			"type": "string"
+		},
 		"legacySpeedSoundBaseResource": {
 			"type": "string"
 		},

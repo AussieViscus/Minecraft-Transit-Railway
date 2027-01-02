@@ -1,0 +1,108 @@
+{
+	"parent": "block/block",
+	"textures": {
+		"particle": "minecraft:block/white_concrete",
+		"post": "minecraft:block/quartz_block_bottom",
+		"steel": "mtr:block/metal",
+		"face": "mtr:block/vr_whistle_post_face",
+		"back": "mtr:block/vr_whistle_post_back"
+	},
+	"elements": [
+		{
+			"from": [
+				6,
+				0,
+				6
+			],
+			"to": [
+				10,
+				1.5,
+				10
+			],
+			"faces": {
+				"up": {
+					"texture": "#steel"
+				},
+				"down": {
+					"texture": "#steel"
+				},
+				"east": {
+					"texture": "#steel"
+				},
+				"west": {
+					"texture": "#steel"
+				},
+				"north": {
+					"texture": "#steel"
+				},
+				"south": {
+					"texture": "#steel"
+				}
+			}
+		},
+		{
+			"from": [
+				6.7,
+				1.5,
+				6.7
+			],
+			"to": [
+				9.3,
+				2.2,
+				9.3
+			],
+			"faces": {
+				"up": {
+					"texture": "#steel"
+				},
+				"down": {
+					"texture": "#steel"
+				},
+				"east": {
+					"texture": "#steel"
+				},
+				"west": {
+					"texture": "#steel"
+				},
+				"north": {
+					"texture": "#steel"
+				},
+				"south": {
+					"texture": "#steel"
+				}
+			}
+		},
+		{
+			"from": [
+				7.15,
+				2.2,
+				7.15
+			],
+			"to": [
+				8.85,
+				16,
+				8.85
+			],
+			"faces": {
+				"up": {
+					"texture": "#post"
+				},
+				"down": {
+					"texture": "#post"
+				},
+				"east": {
+					"texture": "#post"
+				},
+				"west": {
+					"texture": "#post"
+				},
+				"north": {
+					"texture": "#post"
+				},
+				"south": {
+					"texture": "#post"
+				}
+			}
+		}
+	]
+}

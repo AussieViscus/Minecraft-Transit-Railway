@@ -17,6 +17,7 @@ import org.mtr.mapping.mapper.EntityHelper;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mod.Init;
+import org.mtr.mod.InitClient;
 import org.mtr.mod.client.*;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.data.CabDisplayState;
@@ -27,12 +28,13 @@ import org.mtr.mod.data.PersistentVehicleData;
 import org.mtr.mod.data.VLineDisplayState;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.item.ItemDriverKey;
+import org.mtr.mod.packet.PacketRequestData;
 import org.mtr.mod.resource.Interpolation;
 import org.mtr.mod.resource.VehicleResource;
 import org.mtr.mod.resource.VehicleResourceCache;
 import org.mtr.mod.servlet.ResourcePackCreatorOperationServlet;
 import org.mtr.mod.sound.VehicleLoopingSoundInstance;
-import org.mtr.mod.structure.HcmtDoors;
+import org.mtr.mod.structure.VicTrainDoors;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -66,6 +68,11 @@ public class RenderVehicles implements IGui {
 		Init.LOGGER.debug("Resolved {} vehicle rendering types", types.length);
 	}
 
+	private static boolean withinSoundRange(Vector3d camera, Vector position, int blocks) {
+		final double x = camera.getXMapped() - position.x, y = camera.getYMapped() - position.y, z = camera.getZMapped() - position.z;
+		return blocks > 0 && x * x + y * y + z * z < (double) blocks * blocks;
+	}
+
 	public static void render(long millisElapsed, Vector3d cameraShakeOffset) {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
 		final ClientWorld clientWorld = minecraftClient.getWorldMapped();
@@ -77,6 +84,9 @@ public class RenderVehicles implements IGui {
 		final boolean renderingShadows = MainRenderer.renderingShadows();
 		final ObjectArrayList<Function<OcclusionCullingInstance, Runnable>> cullingTasks = new ObjectArrayList<>();
 		final Vector3d cameraPosition = minecraftClient.getGameRendererMapped().getCamera().getPos();
+		final int soundRange = CustomResourceLoader.getAudibleDistance();
+		final int view = InitClient.getRenderDistanceInBlocks();
+		final boolean extendedTracking = PacketRequestData.trackingRadius(view, soundRange) > view;
 		final Vec3d camera = new Vec3d(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped());
 
 		// When riding a moving vehicle, the client movement is always out of sync with the vehicle rendering. This produces annoying shaking effects.
@@ -122,15 +132,20 @@ public class RenderVehicles implements IGui {
 			}
 
 			// A passenger can look away while boarding. Keep screen collision in
-			// step with a stopped HCMT even if the car itself has been culled.
-			final boolean stoppedHcmt = HcmtDoors.stopped(vehicle);
-			final double screenSlide = stoppedHcmt ? HcmtDoors.slide(vehicle.persistentVehicleData.getDoorValue(),
+			// step with a stopped train even if the car itself has been culled.
+			final VicTrainDoors fleet = VicTrainDoors.stopped(vehicle);
+			final double screenSlide = fleet != null ? fleet.slide(vehicle.persistentVehicleData.getDoorValue(),
 					vehicle.persistentVehicleData.getAdjustedDoorMultiplier(vehicle.vehicleExtraData) > 0) : 0;
 
 			// Iterate all cars of a vehicle
 			iterateWithIndex(vehiclePropertiesList, (carNumber, vehicleCarDetails) -> {
-				cullingTasks.add(occlusionCullingInstance -> {
-					final double longestDimension = vehicle.persistentVehicleData.longestDimensions[carNumber];
+				final PositionAndRotation absoluteVehicleCarPositionAndRotation = vehicleCarDetails.right().right();
+				final Vector position = absoluteVehicleCarPositionAndRotation.position;
+				final double longestDimension = vehicle.persistentVehicleData.longestDimensions[carNumber];
+				// Only the audio needs cars beyond the normal view distance.
+				final boolean beyondView = extendedTracking && !VehicleRidingMovement.isRiding(vehicle.getId()) &&
+						(Math.abs(cameraPosition.getXMapped() - position.x) > view + longestDimension || Math.abs(cameraPosition.getZMapped() - position.z) > view + longestDimension);
+				if (!beyondView) cullingTasks.add(occlusionCullingInstance -> {
 					final boolean shouldRender = occlusionCullingInstance.isAABBVisible(new Vec3d(
 							vehicleCarDetails.right().right().position.x - longestDimension,
 							vehicleCarDetails.right().right().position.y - 8,
@@ -143,12 +158,20 @@ public class RenderVehicles implements IGui {
 					return () -> vehicle.persistentVehicleData.rayTracing[carNumber] = shouldRender;
 				});
 
-				final boolean visible = vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId());
-				if (visible || screenSlide > 0) {
+				final boolean visible = !beyondView && (vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId()));
+				final boolean checkSound = !visible && !renderingShadows && withinSoundRange(cameraPosition, position, soundRange);
+				final boolean checkDoors = !beyondView && screenSlide > 0;
+				if (visible || checkDoors || checkSound) {
 					CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCarDetails.left().getVehicleId(), vehicleResourceDetails -> {
 						final VehicleResource vehicleResource = vehicleResourceDetails.left();
+						// A configured motor can be heard across an obstruction.
+						// Audio-only updates don't have to load geometry or check doors.
+						if (!renderingShadows && (visible || checkSound && withinSoundRange(cameraPosition, position, vehicleResource.getAudibleDistance()))) {
+							vehicle.playMotorSound(vehicleResource, carNumber, position);
+							if (!visible && !vehicle.isMoving()) vehicle.playDoorSound(vehicleResource, carNumber, position, true);
+						}
+						if (!visible && !checkDoors) return;
 						final VehicleResourceCache vehicleResourceCache = vehicleResource.getCachedVehicleResource(carNumber, vehicle.vehicleExtraData.immutableVehicleCars.size(), false);
-						final PositionAndRotation absoluteVehicleCarPositionAndRotation = vehicleCarDetails.right().right();
 						if (!visible) {
 							if (vehicleResourceCache != null) {
 								for (final Box doorway : vehicleResourceCache.doorways) {
@@ -176,8 +199,10 @@ public class RenderVehicles implements IGui {
 
 						// Player position relative to the car
 						final Vector3d playerPosition = absoluteVehicleCarPositionAndRotation.transformBackwards(clientPlayerEntity.getPos());
+						Vector3d boardingPosition = playerPosition;
 						// A temporary list to store all floors and doorways for player movement
 						final ObjectArrayList<ObjectBooleanImmutablePair<Box>> floorsAndDoorways = new ObjectArrayList<>();
+						final ObjectArrayList<Box> openFloorsAndDoorways = new ObjectArrayList<>();
 						// Extra floors to be used to define where the gangways are
 						final GangwayMovementPositions gangwayMovementPositions1 = new GangwayMovementPositions(absoluteVehicleCarPositionAndRotation, false);
 						final GangwayMovementPositions gangwayMovementPositions2 = new GangwayMovementPositions(absoluteVehicleCarPositionAndRotation, true);
@@ -185,6 +210,7 @@ public class RenderVehicles implements IGui {
 						final ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways;
 						if (vehicleResourceCache != null && fromResourcePackCreator) {
 							openDoorways = vehicle.persistentVehicleData.checkCanOpenDoors() ? vehicleResourceCache.doorways.stream().map(doorway -> new ObjectDoubleImmutablePair<>(doorway, 0)).collect(Collectors.toCollection(ObjectArrayList::new)) : new ObjectArrayList<>();
+							if (canRide) openDoorways.forEach(door -> openFloorsAndDoorways.add(door.left()));
 							vehicle.persistentVehicleData.overrideDoorMultiplier(ResourcePackCreatorOperationServlet.getDoorMultiplier());
 						} else if (vehicleResourceCache == null || !vehicle.getTransportMode().continuousMovement && vehicle.isMoving()) {
 							openDoorways = new ObjectArrayList<>();
@@ -206,9 +232,11 @@ public class RenderVehicles implements IGui {
 							final DoorwayCache.GateUpdater updateGate = (x, y, z, value) -> RenderVehicleHelper.updateGate(clientWorld, new BlockPos(x, y, z), value);
 							for (int doorwayIndex = 0; doorwayIndex < vehicleResourceCache.doorways.size(); doorwayIndex++) {
 								final Box doorway = vehicleResourceCache.doorways.get(doorwayIndex);
+								final Box passage = canRide || !doorHoldingPlayerOffsetPositions.isEmpty() ?
+										RenderVehicleHelper.passage(doorway, doorwayCache.deckY(doorwayIndex), absoluteVehicleCarPositionAndRotation.position.y) : doorway;
 								double doorBlockedAmount = 0;
 								for (final Vector3d doorHoldingPlayerOffset : doorHoldingPlayerOffsetPositions) {
-									final double thisDoorBlockedAmount = RenderVehicleHelper.getDoorBlockedAmount(doorway, doorHoldingPlayerOffset.getXMapped(), doorHoldingPlayerOffset.getYMapped(), doorHoldingPlayerOffset.getZMapped());
+									final double thisDoorBlockedAmount = RenderVehicleHelper.getDoorBlockedAmount(passage, doorHoldingPlayerOffset.getXMapped(), doorHoldingPlayerOffset.getYMapped(), doorHoldingPlayerOffset.getZMapped());
 									if (thisDoorBlockedAmount > 0 && doorHoldingPlayerOffset == offsetVector) {
 										VehicleRidingMovement.overrideDoors();
 									}
@@ -218,20 +246,26 @@ public class RenderVehicles implements IGui {
 								}
 								final boolean canOpenDoors;
 								if (doorwayCache.hasMetroScreen(doorwayIndex)) {
-									canOpenDoors = stoppedHcmt && RenderVehicleHelper.metroDoor(clientWorld, doorway,
+									canOpenDoors = fleet != null && RenderVehicleHelper.metroDoor(clientWorld, doorway,
 											absoluteVehicleCarPositionAndRotation, Math.max(doorBlockedAmount, screenSlide));
 								} else {
 									canOpenDoors = doorwayCache.apply(doorwayIndex, Math.max(doorBlockedAmount, vehicle.persistentVehicleData.getDoorValue() * 2), updateGate);
 								}
-								if ((doorBlockedAmount > 0 || vehicle.persistentVehicleData.checkCanOpenDoors()) && canOpenDoors) {
+								final boolean open = canOpenDoors && (doorBlockedAmount > 0 || vehicle.persistentVehicleData.checkCanOpenDoors());
+								if (passage != doorway) {
+									final Vector3d crossing = doorwayCache.crossedDoor(doorwayIndex, passage, playerPosition, open && canRide && ridingCarNumber < 0, InitClient.getGameMillis());
+									if (crossing != null) boardingPosition = crossing;
+								}
+								if (open) {
 									openDoorways.add(new ObjectDoubleImmutablePair<>(doorway, doorBlockedAmount));
+									if (canRide) openFloorsAndDoorways.add(passage);
 								}
 							}
 						}
 						final double oscillationAmount = vehicle.persistentVehicleData.getOscillation(carNumber).getAmount() * Config.getClient().getVehicleOscillationMultiplier();
 
 						if (canRide) {
-							final ObjectArrayList<Box> openFloorsAndDoorways = new ObjectArrayList<>();
+							final int openDoorCount = openFloorsAndDoorways.size();
 
 							if (vehicleResourceCache != null && !vehicleResourceCache.floors.isEmpty()) {
 								// A car can have many floor boxes. Check the current player's
@@ -250,25 +284,19 @@ public class RenderVehicles implements IGui {
 								});
 							}
 
-							openDoorways.forEach(openDoorway -> {
-								final Box doorway = openDoorway.left();
+							// Keep floors before doors for movement, and the model's unmodified boxes for animation.
+							for (int i = 0; i < openDoorCount; i++) {
+								final Box doorway = openFloorsAndDoorways.get(i);
 								floorsAndDoorways.add(new ObjectBooleanImmutablePair<>(doorway, false));
-								openFloorsAndDoorways.add(doorway);
 								RenderVehicleHelper.renderFloorOrDoorway(doorway, 0xFFFF0000, playerPosition, vehicleCarRenderingPositionAndRotation, offsetVector == null);
-							});
+							}
 
 							// Check and mount player
-							VehicleRidingMovement.startRiding(openFloorsAndDoorways, vehicle.vehicleExtraData.getDepotId(), vehicle.vehicleExtraData.getSidingId(), vehicle.getId(), carNumber, playerPosition.getXMapped(), playerPosition.getYMapped(), playerPosition.getZMapped(), absoluteVehicleCarPositionAndRotation.yaw);
+							VehicleRidingMovement.startRiding(openFloorsAndDoorways, vehicle.vehicleExtraData.getDepotId(), vehicle.vehicleExtraData.getSidingId(), vehicle.getId(), carNumber, boardingPosition.getXMapped(), boardingPosition.getYMapped(), boardingPosition.getZMapped(), absoluteVehicleCarPositionAndRotation.yaw);
 						}
 
-						// Play vehicle sounds
-						if (!renderingShadows) {
-							vehicle.playMotorSound(vehicleResource, carNumber, absoluteVehicleCarPositionAndRotation.position);
-
-							// Play door sounds
-							if (!openDoorways.isEmpty()) {
-								vehicle.playDoorSound(vehicleResource, carNumber, absoluteVehicleCarPositionAndRotation.position);
-							}
+						if (!renderingShadows && !openDoorways.isEmpty()) {
+							vehicle.playDoorSound(vehicleResource, carNumber, position);
 						}
 
 						// Each car can have more than one model defined

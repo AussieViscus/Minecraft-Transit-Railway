@@ -222,6 +222,13 @@ class ApproachSpeedsTest {
 		assertFalse(train.checkForUpdate());
 		generate(depot, siding);
 		assertTrue(siding.getJourneyTime() > 0 && siding.getJourneyTime() < restrictedTime);
+		final long constantTime = siding.getJourneyTime();
+		siding.setSpeedCurve(10, 0.45, 0.88, 45, 0.3, 0.82, 100, 0.15, 0.75);
+		generate(depot, siding);
+		assertTrue(siding.getJourneyTime() > constantTime);
+		siding.simulateTrain(50, null);
+		final Vehicle scaled = (Vehicle) ((java.util.Set<?>) vehicles.get(siding)).iterator().next();
+		assertTrue(scaled.vehicleExtraData.getPerformance().scaled());
 	}
 
 	private RoutePlatformData platform(Position from, Position to) {

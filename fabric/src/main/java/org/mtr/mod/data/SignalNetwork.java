@@ -1,6 +1,9 @@
 package org.mtr.mod.data;
 
 import org.mtr.core.data.*;
+import org.mtr.core.operation.UpdateVehicleRidingEntities;
+import org.mtr.core.servlet.OperationProcessor;
+import org.mtr.core.servlet.QueueObject;
 import org.mtr.core.simulation.Simulator;
 import org.mtr.core.tool.Angle;
 import org.mtr.core.tool.Utilities;
@@ -95,6 +98,7 @@ public final class SignalNetwork {
 
 	private final Simulator simulator;
 	public final CbtcSignals cbtc;
+	public final TrainHornEvents horns = new TrainHornEvents();
 	private final Map<Position, Map<Position, Approach>> approaches = new HashMap<>();
 	private final Map<Position, Map<Position, Approach>> recentPassages = new HashMap<>();
 	private long lastIndexMillis = Long.MIN_VALUE;
@@ -145,6 +149,25 @@ public final class SignalNetwork {
 
 	public void run(Runnable task) {
 		simulator.run(task);
+	}
+
+	/** The simulator handles run() before riding messages. Use the response
+	 * on its own thread so the horn sees the car and driver from this update. */
+	public void updateBeforeHorn(UpdateVehicleRidingEntities update, Runnable afterUpdate) {
+		simulator.sendMessageC2S(new QueueObject(OperationProcessor.UPDATE_RIDING_ENTITIES, update,
+				ignored -> afterUpdate.run(), UpdateVehicleRidingEntities.class));
+	}
+
+	/** Only access the vehicle on the simulator thread. */
+	@Nullable
+	public Vehicle train(long sidingId, long vehicleId) {
+		final Siding siding = simulator.sidingIdMap.get(sidingId);
+		if (siding != null && siding.getTransportMode() == TransportMode.TRAIN) {
+			for (Vehicle train : ((SidingAccessor) (Object) siding).mtr$getVehicles()) {
+				if (train.getId() == vehicleId) return train;
+			}
+		}
+		return null;
 	}
 
 	/** Only access the selected rail on the simulator thread. */

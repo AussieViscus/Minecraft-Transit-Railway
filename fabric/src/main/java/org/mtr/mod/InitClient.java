@@ -41,6 +41,7 @@ import org.mtr.mod.servlet.ResourcePackCreatorOperationServlet;
 import org.mtr.mod.servlet.ResourcePackCreatorUploadServlet;
 import org.mtr.mod.sound.LoopingSoundInstance;
 import org.mtr.mod.sound.ScheduledSound;
+import org.mtr.mod.sound.TrainHornSound;
 
 import javax.annotation.Nullable;
 import java.util.Comparator;
@@ -76,6 +77,7 @@ public final class InitClient {
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.CABLE_CAR_NODE_LOWER);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.CABLE_CAR_NODE_UPPER);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.CLOCK);
+		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getCutout(), Blocks.VR_WHISTLE_POST);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getTranslucent(), Blocks.GLASS_FENCE_CIO);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getTranslucent(), Blocks.GLASS_FENCE_CKT);
 		REGISTRY_CLIENT.registerBlockRenderType(RenderLayer.getTranslucent(), Blocks.GLASS_FENCE_HEO);
@@ -420,6 +422,7 @@ public final class InitClient {
 
 		REGISTRY_CLIENT.eventRegistryClient.registerClientDisconnect(() -> {
 			SignalHighlight.clear();
+			TrainHornSound.expire(Long.MAX_VALUE);
 			if (webserver != null) {
 				webserver.stop();
 				webserver = null;
@@ -432,6 +435,7 @@ public final class InitClient {
 			final long millisElapsed = currentMillis - lastMillis;
 			lastMillis = currentMillis;
 			gameMillis += millisElapsed;
+			TrainHornSound.expire(gameMillis);
 			CachedResource.tick();
 			SignalHighlight.tick();
 			BetaWarningScreen.handle();
@@ -466,7 +470,7 @@ public final class InitClient {
 			if (clientPlayerEntity != null && lastUpdatePacketMillis > 0 && getGameMillis() > lastUpdatePacketMillis) {
 				final DataRequest dataRequest = new DataRequest(clientPlayerEntity.getUuid(), Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos()), getRenderDistanceInBlocks());
 				dataRequest.writeExistingIds(MinecraftClientData.getInstance());
-				InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketRequestData(dataRequest));
+				InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketRequestData(dataRequest, CustomResourceLoader.getAudibleDistance()));
 				lastUpdatePacketMillis = 0;
 			}
 		});
@@ -485,7 +489,11 @@ public final class InitClient {
 			}
 		});
 
-		REGISTRY_CLIENT.eventRegistryClient.registerResourceReloadEvent(CustomResourceLoader::reload);
+		REGISTRY_CLIENT.eventRegistryClient.registerResourceReloadEvent(() -> {
+			final int previous = CustomResourceLoader.getAudibleDistance();
+			CustomResourceLoader.reload();
+			if (previous != CustomResourceLoader.getAudibleDistance()) lastUpdatePacketMillis = getGameMillis() + 500;
+		});
 
 		REGISTRY_CLIENT.eventRegistryClient.registerGuiRendering(DrivingGuiRenderer::render);
 

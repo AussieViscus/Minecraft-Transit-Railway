@@ -5,13 +5,16 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2LongMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectIterator;
+import org.mtr.mapping.holder.Box;
+import org.mtr.mapping.holder.Vector3d;
 
+import javax.annotation.Nullable;
 import java.util.function.IntFunction;
 
 /** One car's platform and gate matches. Gate entities and their animation values are always live. */
 public final class DoorwayCache {
 
-	static final byte OTHER = 1, PLATFORM = 2, GATE = 3, METRO_SCREEN = 4;
+	static final byte OTHER = 1, PLATFORM = 2, GATE = 3, METRO_SCREEN = 4, VR_EDGE = 5, VR_PAVING = 6;
 	private static final int[] NO_GATES = new int[0];
 	private static final Match[] NO_MATCHES = new Match[0];
 	// A large custom doorway must still be searched in full. Limit only the temporary overlap table.
@@ -58,7 +61,7 @@ public final class DoorwayCache {
 				final Match previous = matches[i];
 				final Bounds bounds = samePose ? previous.bounds : boundsAt.apply(i);
 				bounds.recordChunks(chunkRevisions, revisions);
-				if (!valid || !bounds.sameCells(previous.bounds)) {
+				if (!valid || !bounds.sameCells(previous.bounds) || previous.paving && !bounds.samePaving(previous.bounds)) {
 					matches[i] = bounds.findMatches(blocks, sharedCells);
 				}
 			}
@@ -80,6 +83,33 @@ public final class DoorwayCache {
 
 	boolean hasMetroScreen(int index) {
 		return matches[index].screen;
+	}
+
+	int deckY(int index) {
+		return matches[index].deckY;
+	}
+
+	/** Several movement ticks can run between rendered frames. A passenger
+	 * can cross the entire narrow threshold in that time. Remember only a
+	 * recent approach from the platform, while this exact door is open. */
+	@Nullable
+	Vector3d crossedDoor(int index, Box door, Vector3d player, boolean open, long now) {
+		final Match match = matches[index];
+		final Vector3d from = match.approach;
+		match.approach = null;
+		if (!open || match.deckY == Integer.MIN_VALUE || player.getZMapped() < door.getMinZMapped() || player.getZMapped() > door.getMaxZMapped()) return null;
+
+		// Reflect the left side so X always increases towards the platform.
+		final int side = door.getMinXMapped() < 0 ? -1 : 1;
+		final double inner = side > 0 ? door.getMinXMapped() : -door.getMaxXMapped();
+		final double outer = side > 0 ? door.getMaxXMapped() : -door.getMinXMapped();
+		final double x = side * player.getXMapped();
+		if (x >= outer && x <= outer + 1 && Math.abs(player.getYMapped() - door.getMaxYMapped()) < 0.25) {
+			match.approach = player;
+			match.approachTime = now;
+		}
+		if (from == null || x >= inner || now - match.approachTime > 600 || side * from.getXMapped() - x > 2.5) return null;
+		return new Vector3d(side * (inner + outer) / 2, door.getMaxYMapped(), player.getZMapped());
 	}
 
 	private boolean currentRevisionsMatch(ChunkRevision revisions) {
@@ -108,6 +138,22 @@ public final class DoorwayCache {
 
 		boolean sameCells(Bounds old) {
 			return sameAxis(minX, maxX, old.minX, old.maxX) && sameAxis(minY, maxY, old.minY, old.maxY) && sameAxis(minZ, maxZ, old.minZ, old.maxZ);
+		}
+
+		// Moving a fraction of a block can change which paving is adjacent even
+		// when the larger platform search still samples exactly the same cells.
+		private boolean samePaving(Bounds old) {
+			return samePavingAxis((minX + maxX) / 2, (old.minX + old.maxX) / 2) &&
+					samePavingAxis((minZ + maxZ) / 2, (old.minZ + old.maxZ) / 2);
+		}
+
+		private static boolean samePavingAxis(double centre, double previous) {
+			return Math.ceil(centre - 1.3) == Math.ceil(previous - 1.3) && floor(centre + 0.3) == floor(previous + 0.3);
+		}
+
+		private static boolean adjacent(int block, double centre) {
+			// The block centre must be within 0.8 m of the doorway centre.
+			return block >= centre - 1.3 && block <= centre + 0.3;
 		}
 
 		// The original volume increments doubles before flooring. Near zero this can skip a cell,
@@ -144,6 +190,8 @@ public final class DoorwayCache {
 		private Match findMatches(BlockLookup blocks, Long2ByteOpenHashMap sharedCells) {
 			boolean canOpen = false;
 			boolean screen = false;
+			boolean paving = false;
+			int deckY = Integer.MIN_VALUE;
 			IntArrayList gates = null;
 			for (double checkX = minX; checkX <= maxX; checkX++) {
 				final int x = floor(checkX);
@@ -169,12 +217,19 @@ public final class DoorwayCache {
 							gates.add(y);
 							gates.add(z);
 						}
+						// Only use paving directly beside the doorway. Infill behind
+						// an empty edge row must not open doors across the gap.
+						paving |= type == VR_PAVING;
+						if (type == VR_EDGE || type == VR_PAVING && adjacent(x, (minX + maxX) / 2) && adjacent(z, (minZ + maxZ) / 2)) {
+							deckY = y;
+							canOpen = true;
+						}
 						canOpen |= type == GATE || type == PLATFORM;
 						screen |= type == METRO_SCREEN;
 					}
 				}
 			}
-			return new Match(this, canOpen, screen, gates == null ? NO_GATES : gates.toIntArray());
+			return new Match(this, canOpen, screen, paving, deckY, gates == null ? NO_GATES : gates.toIntArray());
 		}
 
 		private static int floor(double value) {
@@ -185,13 +240,18 @@ public final class DoorwayCache {
 
 	private static final class Match {
 		final Bounds bounds;
-		final boolean canOpen, screen;
+		final boolean canOpen, screen, paving;
+		final int deckY;
 		final int[] gates;
+		@Nullable private Vector3d approach;
+		private long approachTime;
 
-		Match(Bounds bounds, boolean canOpen, boolean screen, int[] gates) {
+		Match(Bounds bounds, boolean canOpen, boolean screen, boolean paving, int deckY, int[] gates) {
 			this.bounds = bounds;
 			this.canOpen = canOpen;
 			this.screen = screen;
+			this.paving = paving;
+			this.deckY = deckY;
 			this.gates = gates;
 		}
 	}

@@ -198,18 +198,19 @@ public class BlockMetroScreen extends BlockExtension implements IBlock, Directio
 					for (int side = -1; side <= 1; side += 2) {
 						final DoorEntity door = match(world, opening.x, opening.z, opening.x + side * 1.625 * opening.acrossX,
 								opening.y + BlockVictorianPlatform.HEIGHT, opening.z + side * 1.625 * opening.acrossZ);
-						if (door != null) door.serverCommand(opening.release, world.getTime());
+						if (door != null) door.serverCommand(opening, world.getTime());
 					}
 				}
 			}));
 		}
 
-		private void serverCommand(boolean release, long tick) {
+		private void serverCommand(HcmtDoors.Opening command, long tick) {
+			final boolean release = command.release;
 			final long elapsed = tick - lastUpdate;
 			if (elapsed > 2 * SAMPLE_INTERVAL) serverProgress = 0;
 			final double step = Math.min(2 * SAMPLE_INTERVAL, Math.max(0, elapsed)) * 50D / Vehicle.DOOR_MOVE_TIME;
 			serverProgress = Math.max(0, Math.min(1, serverProgress + (release ? step : -step)));
-			follow(HcmtDoors.slide(serverProgress, release));
+			follow(command.fleet.slide(serverProgress, release));
 		}
 
 		public void follow(double value) {

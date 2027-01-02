@@ -83,7 +83,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_xtrap100/idle",
-        "attenuation_distance": 32
+        "attenuation_distance": 80
       }
     ]
   },
@@ -115,7 +115,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_xtrap100/gear",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -123,7 +123,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_xtrap100/async",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -131,7 +131,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_xtrap100/rise",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -139,7 +139,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_xtrap100/sync",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -147,7 +147,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_xtrap100/fast",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -195,7 +195,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_siemens/idle",
-        "attenuation_distance": 32
+        "attenuation_distance": 80
       }
     ]
   },
@@ -227,7 +227,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_siemens/gear",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -235,7 +235,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_siemens/async",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -243,7 +243,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_siemens/sync",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -251,7 +251,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_siemens/fast",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -299,7 +299,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_comeng/idle",
-        "attenuation_distance": 32
+        "attenuation_distance": 80
       }
     ]
   },
@@ -331,7 +331,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_comeng/gear",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -339,7 +339,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_comeng/traction_dc",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -347,7 +347,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_comeng/brake_dc",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -355,7 +355,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_comeng/field",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -403,7 +403,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/idle",
-        "attenuation_distance": 32
+        "attenuation_distance": 80
       }
     ]
   },
@@ -435,7 +435,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/gear",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -443,7 +443,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/async",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -451,7 +451,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/scramble",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -459,7 +459,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/sideband",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -467,7 +467,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/sync",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -475,7 +475,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/fast",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -483,7 +483,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/hold",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -491,7 +491,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/async_up",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -499,7 +499,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/async_down",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -507,7 +507,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/pulse9",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -515,7 +515,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_hcmt/pulse5",
-        "attenuation_distance": 40
+        "attenuation_distance": 80
       }
     ]
   },
@@ -563,7 +563,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_vlocity/idle",
-        "attenuation_distance": 32
+        "attenuation_distance": 120
       }
     ]
   },
@@ -595,7 +595,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_vlocity/idle_diesel",
-        "attenuation_distance": 40
+        "attenuation_distance": 120
       }
     ]
   },
@@ -603,7 +603,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_vlocity/converter",
-        "attenuation_distance": 40
+        "attenuation_distance": 120
       }
     ]
   },
@@ -611,7 +611,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_vlocity/diesel",
-        "attenuation_distance": 40
+        "attenuation_distance": 120
       }
     ]
   },
@@ -619,7 +619,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_vlocity/overrun",
-        "attenuation_distance": 40
+        "attenuation_distance": 120
       }
     ]
   },
@@ -627,7 +627,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_vlocity/turbo",
-        "attenuation_distance": 40
+        "attenuation_distance": 120
       }
     ]
   },
@@ -635,7 +635,7 @@
     "sounds": [
       {
         "name": "mtr:victrains_vlocity/retarder",
-        "attenuation_distance": 40
+        "attenuation_distance": 120
       }
     ]
   },
@@ -676,6 +676,86 @@
       {
         "name": "mtr:victrains_vlocity/apply",
         "attenuation_distance": 32
+      }
+    ]
+  },
+  "victrains_xtrap100_horn_low": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/horn_low",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "victrains_xtrap100_horn_high": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_xtrap100/horn_high",
+        "attenuation_distance": 768
+      }
+    ]
+  },
+  "victrains_siemens_horn_low": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/horn_low",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "victrains_siemens_horn_high": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_siemens/horn_high",
+        "attenuation_distance": 768
+      }
+    ]
+  },
+  "victrains_comeng_horn_low": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/horn_low",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "victrains_comeng_horn_high": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_comeng/horn_high",
+        "attenuation_distance": 768
+      }
+    ]
+  },
+  "victrains_hcmt_horn_low": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/horn_low",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "victrains_hcmt_horn_high": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_hcmt/horn_high",
+        "attenuation_distance": 768
+      }
+    ]
+  },
+  "victrains_vlocity_horn_low": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/horn_low",
+        "attenuation_distance": 256
+      }
+    ]
+  },
+  "victrains_vlocity_horn_high": {
+    "sounds": [
+      {
+        "name": "mtr:victrains_vlocity/horn_high",
+        "attenuation_distance": 768
       }
     ]
   }

@@ -5,6 +5,7 @@
 	"compatibilityLevel": "JAVA_8",
 	"mixins": [
 		"PlayerTeleportationStateAccessor",
+		"sound.VehicleSoundRangeMixin",
 		"signal.MainAccessor",
 		"signal.SidingAccessor",
 		"signal.SimulatorAccessor",
@@ -13,6 +14,8 @@
 	],
 	"client": [
 		"ClientWorldRenderingMixin",
+		"sound.HornEngineMixin",
+		"sound.HornSourceMixin",
 		"DriverSeatUseMixin",
 		"DriverSeatCameraMixin",
 		"DriverSeatPoseMixin",

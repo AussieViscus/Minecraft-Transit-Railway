@@ -115,7 +115,11 @@
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
       "legacyDoorSoundBaseResource": "",
-      "legacyDoorCloseSoundTime": 0.0
+      "legacyDoorCloseSoundTime": 0.0,
+      "hornLowSoundResource": "mtr:victrains_xtrap100_horn_low",
+      "hornLowLoop": "11440:14038",
+      "hornHighSoundResource": "mtr:victrains_xtrap100_horn_high",
+      "hornHighLoop": "36867:39418"
     },
     {
       "id": "mtr_custom_train_melbourne_xtrapolis_back_cab_2",
@@ -194,7 +198,11 @@
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
       "legacyDoorSoundBaseResource": "",
-      "legacyDoorCloseSoundTime": 0.0
+      "legacyDoorCloseSoundTime": 0.0,
+      "hornLowSoundResource": "mtr:victrains_xtrap100_horn_low",
+      "hornLowLoop": "11440:14038",
+      "hornHighSoundResource": "mtr:victrains_xtrap100_horn_high",
+      "hornHighLoop": "36867:39418"
     },
     {
       "id": "mtr_custom_train_melbourne_xtrapolis_carriage_trailer",
@@ -345,7 +353,11 @@
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
       "legacyDoorSoundBaseResource": "",
-      "legacyDoorCloseSoundTime": 0.0
+      "legacyDoorCloseSoundTime": 0.0,
+      "hornLowSoundResource": "mtr:victrains_comeng_horn_low",
+      "hornLowLoop": "12275:14885",
+      "hornHighSoundResource": "mtr:victrains_comeng_horn_high",
+      "hornHighLoop": "35510:38075"
     },
     {
       "id": "mtr_custom_train_melbourne_comeng_back_cab_2",
@@ -424,7 +436,11 @@
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
       "legacyDoorSoundBaseResource": "",
-      "legacyDoorCloseSoundTime": 0.0
+      "legacyDoorCloseSoundTime": 0.0,
+      "hornLowSoundResource": "mtr:victrains_comeng_horn_low",
+      "hornLowLoop": "12275:14885",
+      "hornHighSoundResource": "mtr:victrains_comeng_horn_high",
+      "hornHighLoop": "35510:38075"
     },
     {
       "id": "mtr_custom_train_melbourne_comeng_carriage_trailer",
@@ -575,7 +591,11 @@
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
       "legacyDoorSoundBaseResource": "",
-      "legacyDoorCloseSoundTime": 0.0
+      "legacyDoorCloseSoundTime": 0.0,
+      "hornLowSoundResource": "mtr:victrains_siemens_horn_low",
+      "hornLowLoop": "12643:15236",
+      "hornHighSoundResource": "mtr:victrains_siemens_horn_high",
+      "hornHighLoop": "33133:36761"
     },
     {
       "id": "mtr_custom_train_melbourne_siemens_back_cab_2",
@@ -654,7 +674,11 @@
       "legacyUseAccelerationSoundsWhenCoasting": false,
       "legacyConstantPlaybackSpeed": false,
       "legacyDoorSoundBaseResource": "",
-      "legacyDoorCloseSoundTime": 0.0
+      "legacyDoorCloseSoundTime": 0.0,
+      "hornLowSoundResource": "mtr:victrains_siemens_horn_low",
+      "hornLowLoop": "12643:15236",
+      "hornHighSoundResource": "mtr:victrains_siemens_horn_high",
+      "hornHighLoop": "33133:36761"
     },
     {
       "id": "mtr_custom_train_melbourne_siemens_carriage_trailer",
@@ -806,7 +830,11 @@
       "hasGangway2": true,
       "hasBarrier1": false,
       "hasBarrier2": false,
-      "bveSoundBaseResource": "victrains_hcmt"
+      "bveSoundBaseResource": "victrains_hcmt",
+      "hornLowSoundResource": "mtr:victrains_hcmt_horn_low",
+      "hornLowLoop": "12543:15128",
+      "hornHighSoundResource": "mtr:victrains_hcmt_horn_high",
+      "hornHighLoop": "35615:38417"
     },
     {
       "id": "melbourne_hcmt_9101_trailer",
@@ -1251,7 +1279,11 @@
       "hasGangway2": false,
       "hasBarrier1": false,
       "hasBarrier2": false,
-      "bveSoundBaseResource": "victrains_hcmt"
+      "bveSoundBaseResource": "victrains_hcmt",
+      "hornLowSoundResource": "mtr:victrains_hcmt_horn_low",
+      "hornLowLoop": "12543:15128",
+      "hornHighSoundResource": "mtr:victrains_hcmt_horn_high",
+      "hornHighLoop": "35615:38417"
     },
     {
       "id": "vline_vlocity_front",
@@ -1317,7 +1349,11 @@
       "hasGangway2": true,
       "hasBarrier1": false,
       "hasBarrier2": false,
-      "bveSoundBaseResource": "victrains_vlocity"
+      "bveSoundBaseResource": "victrains_vlocity",
+      "hornLowSoundResource": "mtr:victrains_vlocity_horn_low",
+      "hornLowLoop": "11723:14323",
+      "hornHighSoundResource": "mtr:victrains_vlocity_horn_high",
+      "hornHighLoop": "36398:39526"
     },
     {
       "id": "vline_vlocity_middle",
@@ -1442,7 +1478,11 @@
       "hasGangway2": false,
       "hasBarrier1": false,
       "hasBarrier2": false,
-      "bveSoundBaseResource": "victrains_vlocity"
+      "bveSoundBaseResource": "victrains_vlocity",
+      "hornLowSoundResource": "mtr:victrains_vlocity_horn_low",
+      "hornLowLoop": "11723:14323",
+      "hornHighSoundResource": "mtr:victrains_vlocity_horn_high",
+      "hornHighLoop": "36398:39526"
     }
   ],
   "signs": [],

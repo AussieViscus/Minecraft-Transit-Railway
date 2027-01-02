@@ -1,0 +1,22 @@
+{
+	"type": "minecraft:block",
+	"pools": [
+		{
+			"rolls": 1,
+			"entries": [
+				{
+					"type": "minecraft:item",
+					"name": "mtr:vr_whistle_post"
+				}
+			],
+			"conditions": [
+				{
+					"condition": "minecraft:block_state_property",
+					"block": "mtr:vr_whistle_post",
+					"properties": { "half": "lower" }
+				},
+				{ "condition": "minecraft:survives_explosion" }
+			]
+		}
+	]
+}

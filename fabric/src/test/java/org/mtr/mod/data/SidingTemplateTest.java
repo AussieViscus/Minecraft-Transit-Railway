@@ -35,6 +35,7 @@ class SidingTemplateTest {
 		source.setMaxVehicles(7);
 		source.setAcceleration(1.3E-6);
 		source.setDeceleration(1.4E-6);
+		source.setSpeedCurve(TrainPreset.SIEMENS.curve());
 		source.setMaxManualSpeed(130.5 / 3600);
 		source.setDelayedVehicleSpeedIncreasePercentage(25);
 		source.setDelayedVehicleReduceDwellTimePercentage(85);
@@ -71,12 +72,24 @@ class SidingTemplateTest {
 			if ("Limited".equals(template.name)) assertEquals(7, target.getMaxVehicles());
 			assertEquals(source.getAcceleration(), target.getAcceleration());
 			assertEquals(source.getDeceleration(), target.getDeceleration());
+			assertArrayEquals(source.getSpeedCurve(), target.getSpeedCurve());
 			assertEquals(source.getMaxManualSpeed(), target.getMaxManualSpeed());
 			assertEquals(25, target.getDelayedVehicleSpeedIncreasePercentage());
 			assertEquals(85, target.getDelayedVehicleReduceDwellTimePercentage());
 			assertTrue(target.getEarlyVehicleIncreaseDwellTime());
 			assertEquals(62500, target.getManualToAutomaticTime());
 		}
+	}
+
+	@Test
+	void applyingLegacyTemplateClearsPreviousCurve(@TempDir Path dir) throws IOException {
+		final Siding target = source();
+		final Path file = dir.resolve("old.json");
+		SidingTemplate.write(file, Arrays.asList(new SidingTemplate("Old", target)));
+		final String old = Files.readString(file).replaceFirst("\"speedCurve\"\\s*:\\s*\\[[^\\]]*\\],", "");
+		Files.writeString(file, old);
+		assertTrue(SidingTemplate.read(file).get(0).resolve(SidingTemplateTest::car).apply(target));
+		assertEquals(0, target.getSpeedCurve().length);
 	}
 
 	@Test

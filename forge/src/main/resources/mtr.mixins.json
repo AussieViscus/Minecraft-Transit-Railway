@@ -6,6 +6,7 @@
 	"refmap": "mtr.refmap.json",
 	"mixins": [
 		"PlayerTeleportationStateAccessor",
+		"sound.VehicleSoundRangeMixin",
 		"signal.MainAccessor",
 		"signal.SidingAccessor",
 		"signal.SimulatorAccessor",
@@ -14,6 +15,8 @@
 	],
 	"client": [
 		"ClientWorldRenderingMixin",
+		"sound.HornEngineMixin",
+		"sound.HornSourceMixin",
 		"DriverSeatUseMixin",
 		"DriverSeatCameraMixin",
 		"DriverSeatPoseMixin",

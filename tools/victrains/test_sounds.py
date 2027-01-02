@@ -17,13 +17,14 @@ import build_sounds as builder
 from export_metro_wavs import FOLDERS, source_wav
 
 PACK = Path(os.environ.get("JUNCTIONS_PACK", builder.OUTPUT))
+SOURCE = Path(os.environ.get("JUNCTIONS_BASE", builder.BASE))
 FLEETS = {"xtrap100": 9, "siemens": 8, "comeng": 8, "hcmt": 15, "vlocity": 10}
 
 
 class FleetSoundsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.old = ZipFile(builder.BASE)
+        cls.old = ZipFile(SOURCE)
         cls.pack = ZipFile(PACK)
         cls.events = json.loads(cls.pack.read(builder.SOUNDS))
 
@@ -40,13 +41,15 @@ class FleetSoundsTest(unittest.TestCase):
         config.read_string(self.data(family, "sound.cfg").decode().split("\n", 1)[1])
         return config
 
-    def test_all_old_meshes_textures_and_display_configs_are_byte_identical(self):
+    def test_build_preserves_overhead_assets_and_the_later_balance_models(self):
         self.assertIsNone(self.pack.testzip())
         self.assertEqual(len(set(self.pack.namelist())), len(self.pack.namelist()))
         changed = {name for name in self.old.namelist() if self.pack.read(name) != self.old.read(name)}
-        self.assertEqual(changed, {"pack.mcmeta", builder.REGISTRY, builder.SOUNDS})
+        self.assertEqual(changed, {"pack.mcmeta", builder.REGISTRY, builder.SOUNDS} | builder.BALANCE_MODELS)
+        for name in builder.BALANCE_MODELS:
+            self.assertEqual(self.pack.read(name), (builder.BALANCE / name).read_bytes())
         self.assertEqual(json.loads(self.pack.read("junctions-build.json"))["base"], builder.SOURCE_SHA)
-        self.assertEqual(hashlib.sha256(builder.BASE.read_bytes()).hexdigest(), builder.SOURCE_SHA)
+        self.assertEqual(hashlib.sha256(SOURCE.read_bytes()).hexdigest(), builder.SOURCE_SHA)
 
     def test_yard_preparation_covers_only_the_detailed_fleets(self):
         plan = json.loads(self.pack.read(builder.PREFIX + "vehicle_preload.json"))
@@ -83,6 +86,12 @@ class FleetSoundsTest(unittest.TestCase):
             self.assertFalse(b.get("legacySpeedSoundBaseResource"))
             self.assertFalse(b.get("legacyDoorSoundBaseResource"))
             revised[stock] += 1
+            if a["id"].endswith(("_cab_1", "_cab_2", "vlocity_front", "vlocity_rear")):
+                for tone in builder.HORNS:
+                    self.assertEqual(b.pop(f"horn{tone.title()}SoundResource"), f"mtr:victrains_{profile}_horn_{tone}")
+                    start, end = map(int, b.pop(f"horn{tone.title()}Loop").split(":"))
+                    info = sf.info(io.BytesIO(self.data(profile, f"horn_{tone}.ogg")))
+                    self.assertTrue(0 < start < end < info.frames, a["id"])
             for key in ("bveSoundBaseResource", "legacySpeedSoundBaseResource", "legacyDoorSoundBaseResource", "legacySpeedSoundCount"):
                 if key in a:
                     b[key] = a[key]
@@ -102,6 +111,11 @@ class FleetSoundsTest(unittest.TestCase):
             self.assertEqual(cfg.getfloat("MTR", "DoorCloseSoundLength"), 1)
             self.assertEqual(cfg.getint("MTR", "HcmtCruiseMotor", fallback=-1), 10 if family == "hcmt" else -1)
             loops = [cfg.get("Motor", str(i)) for i in range(count)]
+            self.assertEqual(set(cfg["AudibleDistance"]), set(cfg["Motor"]))
+            distances = {"track": 40, "wind": 40, "shoe": 40}
+            for i, loop in enumerate(loops):
+                radius = distances.get(loop[:-4], 120 if family == "vlocity" else 80)
+                self.assertEqual(cfg.getint("AudibleDistance", str(i)), radius, (family, loop))
             self.assertEqual("hold.wav" in loops, family == "hcmt")
             if family == "hcmt":
                 self.assertEqual(loops[10], "hold.wav")
@@ -117,7 +131,8 @@ class FleetSoundsTest(unittest.TestCase):
                 sounds = self.events[name]["sounds"]
                 self.assertEqual(len(sounds), 1)
                 self.assertEqual(sounds[0]["name"], f"mtr:victrains_{family}/{stem}")
-                self.assertIn(sounds[0]["attenuation_distance"], range(28, 57))
+                radius = cfg.getint("AudibleDistance", str(loops.index(file))) if file in loops else 32
+                self.assertEqual(sounds[0]["attenuation_distance"], radius, name)
                 data = self.data(family, stem + ".ogg")
                 hashes.add(hashlib.sha256(data).hexdigest())
                 self.assertEqual(sf.info(io.BytesIO(data)).subtype, "VORBIS")
@@ -128,8 +143,14 @@ class FleetSoundsTest(unittest.TestCase):
                 else:
                     self.assertLess(abs(x[0]), 0.005)
                     self.assertLess(abs(x[-1]), 0.005)
+            for tone in builder.HORNS:
+                event = f"victrains_{family}_horn_{tone}"
+                expected.add(event)
+                self.assertEqual(self.events[event]["sounds"], [
+                    {"name": f"mtr:victrains_{family}/horn_{tone}", "attenuation_distance": 768 if tone == "high" else 256}])
+                hashes.add(hashlib.sha256(self.data(family, f"horn_{tone}.ogg")).hexdigest())
         self.assertEqual(expected, set(self.events))
-        expected_files = sum(count + 5 for count in FLEETS.values())
+        expected_files = sum(count + len(builder.CUES) + len(builder.HORNS) for count in FLEETS.values())
         self.assertEqual(len(hashes), expected_files)
         self.assertEqual(sum(name.startswith("assets/mtr/sounds/victrains_") and name.endswith(".ogg")
                              for name in self.pack.namelist()), expected_files)
@@ -186,9 +207,37 @@ class FleetSoundsTest(unittest.TestCase):
                         states.append(data)
                     else:
                         self.assertTrue(np.all((data >= 0.5) & (data <= 2)))
-            for bank in states[1:]:
-                np.testing.assert_allclose(states[0][:3], bank[:3], atol=1e-7)
+            for mode, bank in zip(("coast", "brake"), states[1:]):
+                np.testing.assert_allclose(states[0][1:3], bank[1:3], atol=1e-7)
+                if family == "hcmt" and mode == "coast":
+                    self.assertTrue(np.all(bank[0, x < 12] > states[0][0, x < 12]))
+                    np.testing.assert_allclose(states[0][0, x >= 12], bank[0, x >= 12], atol=1e-7)
+                else:
+                    np.testing.assert_allclose(states[0][0], bank[0], atol=1e-7)
                 self.assertGreater(np.max(abs(states[0][3:] - bank[3:])), 0.07)
+
+    def test_idle_carries_as_far_as_the_powered_motor_at_comparable_level(self):
+        for family in FLEETS:
+            cfg = self.config(family)
+            levels = []
+            for mode, speed in (("coast", 0), ("power", 55)):
+                table = np.loadtxt(io.BytesIO(self.data(family, mode + "vol.csv")), skiprows=2, delimiter=",")
+                layers = {}
+                for i, values in enumerate(table[:, 1:].T):
+                    name = cfg.get("Motor", str(i))[:-4]
+                    gain = np.interp(speed, table[:, 0], values)
+                    if gain <= 0.002 or name in ("hold", "track", "wind", "shoe"):
+                        continue
+                    self.assertEqual(cfg.getint("AudibleDistance", str(i)), 120 if family == "vlocity" else 80)
+                    samples, _ = sf.read(io.BytesIO(self.data(family, name + ".ogg")))
+                    layers[name] = gain * np.std(samples)
+                self.assertIn("idle", layers)
+                if speed == 0:
+                    self.assertEqual(set(layers), {"idle", "idle_diesel"} if family == "vlocity" else {"idle"})
+                # Add independent sources by power. The same linear fade
+                # applies to both mixes at every distance within the radius.
+                levels.append(np.linalg.norm(list(layers.values())))
+            self.assertLess(abs(20 * np.log10(levels[0] / levels[1])), 1.25, family)
 
     def test_hcmt_speed_hold_and_silent_fallback(self):
         column = self.config("hcmt").getint("MTR", "HcmtCruiseMotor") + 1

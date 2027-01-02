@@ -262,7 +262,7 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		}
 
 		// Write signals
-		final double padding = 0.5 * speed * speed / vehicleExtraData.getDeceleration() + transportMode.stoppingSpace;
+		final double padding = vehicleExtraData.getPerformance().stoppingDistance(speed) + transportMode.stoppingSpace;
 		final int headIndexPadded = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress + padding);
 		final int headIndex = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress - 1);
 		final int endIndex = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress - vehicleExtraData.getTotalVehicleLength());
@@ -324,11 +324,15 @@ public class VehicleExtension extends Vehicle implements Utilities {
 	}
 
 	public void playMotorSound(VehicleResource vehicleResource, int carNumber, Vector bogiePosition) {
-		persistentVehicleData.playMotorSound(vehicleResource, carNumber, Init.newBlockPos(bogiePosition.x, bogiePosition.y, bogiePosition.z), (float) speed, (float) (speed - oldSpeed), (float) vehicleExtraData.getAcceleration(), getIsOnRoute());
+		persistentVehicleData.playMotorSound(vehicleResource, carNumber, Init.newBlockPos(bogiePosition.x, bogiePosition.y, bogiePosition.z), (float) speed, (float) (speed - oldSpeed), (float) vehicleExtraData.getPerformance().acceleration(speed), getIsOnRoute());
 	}
 
 	public void playDoorSound(VehicleResource vehicleResource, int carNumber, Vector vehiclePosition) {
-		persistentVehicleData.playDoorSound(vehicleResource, carNumber, Init.newBlockPos(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z));
+		playDoorSound(vehicleResource, carNumber, vehiclePosition, false);
+	}
+
+	public void playDoorSound(VehicleResource vehicleResource, int carNumber, Vector vehiclePosition, boolean audioOnly) {
+		persistentVehicleData.playDoorSound(vehicleResource, carNumber, Init.newBlockPos(vehiclePosition.x, vehiclePosition.y, vehiclePosition.z), audioOnly);
 	}
 
 	public double getRailProgress() {
@@ -344,7 +348,7 @@ public class VehicleExtension extends Vehicle implements Utilities {
 	}
 
 	public boolean isVehiclePastSafeStoppingDistance() {
-		return speed > 0 && railProgress + 0.5 * speed * speed / vehicleExtraData.getDeceleration() * POWER_LEVEL_RATIO >= vehicleExtraData.getStoppingPoint();
+		return speed > 0 && railProgress + vehicleExtraData.getPerformance().stoppingDistance(speed) * POWER_LEVEL_RATIO >= vehicleExtraData.getStoppingPoint();
 	}
 
 	@Nullable

@@ -1,6 +1,7 @@
 package org.mtr.mod.data;
 
 import org.mtr.core.data.Siding;
+import org.mtr.core.data.TrainPerformance;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.libraries.com.google.gson.Gson;
@@ -27,6 +28,7 @@ public final class SidingTemplate {
 	private final String[] vehicleIds;
 	private final int maxVehicles;
 	private final double acceleration, deceleration, maxManualSpeed;
+	private final double[] speedCurve;
 	private final int delayedVehicleSpeedIncreasePercentage, delayedVehicleReduceDwellTimePercentage;
 	private final boolean earlyVehicleIncreaseDwellTime;
 	private final int manualToAutomaticTime;
@@ -39,6 +41,7 @@ public final class SidingTemplate {
 		maxVehicles = source.getIsManual() ? -1 : (int) source.getMaxVehicles();
 		acceleration = source.getAcceleration();
 		deceleration = source.getDeceleration();
+		speedCurve = source.getSpeedCurve();
 		maxManualSpeed = source.getMaxManualSpeed();
 		delayedVehicleSpeedIncreasePercentage = source.getDelayedVehicleSpeedIncreasePercentage();
 		delayedVehicleReduceDwellTimePercentage = source.getDelayedVehicleReduceDwellTimePercentage();
@@ -85,6 +88,8 @@ public final class SidingTemplate {
 			else target.setMaxVehicles(maxVehicles);
 			target.setAcceleration(acceleration);
 			target.setDeceleration(deceleration);
+			// An older template has no curve. Applying it restores constant rates.
+			target.setSpeedCurve(speedCurve);
 			target.setMaxManualSpeed(maxManualSpeed);
 			target.setDelayedVehicleSpeedIncreasePercentage(delayedVehicleSpeedIncreasePercentage);
 			target.setDelayedVehicleReduceDwellTimePercentage(delayedVehicleReduceDwellTimePercentage);
@@ -99,6 +104,7 @@ public final class SidingTemplate {
 				vehicleIds != null && Arrays.stream(vehicleIds).noneMatch(id -> id == null || id.isEmpty()) &&
 				maxVehicles >= -1 && maxVehicles <= 999 && acceleration >= Siding.MIN_ACCELERATION && acceleration <= Siding.MAX_ACCELERATION &&
 				deceleration >= Siding.MIN_ACCELERATION && deceleration <= Siding.MAX_ACCELERATION &&
+				TrainPerformance.valid(speedCurve) &&
 				delayedVehicleSpeedIncreasePercentage >= 0 && delayedVehicleSpeedIncreasePercentage <= 100 &&
 				delayedVehicleReduceDwellTimePercentage >= 0 && delayedVehicleReduceDwellTimePercentage <= 100 &&
 				Double.isFinite(maxManualSpeed) && maxManualSpeed >= 0 && manualToAutomaticTime >= 0;

@@ -78,6 +78,49 @@ class TrainSpeedLimitTest {
 	}
 
 	@Test
+	void speedDependentPowerAndBrakingAffectTheDriverAndClient(@TempDir Path save) {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final VehicleExtraData extra = vehicleOnFastTrack(115, true);
+		extra.setSpeedCurve(new double[]{30, 1, 1, 80, 0.4, 0.85, 115, 0.23, 0.7});
+		final TestVehicle server = new TestVehicle(extra, TransportMode.TRAIN, simulator, 1000, EIGHTY);
+		server.setDriver(UUID.randomUUID(), false);
+		extra.setPowerLevel(5);
+		server.simulate(50, null, null);
+		assertEquals(EIGHTY + 0.4E-6 * 50, server.getSpeed(), 1E-12);
+		extra.setPowerLevel(-3);
+		final double expected = server.getSpeed() - extra.getPerformance().deceleration(server.getSpeed()) * 50 * 3 / 5;
+		server.simulate(50, null, null);
+		assertEquals(expected, server.getSpeed(), 1E-12);
+		final VehicleExtraData copy = new VehicleExtraData(new JsonReader(Utilities.getJsonObjectFromData(extra)));
+		final TestVehicle client = new TestVehicle(copy, TransportMode.TRAIN, new ClientData(), server.getRailProgress(), server.getSpeed());
+		server.simulate(50, null, null);
+		client.simulate(50, null, null);
+		assertEquals(server.getSpeed(), client.getSpeed(), 1E-12);
+		assertEquals(server.getRailProgress(), client.getRailProgress(), 1E-10);
+	}
+
+	@Test
+	void atoAnticipatesSlowerTrackAndStopsOnThePlatformWithVariableBraking(@TempDir Path save) {
+		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
+		final VehicleExtraData extra = vehicleOnSpeedDrop();
+		extra.setSpeedCurve(new double[]{30, 1, 1.2, 100, 0.4, 1.0, 160, 0.14, 0.75});
+		final TestVehicle train = new TestVehicle(extra, TransportMode.TRAIN, simulator, 90, FAST_LIMIT);
+		boolean checkedLimit = false;
+		for (int i = 0; i < 6000 && train.getSpeed() > 0; i++) {
+			final double before = train.getSpeed();
+			train.simulate(50, null, null);
+			if (train.getRailProgress() >= 1000 && !checkedLimit) {
+				assertEquals(SLOW_LIMIT, train.getSpeed(), 0.00006);
+				checkedLimit = true;
+			}
+			assertTrue(before - train.getSpeed() < 0.00025, "Abrupt braking at " + train.getRailProgress() + " m, " + before * 3600 + " to " + train.getSpeed() * 3600 + " km/h");
+		}
+		assertTrue(checkedLimit);
+		assertEquals(0, train.getSpeed());
+		assertEquals(5000, train.getRailProgress(), 1E-6);
+	}
+
+	@Test
 	void driverAndAtoShareTheOriginatingSidingMaximum(@TempDir Path save) {
 		final Simulator simulator = new Simulator("test", new String[]{"test"}, save, false);
 		final double limit = 115 / 3600D;
@@ -297,6 +340,10 @@ class TrainSpeedLimitTest {
 
 		double getSpeed() {
 			return speed;
+		}
+
+		double getRailProgress() {
+			return railProgress;
 		}
 	}
 }

@@ -309,5 +309,10 @@ class CbtcSignalsTest {
 		public double mtr$getRailProgress() {
 			return railProgress;
 		}
+
+		@Override
+		public double mtr$getSpeed() {
+			return speed;
+		}
 	}
 }

@@ -9,4 +9,7 @@ public interface VehicleSchemaAccessor {
 
 	@Accessor("railProgress")
 	double mtr$getRailProgress();
+
+	@Accessor("speed")
+	double mtr$getSpeed();
 }

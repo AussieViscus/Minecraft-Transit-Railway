@@ -42,8 +42,15 @@ def layers(family):
         result.append(Layer(key, (power, power if coast is None else coast, power if brake is None else brake),
                             (pitch, pitch if coast_pitch is None else coast_pitch, pitch if brake_pitch is None else brake_pitch)))
 
-    idle = dict(xtrap100=0.137, hcmt=0.138, siemens=0.159, comeng=0.232, vlocity=0.206)[family]
-    use("idle", curve(0, idle, 12, idle * 0.91, 43, idle * 0.56, 105, idle * 0.37))
+    # Match one car at rest to its 55 km/h powered motor mix. Fade back to
+    # the existing auxiliary level by 12 km/h as traction takes over.
+    rest, running = dict(xtrap100=(0.400, 0.137), hcmt=(0.363, 0.138), siemens=(0.399, 0.159),
+                         comeng=(0.513, 0.232), vlocity=(0.330, 0.206))[family]
+    idle = curve(0, rest, 12, running * 0.91, 43, running * 0.56, 105, running * 0.37)
+    # The HCMT blends out of coast into a distinct low-speed whine. Keep
+    # its existing balance under power and braking, including the first tick.
+    loaded = ((0, running), *idle[1:]) if family == "hcmt" else idle
+    use("idle", loaded, idle, loaded)
     use("track", curve(0, 0, 1, 0.022, 9, 0.112, 22, 0.186, 45, 0.279, 75, 0.372, 115, 0.421, 160, 0.442),
         pitch=curve(0, 0.50, 22, 0.55, 58, 0.968, 101, 1.35, 161, 1.67))
     use("wind", curve(0, 0, 13, 0, 34, 0.061, 68, 0.14, 108, 0.237, 160, 0.33),
@@ -187,9 +194,9 @@ def layers(family):
     elif family == "vlocity":
         # Rolling off the hydraulic converter into two coupling ranges.
         # A separate unloaded bank lets the engine fall back as power eases.
-        use("idle_diesel", curve(0, 0.34, 1.4, 0.26, 4, 0.08, 8, 0),
-            curve(0, 0.342, 9, 0.297, 25, 0.141, 48, 0.044, 86, 0),
-            curve(0, 0.338, 9, 0.305, 22, 0.11, 42, 0.041, 61, 0),
+        use("idle_diesel", curve(0, 0.548, 1.4, 0.398, 4, 0.08, 8, 0),
+            curve(0, 0.548, 9, 0.297, 25, 0.141, 48, 0.044, 86, 0),
+            curve(0, 0.548, 9, 0.305, 22, 0.11, 42, 0.041, 61, 0),
             curve(0, 1, 3, 1.41, 9, 1.63),
             coast_pitch=curve(0, 1, 13, 1.112, 44, 1.26), brake_pitch=curve(0, 1, 15, 1.075, 52, 1.214))
         use("converter", curve(0, 0.054, 1.7, 0.298, 4, 0.43, 9, 0.482, 15, 0.433, 20, 0.335, 24, 0.132, 32, 0),

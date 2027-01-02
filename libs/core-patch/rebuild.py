@@ -25,10 +25,10 @@ PACKAGE = Path("org/mtr/core")
 SOURCE_DIR = Path("src/main/java") / PACKAGE
 ORIGINAL_CLASSES = (
     "data/Depot", "data/PathData", "data/Rail", "data/Route", "data/RoutePlatformData", "data/Siding", "data/Vehicle",
-    "data/VehicleExtraData", "data/VehicleRidingEntity", "operation/ListDataResponse", "operation/UpdateDataRequest",
+    "data/VehicleCar", "data/VehicleExtraData", "data/VehicleRidingEntity", "operation/ListDataResponse", "operation/UpdateDataRequest",
     "path/SidingPathFinder",
 )
-NEW_CLASSES = ("data/ApproachSpeeds", "data/RailSpeedLimit", "data/SignalBlocks", "path/RouteMarkerPathFinder")
+NEW_CLASSES = ("data/ApproachSpeeds", "data/RailSpeedLimit", "data/SignalBlocks", "data/TrainPerformance", "data/TrainHorns", "path/RouteMarkerPathFinder")
 UPSTREAM = "https://raw.githubusercontent.com/Minecraft-Transit-Railway"
 CORE_REV = "ecde7247f4200a417ff19dd257276f40e666d11b"
 MOD_REV = "92da2bc58bea88b1afff5bcffbd42c991dc937e5"
@@ -93,6 +93,8 @@ def rebuild(work, staging, javac):
                        env={**os.environ, "GIT_CEILING_DIRECTORIES": str(work.parent)})
         # Shared by the lineside display and the simulation's read-only signal lookahead.
         copyfile(PATCH_DIR / "SignalBlocks.java", work / SOURCE_DIR / "data/SignalBlocks.java")
+        copyfile(PATCH_DIR / "TrainPerformance.java", work / SOURCE_DIR / "data/TrainPerformance.java")
+        copyfile(PATCH_DIR / "TrainHorns.java", work / SOURCE_DIR / "data/TrainHorns.java")
         output = compile_classes(work, ORIGINAL_CLASSES + NEW_CLASSES, classpath, javac, work / "patched-classes")
         classes = {file.relative_to(output).as_posix(): file for file in output.rglob("*.class")}
         candidate = staging / JAR_NAME

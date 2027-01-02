@@ -29,6 +29,8 @@ Head over to the [Modrinth page](https://modrinth.com/mod/minecraft-transit-rail
 
 The [Victorian railway changelog](CHANGELOG.md) covers signal aspects, train operation, the VicTrains fleet, construction tools and rendering changes.
 
+The [VicTrains driving guide](tools/victrains/DRIVING.md) covers cab horns, ATO warnings, speed curves, saved templates and platform alignment.
+
 Use the [VR Platform Builder](examples/VR-Platform-Builder.md) to lay a single-sided or island platform and fit Metro Tunnel screens for the seven-car HCMT.
 
 See [Approach speeds at a junction](examples/Approach-Speeds.md) for a worked example of different speed limits on the same track for through and diverging trains.

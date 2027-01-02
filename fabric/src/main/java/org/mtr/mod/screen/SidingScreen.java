@@ -33,6 +33,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private final CheckboxWidgetExtension buttonIsManual;
 	private final WidgetShorterSlider sliderMaxManualSpeed;
 	private TrainSpeedSlider trainSpeedSlider;
+	private boolean curved;
 
 	private static final MutableText SELECTED_TRAIN_TEXT = TranslationProvider.GUI_MTR_SELECTED_VEHICLE.getMutableText();
 	private static final MutableText MAX_TRAINS_TEXT = TranslationProvider.GUI_MTR_MAX_VEHICLES.getMutableText();
@@ -47,7 +48,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	private static final int MAX_TRAINS_TEXT_LENGTH = 3;
 	private static final int MAX_TRAINS_WIDTH = 80;
 	private static final MathContext TRAIN_SPEED_DISPLAY_PRECISION = new MathContext(15);
-	private static final int SLIDER_SCALE = 1000 * 50 * 50 * 4;
+	private static final int SLIDER_SCALE = 100_000_000; // 0.01 m/s², including values loaded from the curve editor
 	private static final float ACCELERATION_UNIT_CONVERSION_1 = 1000 * 1000; // m/ms^2 to m/s^2
 	private static final float ACCELERATION_UNIT_CONVERSION_2 = ACCELERATION_UNIT_CONVERSION_1 * 3.6F; // m/ms^2 to km/h/s
 
@@ -133,6 +134,19 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 	protected void init2() {
 		super.init2();
 
+		if (isTrainSiding()) {
+			curved = savedRailBase.getSpeedCurve().length > 0;
+			final MutableText label = SpeedCurveScreen.text(curved ? "on" : "off");
+			final int curveWidth = GraphicsHolder.getTextWidth(label) + 18;
+			final int x = width - SQUARE_SIZE - curveWidth;
+			textFieldSavedRailNumber.setWidth2(Math.max(20, x - textFieldSavedRailNumber.getX2() - TEXT_FIELD_PADDING));
+			addChild(new ClickableWidget(new ButtonWidgetExtension(x, SQUARE_SIZE, curveWidth, SQUARE_SIZE, label, button -> {
+				saveSettings();
+				savedRailBase.setMaxManualSpeed(selectedSpeed());
+				MinecraftClient.getInstance().openScreen(new Screen(new SpeedCurveScreen(this)));
+			})));
+		}
+
 		final int buttonWidth = (width - textWidth - SQUARE_SIZE * 2 - TEXT_FIELD_PADDING) / 2;
 		IDrawing.setPositionAndWidth(buttonSelectTrain, SQUARE_SIZE + textWidth, SQUARE_SIZE * 2 + TEXT_FIELD_PADDING, buttonWidth);
 		IDrawing.setPositionAndWidth(buttonTemplates, SQUARE_SIZE + textWidth + buttonWidth + TEXT_FIELD_PADDING, SQUARE_SIZE * 2 + TEXT_FIELD_PADDING, buttonWidth);
@@ -192,8 +206,8 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 		graphicsHolder.drawText(SELECTED_TRAIN_TEXT, SQUARE_SIZE, SQUARE_SIZE * 2 + TEXT_FIELD_PADDING + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		if (showScheduleControls) {
 			graphicsHolder.drawText(MAX_TRAINS_TEXT, SQUARE_SIZE, SQUARE_SIZE * 3 + TEXT_FIELD_PADDING * 3 / 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			graphicsHolder.drawText(ACCELERATION_CONSTANT_TEXT, SQUARE_SIZE, SQUARE_SIZE * 4 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			graphicsHolder.drawText(DECELERATION_CONSTANT_TEXT, SQUARE_SIZE, SQUARE_SIZE * 5 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(curved ? SpeedCurveScreen.text("initial_acceleration") : ACCELERATION_CONSTANT_TEXT, SQUARE_SIZE, SQUARE_SIZE * 4 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(curved ? SpeedCurveScreen.text("initial_braking") : DECELERATION_CONSTANT_TEXT, SQUARE_SIZE, SQUARE_SIZE * 5 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			graphicsHolder.drawText(DELAYED_VEHICLE_SPEED_INCREASE_PERCENTAGE_TEXT, SQUARE_SIZE, SQUARE_SIZE * 6 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			graphicsHolder.drawText(DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT, SQUARE_SIZE, SQUARE_SIZE * 7 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			// MAGIC supplies the automatic-mode label alongside its relocated slider.
@@ -284,7 +298,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 
 	private static String accelerationSliderFormatter(int value) {
 		final double valueMeterPerMillisecondSquared = ((double) value / SLIDER_SCALE + Siding.MIN_ACCELERATION);
-		return String.format("%s m/s² (%s km/h/s)", Utilities.round(valueMeterPerMillisecondSquared * ACCELERATION_UNIT_CONVERSION_1, 1), Utilities.round(valueMeterPerMillisecondSquared * ACCELERATION_UNIT_CONVERSION_2, 1));
+		return String.format("%s m/s² (%s km/h/s)", Utilities.round(valueMeterPerMillisecondSquared * ACCELERATION_UNIT_CONVERSION_1, 2), Utilities.round(valueMeterPerMillisecondSquared * ACCELERATION_UNIT_CONVERSION_2, 1));
 	}
 
 	private static String percentageFormatter(int value) {

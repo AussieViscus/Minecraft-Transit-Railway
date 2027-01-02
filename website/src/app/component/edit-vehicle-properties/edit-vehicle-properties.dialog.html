@@ -159,6 +159,28 @@
 				</div>
 			</div>
 		}
+		<div class="row gap-small">
+			<mat-form-field>
+				<mat-label>Low Horn Sound ID</mat-label>
+				<input matInput formControlName="hornLowSoundResource" placeholder="mtr:train_horn_low" autocomplete="off" spellcheck="false"/>
+			</mat-form-field>
+			<mat-form-field>
+				<mat-label>High Horn Sound ID</mat-label>
+				<input matInput formControlName="hornHighSoundResource" placeholder="mtr:train_horn_high" autocomplete="off" spellcheck="false"/>
+			</mat-form-field>
+		</div>
+		<small>Optional sound events for this cab. Leave a field empty to disable that horn.</small>
+		<div class="row gap-small">
+			<mat-form-field>
+				<mat-label>Low Horn Loop (samples)</mat-label>
+				<input matInput formControlName="hornLowLoop" placeholder="38393:40978" autocomplete="off" spellcheck="false"/>
+			</mat-form-field>
+			<mat-form-field>
+				<mat-label>High Horn Loop (samples)</mat-label>
+				<input matInput formControlName="hornHighLoop" placeholder="86051:88853" autocomplete="off" spellcheck="false"/>
+			</mat-form-field>
+		</div>
+		<small>To sustain a held key, enter start:end in sample frames (end excluded). Leave empty for a single blast.</small>
 	</form>
 </mat-dialog-content>
 <mat-dialog-actions>

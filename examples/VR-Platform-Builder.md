@@ -29,13 +29,14 @@ Set up the MTR **platform rail** before building for the most accurate alignment
 - **Face the track from the platform.** Choose **HCMT to right** or **HCMT to left** according to the direction the arriving train travels. The preview arrows show both directions on an island. Each edge uses its own stopping end.
 - **Metro Tunnel** starts with screens enabled. You can choose **No screens** for a bare platform, or enable screens on either of the other VR finishes.
 - A full train has **21 door pairs per side**. Short selections only get the complete pairs that fit, with fixed glass between them. The completion message gives the number installed.
-- Doors follow the aligned, stationary HCMT's opening and closing motion. A moving train, a different train, a mixed consist, or a doorway facing a fixed pane cannot open that screen. The indicator flashes amber during movement and turns green when fully open.
+- Each slider follows the aligned doors of a stationary HCMT, Comeng, Siemens, X'Trapolis 100 or VLocity in the [Balance pack](../tools/victrains/DRIVING.md). The indicator flashes amber during movement and turns green when fully open. A moving train, a mixed consist or a doorway facing fixed glass cannot open a screen.
+- The automatic layout matches the seven-car HCMT. For a platform shared between fleets, choose **No screens**. For another fleet with a consistent stopping position, place the sliders manually opposite the doors.
 
 With the Metro Tunnel structure tool, leave the side facing the platform open. For a fitted island, use two single-track bores, each open towards the deck. The tunnel and platform can be built in either order. Each screen uses the three blocks above the platform's upper half. The glass reaches down to the walking surface and the top grille meets the fitted ceiling.
 
 ## Install or change individual panels
 
-Use **Metro Tunnel • Platform Screen Doors (HCMT)** on the middle of three clear, consecutive VR platform edges facing the same way. Use **Metro Tunnel • Fixed Glass** on a single edge. Both items work on either half of all three VR edge styles. The door item centres the pair on the clicked column. Automatic placement also adjusts the centre in sixteenths of a block.
+Use **Metro Tunnel • Platform Screen Doors** on the middle of three clear, consecutive VR platform edges facing the same way. Use **Metro Tunnel • Fixed Glass** on a single edge. Both items work on either half of all three VR edge styles. The door item centres the pair on the clicked column. Automatic placement also adjusts the centre in sixteenths of a block.
 
 Break a panel to remove that assembly. Adjacent fixed windows stay in place. To change the automatic layout, remove conflicting screens first. Choosing **No screens** preserves screens on edges that still face the same way.
 

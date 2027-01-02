@@ -7,6 +7,7 @@ import org.mtr.mod.Init;
 import org.mtr.mod.Items;
 import org.mtr.mod.block.BlockMetroScreen;
 import org.mtr.mod.block.BlockPSDAPGDoorBase;
+import org.mtr.mod.block.BlockVictorianPlatform;
 import org.mtr.mod.block.PlatformHelper;
 import org.mtr.mod.client.DoorwayChunk;
 import org.mtr.mod.resource.VehicleResourceCache;
@@ -40,7 +41,7 @@ public class RenderVehicleHelper {
 					if (type == DoorwayCache.GATE) {
 						updateGate(clientWorld, pos, doorValue);
 					}
-					canOpenDoors |= type != DoorwayCache.OTHER;
+					canOpenDoors |= type != DoorwayCache.OTHER && type != DoorwayCache.VR_PAVING;
 				}
 			}
 		}
@@ -93,10 +94,10 @@ public class RenderVehicleHelper {
 	}
 
 	/** The broad platform scan also sees the edge underneath a screen.
-	 * Require the actual transformed HCMT doorway to line up with a moving
+	 * Require the actual transformed doorway to line up with a moving
 	 * pair, on the correct side of the track and at the correct sill height. */
 	static boolean metroDoor(ClientWorld world, Box doorway, PositionAndRotation pose, double opening) {
-		final Vector3d point = pose.transformForwards(new Vector3d((doorway.getMinXMapped() + doorway.getMaxXMapped()) / 2,
+		final Vector3d point = pose.transformForwards(new Vector3d(Math.copySign(1.625, doorway.getMinXMapped() + doorway.getMaxXMapped()),
 				doorway.getMaxYMapped(), (doorway.getMinZMapped() + doorway.getMaxZMapped()) / 2));
 		final BlockMetroScreen.DoorEntity entity = BlockMetroScreen.match(new World(world.data), pose.position.x, pose.position.z,
 				point.getXMapped(), point.getYMapped(), point.getZMapped());
@@ -109,10 +110,27 @@ public class RenderVehicleHelper {
 		final BlockState state = world.getBlockState(pos);
 		final Block block = state.getBlock();
 		if (block.data instanceof BlockMetroScreen) return DoorwayCache.METRO_SCREEN;
+		if (block.data instanceof BlockVictorianPlatform) {
+			if (!BlockVictorianPlatform.upper(state)) return DoorwayCache.OTHER;
+			return block.data instanceof BlockVictorianPlatform.Edge ? DoorwayCache.VR_EDGE : DoorwayCache.VR_PAVING;
+		}
 		if (block.data instanceof PlatformHelper) {
 			return DoorwayCache.PLATFORM;
 		}
 		return block.data instanceof BlockPSDAPGDoorBase && state.get(new Property<>(BlockPSDAPGDoorBase.UNLOCKED.data)) ? DoorwayCache.GATE : DoorwayCache.OTHER;
+	}
+
+	/** Keep the source box for animation. The passenger's
+	 * feet need to clear the raised coping before vanilla collision resumes. */
+	static Box passage(Box door, int deckY, double railY) {
+		if (deckY == Integer.MIN_VALUE) return door;
+		final double deck = deckY - 1 + BlockVictorianPlatform.HEIGHT - railY;
+		if (Math.abs(deck - door.getMaxYMapped()) > 0.15) return door;
+		final double top = Math.max(door.getMaxYMapped(), deck + 0.001);
+		return new Box(door.getMinXMapped() < 0 ? Math.min(-1.9375, door.getMinXMapped()) : door.getMinXMapped(),
+				door.getMinYMapped(), door.getMinZMapped(),
+				door.getMaxXMapped() > 0 ? Math.max(1.9375, door.getMaxXMapped()) : door.getMaxXMapped(),
+				top, door.getMaxZMapped());
 	}
 
 	private static DoorwayCache.Bounds getBounds(Box doorway, PositionAndRotation positionAndRotation) {

@@ -1,6 +1,8 @@
 package org.mtr.mod.render;
 
 import org.junit.jupiter.api.Test;
+import org.mtr.mapping.holder.Box;
+import org.mtr.mapping.holder.Vector3d;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -10,6 +12,62 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DoorwayCacheTest {
+
+	@Test
+	void aMissedFrameCanCrossAnOpenThresholdButCannotPullAnExitingPassengerBack() {
+		for (int side : new int[]{-1, 1}) {
+			final DoorwayCache cache = new DoorwayCache();
+			final DoorwayCache.Bounds bounds = new DoorwayCache.Bounds(0.78, 3.07, 62, 67, 0, 3);
+			cache.prepare(this, 1, 0, 0, 0, 0, 0, i -> bounds, (x, z) -> 1,
+					(x, y, z) -> y == 65 ? DoorwayCache.VR_EDGE : DoorwayCache.OTHER);
+			final Box door = new Box(side * 1.3125, 1.41, -0.7, side * 1.9375, 1.43, 0.7);
+			final Vector3d platform = new Vector3d(side * 2.1, 1.43, 0);
+			final Vector3d inside = new Vector3d(side * 1.1, 1.35, 0);
+			assertNull(cache.crossedDoor(0, door, platform, true, 100));
+			final Vector3d step = cache.crossedDoor(0, door, inside, true, 300);
+			assertNotNull(step);
+			assertEquals(side * 1.625, step.getXMapped());
+			assertEquals(1.43, step.getYMapped());
+			assertNull(cache.crossedDoor(0, door, inside, true, 320));
+			assertNull(cache.crossedDoor(0, door, platform, true, 400));
+			assertNull(cache.crossedDoor(0, door, inside, false, 600));
+			assertNull(cache.crossedDoor(0, door, inside, true, 620));
+			assertNull(cache.crossedDoor(0, door, platform, true, 700));
+			assertNull(cache.crossedDoor(0, door, new Vector3d(side, 1.43, 0.9), true, 760));
+			assertNull(cache.crossedDoor(0, door, new Vector3d(side * 2.1, 0, 0), true, 800));
+			assertNull(cache.crossedDoor(0, door, inside, true, 860));
+			assertNull(cache.crossedDoor(0, door, platform, true, 900));
+			assertNull(cache.crossedDoor(0, door, inside, true, 2000));
+		}
+	}
+
+	@Test
+	void anEmptyRowSeparatesTheDoorFromInfillEvenAfterMovingWithinTheSameCells() {
+		final DoorwayCache cache = new DoorwayCache();
+		for (double centre : new double[]{1.8, 1.6, 1.9}) {
+			final DoorwayCache.Bounds bounds = new DoorwayCache.Bounds(centre - 1.2, centre + 1.2, 62, 67, 0, 3);
+			cache.prepare(this, 1, centre, 0, 0, 0, 0, i -> bounds, (x, z) -> 1,
+					(x, y, z) -> x == 2 && z == 1 && y == 65 ? DoorwayCache.VR_PAVING : DoorwayCache.OTHER);
+			assertEquals(centre >= 1.7, cache.apply(0, 1, (x, y, z, value) -> fail()));
+			assertEquals(centre >= 1.7 ? 65 : Integer.MIN_VALUE, cache.deckY(0));
+		}
+	}
+
+	@Test
+	void victorianEdgesAndAdjacentPavingRetainTheirDeckHeightButRespectScreens() {
+		for (byte type : new byte[]{DoorwayCache.VR_EDGE, DoorwayCache.VR_PAVING}) {
+			final DoorwayCache cache = new DoorwayCache();
+			final DoorwayCache.Bounds bounds = new DoorwayCache.Bounds(0.78, 3.07, 62, 67, 0, 3);
+			cache.prepare(this, 1, 0, 0, 0, 0, 0, i -> bounds, (x, z) -> 1,
+					(x, y, z) -> x == 2 && z == 1 && y == 65 ? type : DoorwayCache.OTHER);
+			assertTrue(cache.apply(0, 1, (x, y, z, value) -> fail()));
+			assertEquals(65, cache.deckY(0));
+			cache.prepare(this, 1, 0, 0, 0, 0, 0, i -> bounds, (x, z) -> 2,
+					(x, y, z) -> x == 2 && z == 1 && y == 65 ? type : y == 66 ? DoorwayCache.METRO_SCREEN : DoorwayCache.OTHER);
+			assertFalse(cache.apply(0, 1, (x, y, z, value) -> fail()));
+			assertTrue(cache.hasMetroScreen(0));
+		}
+	}
 
 	@Test
 	void aScreenAboveAnEdgeSuppressesTheOrdinaryOpenSignalUntilRemoved() {

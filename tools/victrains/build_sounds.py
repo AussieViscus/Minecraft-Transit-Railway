@@ -1,7 +1,8 @@
 """Build a VicTrains ZIP with five original, speed-responsive sound profiles.
 
 Requires NumPy, SoundFile and an ffmpeg executable with libvorbis.
-All running tables and audio are built from the parameters in traction/.
+Running tables and traction audio come from traction/. The finished cab
+horns and model changes since Overhead live in the versioned Balance folder.
 """
 
 import argparse
@@ -24,6 +25,7 @@ from traction.synthesis import RATE, rms
 
 BASE = PACKS / "MTR_VicTrains_RP-Overhead.zip"
 OUTPUT = PACKS / "MTR_VicTrains_RP-Balance.zip"
+BALANCE = OUTPUT.with_suffix("")
 SOURCE_SHA = "0e054b35a2b659b38a0d7dbe8a9d5e06e763fa0cc542147fe57dc7dd0332a965"
 PREFIX = "assets/mtr/"
 REGISTRY = PREFIX + "mtr_custom_resources.json"
@@ -36,6 +38,20 @@ FAMILIES = {
     "vline_vlocity_": "vlocity",
 }
 CUES = ("dooropn", "doorcls", "start", "stop", "apply")
+HORNS = {"low": 256, "high": 768}
+WALKWAYS = {PREFIX + "melbourne_comeng/interaction_" + car + ".bbmodel" for car in ("motor", "trailer")}
+# Preserve the cab seats and glazing added in ed6bb6da. Starting with the
+# archived Overhead pack alone would revert them on every sound rebuild.
+BALANCE_MODELS = WALKWAYS | {PREFIX + path for path in (
+    "melbourne_comeng/saloon_motor.obj",
+    "melbourne_hcmt/exterior_tc.obj",
+    "melbourne_hcmt/glass.png",
+    "melbourne_hcmt/saloon_tc.obj",
+    "melbourne_siemens/saloon_motor.obj",
+    "melbourne_xtrapolis/saloon_motor.obj",
+    "vline_vlocity/cab.obj",
+    "vline_vlocity/cab_reverse.obj",
+)}
 
 
 def samples(family, key):
@@ -74,6 +90,15 @@ def check_ogg(data, name, key, length=None):
         raise ValueError((name, "loop boundary", raw[0], raw[-1]))
 
 
+def audible_distance(family, key):
+    """Linear attenuation radius in blocks. Keep running noise and non-motor cues local."""
+    if key in CUES:
+        return 32
+    if key in ("track", "wind", "shoe"):
+        return 40
+    return 120 if family == "vlocity" else 80
+
+
 def cfg(family, bank):
     lines = ["BveTs Vehicle Sound 3.01:utf-8", "[MTR]", "MotorNoiseDataType = 5", "MotorVolumeMultiply = 1",
              f"MotorBlendTime = {FADE[family]}", "MotorOutputAtCoast = 0.32", "DoorCloseSoundLength = 1",
@@ -81,6 +106,8 @@ def cfg(family, bank):
     if family == "hcmt":
         lines.insert(-1, f"HcmtCruiseMotor = {[x.key for x in bank].index('hold')}")
     lines += [f"{i} = {layer.key}.wav" for i, layer in enumerate(bank)]
+    lines += ["[AudibleDistance]"]
+    lines += [f"{i} = {audible_distance(family, layer.key)}" for i, layer in enumerate(bank)]
     lines += ["[Brake]", "BcReleaseHigh = start.wav", "BcReleaseFull = stop.wav", "[Brake Handle]",
               "Apply = apply.wav", "[Door]", "Open = dooropn.wav", "Close = doorcls.wav"]
     return ("\n".join(lines) + "\n").encode()
@@ -100,10 +127,17 @@ def table(bank, state, volume):
 
 def assign(doc):
     counts = Counter()
+    # These sample offsets belong to the exact OGGs copied by add_horns.
+    masters = {car["id"]: car for car in json.loads((BALANCE / REGISTRY).read_bytes())["vehicles"]}
     for car in doc["vehicles"]:
         for prefix, family in FAMILIES.items():
             if car["id"].startswith(prefix):
                 car["bveSoundBaseResource"] = "victrains_" + family
+                if car["id"].endswith(("_cab_1", "_cab_2", "vlocity_front", "vlocity_rear")):
+                    for tone in HORNS:
+                        car[f"horn{tone.title()}SoundResource"] = f"mtr:victrains_{family}_horn_{tone}"
+                        loop = f"horn{tone.title()}Loop"
+                        car[loop] = masters[car["id"]][loop]
                 if "legacySpeedSoundBaseResource" in car:
                     car.update(legacySpeedSoundBaseResource="", legacyDoorSoundBaseResource="", legacySpeedSoundCount=1)
                 counts[family] += 1
@@ -111,6 +145,21 @@ def assign(doc):
     if counts != dict(xtrap100=3, comeng=3, siemens=3, hcmt=7, vlocity=3):
         raise ValueError(counts)
     return encode(doc)
+
+
+def add_horns(archive, events):
+    for family in FLEETS:
+        base = "victrains_" + family
+        for tone, distance in HORNS.items():
+            cue = "horn_" + tone
+            event = base + "_" + cue
+            path = f"{PREFIX}sounds/{base}/{cue}.ogg"
+            sound = (BALANCE / path).read_bytes()
+            check_ogg(sound, event, cue)
+            if event in events:
+                raise ValueError(f"Duplicate event {event}")
+            events[event] = {"sounds": [{"name": f"mtr:{base}/{cue}", "attenuation_distance": distance}]}
+            put(archive, path, sound)
 
 
 def sound_cache(cache, ffmpeg):
@@ -157,10 +206,12 @@ def build(source, target, ffmpeg, cache=None):
                 data = before.read(name)
                 if name == "pack.mcmeta":
                     meta = json.loads(data)
-                    meta["pack"]["description"] = "MTR 4 • Victorian Trains\nBalance • Melbourne electric train sounds"
+                    meta["pack"]["description"] = "MTR 4 • Victorian Trains\nBalance • Cab horns and traction sounds"
                     data = encode(meta)
                 elif name == REGISTRY:
                     data = assign(json.loads(data))
+                elif name in BALANCE_MODELS:
+                    data = (BALANCE / name).read_bytes()
                 put(after, name, data)
             for family in FLEETS:
                 bank = layers(family)
@@ -173,7 +224,7 @@ def build(source, target, ffmpeg, cache=None):
                 for key in [x.key for x in bank] + list(CUES):
                     name = base + "_" + key
                     assert name not in events
-                    radius = 32 if key in CUES or key == "idle" else 40
+                    radius = audible_distance(family, key)
                     events[name] = {"sounds": [{"name": f"mtr:{base}/{key}", "attenuation_distance": radius}]}
                     cached = cache / (name + ".ogg") if cache else None
                     if cached and cached.exists():
@@ -187,8 +238,9 @@ def build(source, target, ffmpeg, cache=None):
                             cached.write_bytes(sound)
                     put(after, folder + key + ".ogg", sound)
                 print(f"{base}: {len(bank)} layers + {len(CUES)} one-shots", flush=True)
+            add_horns(after, events)
             put(after, SOUNDS, encode(events))
-            put(after, PREFIX + "vehicle_preload.json", vehicle_preload(before))
+            put(after, PREFIX + "vehicle_preload.json", vehicle_preload(after))
             put(after, "junctions-build.json", encode({"base": SOURCE_SHA, "profiles": FAMILIES, "sampleRate": RATE}))
         path.replace(target)
     print(target, hashlib.sha256(target.read_bytes()).hexdigest())

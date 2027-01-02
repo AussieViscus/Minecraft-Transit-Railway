@@ -49,9 +49,17 @@ public final class DriverSeat {
 		return SEATS.get(carId);
 	}
 
+	public boolean inCab(double localZ) {
+		return localZ * facing >= partition;
+	}
+
+	public double hornPosition() {
+		return z + facing;
+	}
+
 	/** The floor is the Y origin. Rotate the eye and sightline back into the pitched, turning car. */
 	boolean hit(double playerX, double playerZ, double eyeHeight, Vector look, double yaw, double pitch) {
-		if (playerZ * facing < partition) {
+		if (!inCab(playerZ)) {
 			return false;
 		}
 		final Vector eye = new Vector(0, eyeHeight, 0).rotateX(-pitch).add(playerX - x, 0, playerZ - z).multiply(1, 1, facing);

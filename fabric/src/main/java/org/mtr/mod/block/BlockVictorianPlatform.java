@@ -9,8 +9,8 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/** The two halves reserve the actual volume of a platform. Only the coping
- * blocks are MTR door targets, so an island's infill cannot open doors. */
+/** The two halves reserve the actual volume of a platform. Edges are MTR
+ * platform targets. Paving can also serve directly beside a train doorway. */
 public class BlockVictorianPlatform extends BlockDirectionalDoubleBlockBase {
 
 	// Median of the five VicTrains doorway planes. Measured from the node,

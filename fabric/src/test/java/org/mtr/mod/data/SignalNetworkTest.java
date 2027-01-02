@@ -898,6 +898,11 @@ class SignalNetworkTest {
 		}
 
 		@Override
+		public double mtr$getSpeed() {
+			return speed;
+		}
+
+		@Override
 		public boolean mtr$checkSignal(int index, ObjectArrayList<Object2ObjectAVLTreeMap<Position, Object2ObjectAVLTreeMap<Position, VehiclePosition>>> positions, boolean reserve, boolean secondPass) {
 			assertFalse(reserve, "Signal inspection must never reserve rails");
 			gateReads++;

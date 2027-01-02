@@ -6,7 +6,7 @@ from uuid import NAMESPACE_URL, uuid5
 
 from hcmt.mesh import LIFT
 
-from . import cab, nose, saloon
+from . import cab, nose, saloon, seats
 from .body import door_group
 
 
@@ -60,9 +60,17 @@ def elements(car):
             continue
         z = car.length / 2
         floor(f"gangway {s}", -v.gangway / 2, v.gangway / 2, -z if s < 0 else z - 0.85, 0.85 - z if s < 0 else z)
+    rows = seats.layout(car) if v.c else []
     for i, z in enumerate(car.doors):
         half = v.door_width / 2
-        floor(f"vestibule {i}", -1.356, 1.356, z - half - 0.084, z + half + 0.084)
+        start, end = z - half - 0.084, z + half + 0.084
+        if v.c and not (car.cab and i == len(car.doors) - 1):
+            # The transverse Comeng seats face away from the doors. The clear
+            # bays run to the seat backs, well beyond the actual door leaves.
+            # The cab's folded seats have a separate, narrower accessible floor.
+            start = max(row.z for row in rows if row.z < z and row.dz < 0) + 0.10
+            end = min(row.z for row in rows if row.z > z and row.dz > 0) - 0.10
+        floor(f"vestibule {i}", -1.356, 1.356, start, end)
         for s in (-1, 1):
             floor(
                 f"platform {i} side {s}",

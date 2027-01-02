@@ -4,6 +4,12 @@
 
 Copy the [MTR_VicTrains_RP-Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into your instance's `resourcepacks` folder. Check that `pack.mcmeta` sits directly inside the copied folder. Select Balance in Minecraft and disable the previous VicTrains pack. This sound update works with the [Yard mod](YARD.md) and later builds.
 
+Use the [driving guide](DRIVING.md) for **H** and **U**, automatic horn timing, siding speed curves and platform alignment. Install the matching mod on the client and server for distant cab horns.
+
+### Audible distance
+
+The four Metro fleets have twice their previous traction range. VLocity has three times its previous range. Idle and powered motors fade to silence at **80 blocks** for Metro and **120 blocks** for VLocity. The low horn reaches **256 blocks** from the active cab and the high horn reaches **768 blocks**. [Edit individual motor slots in sound.cfg](DRIVING.md#set-individual-sound-distances) to change the ranges.
+
 ## Driving position
 
 Use the [matching mod build](../../CHANGELOG.md#building-the-mod) so the chair, click target and driver's view line up. The driver's chair sits 0.05 blocks higher and 0.08–0.12 blocks closer to the desk at both ends of the HCMT, Siemens Nexas, Comeng, X'Trapolis 100 and VLocity. The lower edge of the HCMT sunblind is 0.25 blocks higher.
@@ -18,7 +24,7 @@ Play the [main HCMT tone](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/ass
 
 - The HCMT retains the 952.5 Hz whine. Less pitch wobble, gentler saturation and quieter surrounding noise let the main tone come through. Lower motor and gear sounds now build earlier as power comes on. The fixed braking whine fades in below **12 km/h**. The same speed threshold applies to all three braking rates in **On board**.
 - Only the HCMT has the automatic motor pulses. Use the brush to turn on **CBTC Enabled** for the [track section](../../CHANGELOG.md#train-operation). At steady speed under ATO, two seconds of traction alternate with two seconds of coast. Leaving CBTC, taking manual control or changing speed or target cancels the pulses.
-- The HCMT idle, gear, wheel and airflow Ogg files and both coast tables match Clarity byte for byte. VLocity sounds and display configurations are unchanged.
+- Each fleet’s stationary idle matches the loudness of its powered motor mix at 55 km/h. The added idle gain fades out by 12 km/h. The VLocity idle includes both the auxiliary and unloaded diesel layers. The HCMT retains its existing power and brake curves to keep its low-speed whine clear.
 - The Siemens and X'Trapolis inverter tones have less pitch variation. The Comeng's DC motor has clearer shaft and brush sounds. The doors retain each fleet's warning pitch and cadence. The 56 revised files use 48 kHz mono Vorbis at quality 10.
 
 ## Checks and limits
@@ -43,6 +49,10 @@ At 50, 60, 70, 80 and 96 km/h the strongest measured ATO motor band rose by 4.7 
 Across the 56 revised sounds the median RMS difference between the decoded Ogg and its own source, divided by the source RMS, fell from 7.58% to 2.07%. This measures how closely each encoded file follows its source. It does not measure how closely a train matches real life.
 
 ## Rebuild
+
+To package the current folder directly, select its contents including `pack.mcmeta` and `assets` and ZIP them at the root of the archive. Run `python tools/victrains/test_driving.py` to check both Comeng floors, all cab assignments, the finished audio and the horn rebuild. This check needs NumPy and SoundFile. The finished Vorbis files in the Balance folder are the source for the ten horn events.
+
+When starting from Overhead, the builder also brings across the later Balance cab models, glazing and Comeng walkways. It sorts the preload list by the final texture sizes. To test archives outside `resourcepacksforgpt`, set `JUNCTIONS_BASE` to the Overhead ZIP and `JUNCTIONS_PACK` to the Balance ZIP before running `test_sounds.py`. The original Overhead ZIP is available in Git revision `632c5a24` at `resourcepacksforgpt/MTR_VicTrains_RP-Overhead.zip`.
 
 [Build the Overhead ZIP](README.md#resource-pack-sources) before rebuilding the audio. From the repository root with Python, NumPy, SoundFile and FFmpeg with libvorbis installed, run the following commands. The builder writes `resourcepacksforgpt/MTR_VicTrains_RP-Balance.zip` separately from the unpacked folder. The optional export checks the 60 regenerated WAV sources against the ZIP and requires a new output filename.
 

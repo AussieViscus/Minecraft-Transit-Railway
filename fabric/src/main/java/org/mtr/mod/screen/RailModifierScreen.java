@@ -11,12 +11,14 @@ import org.mtr.mapping.mapper.*;
 import org.mtr.mapping.tool.TextCase;
 import org.mtr.mod.Init;
 import org.mtr.mod.InitClient;
+import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.data.SignalPathNames;
 import org.mtr.mod.data.SignalPaths;
 import org.mtr.mod.generated.lang.TranslationProvider;
+import org.mtr.mod.packet.PacketHornRequired;
 import org.mtr.mod.packet.PacketSignalJunction;
 import org.mtr.mod.packet.PacketUpdateData;
 import org.mtr.mod.packet.PacketUpdateLastRailStyles;
@@ -43,6 +45,8 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 	private ButtonWidgetExtension buttonCopyJunction;
 	@Nullable
 	private ButtonWidgetExtension buttonSelectNode;
+	@Nullable private ButtonWidgetExtension buttonHorn;
+	private boolean hornRequired;
 	@Nullable
 	private ButtonWidgetExtension buttonManualLabels;
 	private MutableText approachText;
@@ -192,6 +196,10 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 			if (buttonSelectNode != null) {
 				IDrawing.setPositionAndWidth(buttonSelectNode, TEXT_PADDING + column + 1, y, column - 1);
 				addChild(new ClickableWidget(buttonSelectNode));
+				buttonHorn = new ButtonWidgetExtension(TEXT_PADDING, y - SQUARE_SIZE - 2, column - 1, SQUARE_SIZE, TextHelper.literal(""),
+						button -> InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketHornRequired(dimension, junction, !hornRequired)));
+				addChild(new ClickableWidget(buttonHorn));
+				updateHorn(true);
 			}
 		}
 		if (buttonApproachSpeeds != null) {
@@ -226,9 +234,21 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 		update(radius, false);
 	}
 
+	private void updateHorn(boolean init) {
+		if (buttonHorn == null || junction == null) return;
+		final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
+		if (world == null) return;
+		final boolean required = BlockNode.hornRequired(world.getBlockState(junction));
+		if (init || required != hornRequired) {
+			hornRequired = required;
+			buttonHorn.setMessage2(new Text(TextHelper.translatable(required ? "gui.mtr.horn_required_on" : "gui.mtr.horn_required_off").data));
+		}
+	}
+
 	@Override
 	public void tick2() {
 		super.tick2();
+		updateHorn(false);
 		textFieldRadius.tick2();
 		if (pendingCopy != 0 && ++copyTicks >= 160) junctionUpdated(pendingCopy, SignalPaths.MISSING, SignalPathNames.EMPTY, false);
 		if (pendingNode != 0 && ++nodeTicks >= 160) junctionUpdated(pendingNode, SignalPaths.MISSING, SignalPathNames.EMPTY, false);

@@ -6,6 +6,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.mtr.core.Main;
 import org.mtr.core.data.Position;
+import org.mtr.core.data.TrainHorns;
 import org.mtr.core.operation.DepotOperationByName;
 import org.mtr.core.operation.SetTime;
 import org.mtr.core.serializer.SerializedDataBase;
@@ -123,6 +124,8 @@ public final class Init implements Utilities {
 		REGISTRY.registerPacket(PacketUpdateTrainSensorConfig.class, PacketUpdateTrainSensorConfig::new);
 		REGISTRY.registerPacket(PacketUpdateVehiclesLifts.class, PacketUpdateVehiclesLifts::new);
 		REGISTRY.registerPacket(PacketUpdateVehicleRidingEntities.class, PacketUpdateVehicleRidingEntities::new);
+		REGISTRY.registerPacket(PacketTrainHorn.class, PacketTrainHorn::new);
+		REGISTRY.registerPacket(PacketHornRequired.class, PacketHornRequired::new);
 		REGISTRY.registerPacket(PacketUpdateSignalAppearance.class, PacketUpdateSignalAppearance::new);
 		REGISTRY.registerPacket(PacketUpdateSignalAppearance.CopyToBrush.class, PacketUpdateSignalAppearance.CopyToBrush::new);
 		REGISTRY.registerPacket(PacketOpenSignalScreen.class, PacketOpenSignalScreen::new);
@@ -211,7 +214,9 @@ public final class Init implements Utilities {
 			serverPort = defaultPort <= 0 ? -1 : findFreePort(defaultPort);
 			main = new Main(minecraftServer.getSavePath(WorldSavePath.getRootMapped()).resolve("mtr"), serverPort, Config.getServer().getUseThreadedSimulation(), Config.getServer().getUseThreadedFileLoading(), webserverSetup, WORLD_ID_LIST.toArray(new String[0]));
 			for (Simulator simulator : ((MainAccessor) main).mtr$getSimulators()) {
-				SIGNAL_NETWORKS.put(simulator.dimension, new SignalNetwork(simulator));
+				final SignalNetwork network = new SignalNetwork(simulator);
+				SIGNAL_NETWORKS.put(simulator.dimension, network);
+				TrainHorns.connect(simulator, network.horns);
 			}
 
 			serverTick = 0;
@@ -252,6 +257,7 @@ public final class Init implements Utilities {
 		REGISTRY.eventRegistry.registerServerStopping(minecraftServer -> {
 			SIGNAL_NETWORKS.clear();
 			if (main != null) {
+				for (Simulator simulator : ((MainAccessor) main).mtr$getSimulators()) TrainHorns.connect(simulator, null);
 				main.stop();
 			}
 			serverPort = 0;
@@ -291,6 +297,7 @@ public final class Init implements Utilities {
 				final String dimension = getWorldId(new World(serverWorld.data));
 				final SignalNetwork network = SIGNAL_NETWORKS.get(dimension);
 				if (network != null && serverTick % 2 == 0) network.cbtc.tick();
+				if (network != null) network.horns.flush(serverWorld);
 				main.processMessagesS2C(WORLD_ID_LIST.indexOf(dimension), queueObject -> MinecraftOperationProcessor.process(queueObject, serverWorld, dimension));
 			}
 		});

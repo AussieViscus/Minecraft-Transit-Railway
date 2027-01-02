@@ -33,21 +33,31 @@ public class BveVehicleSound extends VehicleSoundBase {
 		final VehicleLoopingSoundInstance[] soundLoopMotor = new VehicleLoopingSoundInstance[config.config.motor.length];
 		for (int i = 0; i < Math.min(config.config.motor.length, config.motorData.getSoundCount()); i++) {
 			if (config.config.motor[i] != null) {
-				soundLoopMotor[i] = new VehicleLoopingSoundInstance(config.config.motor[i]);
+				soundLoopMotor[i] = new VehicleLoopingSoundInstance(config.config.motor[i], config.config.motorDistance(i), config.config.getMaxAudibleDistance() > 0);
 			}
 		}
 		vehicleLoopingSoundHolder = new VehicleLoopingSoundHolder(
 				soundLoopMotor,
-				config.config.run[0] == null ? null : new VehicleLoopingSoundInstance(config.config.run[0]),
-				config.config.flange[0] == null ? null : new VehicleLoopingSoundInstance(config.config.flange[0]),
-				config.config.noise == null ? null : new VehicleLoopingSoundInstance(config.config.noise),
-				config.config.shoe == null ? null : new VehicleLoopingSoundInstance(config.config.shoe),
-				config.config.compressorLoop == null ? null : new VehicleLoopingSoundInstance(config.config.compressorLoop)
+				loop(config.config.run[0]),
+				loop(config.config.flange[0]),
+				loop(config.config.noise),
+				loop(config.config.shoe),
+				loop(config.config.compressorLoop)
 		);
+	}
+
+	@Nullable
+	private VehicleLoopingSoundInstance loop(@Nullable SoundEvent event) {
+		return event == null ? null : new VehicleLoopingSoundInstance(event, config.config.distance(event), config.config.getMaxAudibleDistance() > 0);
 	}
 
 	@Override
 	public void playMotorSound(BlockPos blockPos, float speed, float speedChange, float acceleration, boolean isOnRoute) {
+		playMotorSound(blockPos, speed, speedChange, acceleration, isOnRoute, null, null);
+	}
+
+	@Override
+	public void playMotorSound(BlockPos blockPos, float speed, float speedChange, float acceleration, boolean isOnRoute, @Nullable HcmtSpeedHold hold, @Nullable HornMix hornMix) {
 		final float secondsElapsed = MinecraftClient.getInstance().getLastFrameDuration() / 20;
 		final float speedKilometersPerHour = speed * 3600;
 		final float speedMetersPerSecond = speed * 1000;
@@ -109,9 +119,10 @@ public class BveVehicleSound extends VehicleSoundBase {
 		}
 
 		// Motor noise
-		for (int i = 0; i < config.motorData.getSoundCount(); i++) {
+		final double distanceSquared = config.config.getMaxAudibleDistance() == 0 ? 0 : VehicleLoopingSoundInstance.distanceSquared(blockPos);
+		for (int i = 0; i < Math.min(vehicleLoopingSoundHolder.soundLoopMotor.length, config.motorData.getSoundCount()); i++) {
 			if (vehicleLoopingSoundHolder.soundLoopMotor[i] != null) {
-				vehicleLoopingSoundHolder.soundLoopMotor[i].setData(config.motorData.getVolume(i, speedKilometersPerHour, motorCurrentOutput) * config.config.motorVolumeMultiply, config.motorData.getPitch(i, speedKilometersPerHour, motorCurrentOutput), blockPos);
+				vehicleLoopingSoundHolder.soundLoopMotor[i].setData(config.motorData.getVolume(i, speedKilometersPerHour, motorCurrentOutput) * config.config.motorVolumeMultiply, config.motorData.getPitch(i, speedKilometersPerHour, motorCurrentOutput), blockPos, distanceSquared, hornMix);
 			}
 		}
 
@@ -164,8 +175,13 @@ public class BveVehicleSound extends VehicleSoundBase {
 	}
 
 	@Override
+	protected boolean hasDoorRange(boolean open) {
+		return config.config.distance(open ? config.config.doorOpen : config.config.doorClose) > 0;
+	}
+
+	@Override
 	protected void playDoorSound(BlockPos blockPos, boolean isOpen) {
-		ScheduledSound.schedule(blockPos, isOpen ? config.config.doorOpen : config.config.doorClose, 2, 1);
+		config.config.schedule(blockPos, isOpen ? config.config.doorOpen : config.config.doorClose, 2);
 	}
 
 	@Override
@@ -178,8 +194,8 @@ public class BveVehicleSound extends VehicleSoundBase {
 		return config.config.doorCloseSoundLength;
 	}
 
-	private static void playSoundInWorld(@Nullable SoundEvent soundEvent, BlockPos blockPos) {
-		ScheduledSound.schedule(blockPos, soundEvent, 1, 1);
+	private void playSoundInWorld(@Nullable SoundEvent soundEvent, BlockPos blockPos) {
+		config.config.schedule(blockPos, soundEvent, 1);
 	}
 
 	private static int randomInt(int minInclusive, int maxExclusive) {

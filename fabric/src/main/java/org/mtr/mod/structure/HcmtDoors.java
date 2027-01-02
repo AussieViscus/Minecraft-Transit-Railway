@@ -22,8 +22,8 @@ public final class HcmtDoors {
 			"melbourne_hcmt_9301_trailer", "melbourne_hcmt_9701_trailer", "melbourne_hcmt_9801_trailer", REAR
 	));
 	private static final double CAB = 24.648, TRAILER = 22.18;
-	private static final double[] CAB_OFFSETS = {-101 / 16D, 17 / 16D, 134 / 16D};
-	private static final double TRAILER_OFFSET = 118 / 16D;
+	static final double[] CAB_OFFSETS = {-101 / 16D, 17 / 16D, 134 / 16D};
+	static final double TRAILER_OFFSET = 118 / 16D;
 	public static final int COUNT = 21;
 	public static final double LENGTH = CAB * 2 + TRAILER * 5;
 
@@ -50,10 +50,11 @@ public final class HcmtDoors {
 	}
 
 	/** The server has bogies and the door command, but no client models.
-	 * Recover the same three doorway centres per car in model coordinates.
+	 * Recover the doorway centres for each supported car in model coordinates.
 	 * This also handles a train running back with its other cab leading. */
 	public static void sample(Vehicle train, List<Opening> output) {
-		if (!stopped(train)) return;
+		final VicTrainDoors fleet = VicTrainDoors.stopped(train);
+		if (fleet == null) return;
 		final boolean release = train.vehicleExtraData.getDoorMultiplier() > 0;
 		for (final ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>> car : train.getVehicleCarsAndPositions()) {
 			if (car.right().size() != 2) continue;
@@ -65,9 +66,9 @@ public final class HcmtDoors {
 			final double dx = (last.x - first.x) / length, dz = (last.z - first.z) / length;
 			final double pivot = (car.left().getBogie1Position() + car.left().getBogie2Position()) / 2;
 			final String id = car.left().getVehicleId();
-			for (int i = 0; i < 3; i++) {
-				final double offset = (FRONT.equals(id) ? CAB_OFFSETS[i] : REAR.equals(id) ? -CAB_OFFSETS[i] : (i - 1) * TRAILER_OFFSET) - pivot;
-				output.add(new Opening(mid.x + dx * offset, mid.y, mid.z + dz * offset, dz, -dx, release));
+			for (double centre : fleet.centres(id)) {
+				final double offset = centre - pivot;
+				output.add(new Opening(mid.x + dx * offset, mid.y, mid.z + dz * offset, dz, -dx, release, fleet));
 			}
 		}
 	}
@@ -76,14 +77,16 @@ public final class HcmtDoors {
 	public static final class Opening {
 		public final double x, y, z, acrossX, acrossZ;
 		public final boolean release;
+		public final VicTrainDoors fleet;
 
-		private Opening(double x, double y, double z, double acrossX, double acrossZ, boolean release) {
+		private Opening(double x, double y, double z, double acrossX, double acrossZ, boolean release, VicTrainDoors fleet) {
 			this.x = x;
 			this.y = y;
 			this.z = z;
 			this.acrossX = acrossX;
 			this.acrossZ = acrossZ;
 			this.release = release;
+			this.fleet = fleet;
 		}
 	}
 

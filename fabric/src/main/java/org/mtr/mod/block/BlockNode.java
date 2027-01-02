@@ -27,6 +27,7 @@ public class BlockNode extends BlockWaterloggable implements DirectionHelper, Wa
 	public static final BooleanProperty IS_22_5 = BooleanProperty.of("is_22_5");
 	public static final BooleanProperty IS_45 = BooleanProperty.of("is_45");
 	public static final BooleanProperty IS_CONNECTED = BooleanProperty.of("is_connected");
+	public static final BooleanProperty HORN_REQUIRED = BooleanProperty.of("horn_required");
 
 	// Allows for ghost rails to use the correct HitResult
 	private static final double SHAPE_PADDING = 0.1;
@@ -34,6 +35,7 @@ public class BlockNode extends BlockWaterloggable implements DirectionHelper, Wa
 	public BlockNode(TransportMode transportMode) {
 		super(org.mtr.mod.Blocks.createDefaultBlockSettings(true).nonOpaque());
 		this.transportMode = transportMode;
+		setDefaultState2(getDefaultState2().with(new Property<>(HORN_REQUIRED.data), false));
 	}
 
 	@Nonnull
@@ -87,6 +89,12 @@ public class BlockNode extends BlockWaterloggable implements DirectionHelper, Wa
 		properties.add(IS_22_5);
 		properties.add(IS_45);
 		properties.add(IS_CONNECTED);
+		properties.add(HORN_REQUIRED);
+	}
+
+	public static boolean hornRequired(BlockState state) {
+		return state.getBlock().data instanceof BlockNode && ((BlockNode) state.getBlock().data).transportMode == TransportMode.TRAIN &&
+				IBlock.getStatePropertySafe(state, HORN_REQUIRED);
 	}
 
 	double getShapeY1() {

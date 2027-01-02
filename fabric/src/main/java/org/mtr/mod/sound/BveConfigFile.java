@@ -1,10 +1,12 @@
 package org.mtr.mod.sound;
 
 import org.apache.commons.lang3.StringUtils;
+import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.Identifier;
 import org.mtr.mapping.holder.SoundEvent;
 import org.mtr.mapping.mapper.SoundHelper;
 
+import javax.annotation.Nullable;
 import java.util.Locale;
 
 public class BveConfigFile {
@@ -13,6 +15,8 @@ public class BveConfigFile {
 	public final SoundEvent[] flange = new SoundEvent[1];
 	public final SoundEvent[] motor = new SoundEvent[40];
 	public final SoundEvent[] joint = new SoundEvent[1];
+	private final SoundDistances distances;
+	private final String audioBaseName;
 
 	public final SoundEvent air;
 	public final SoundEvent airZero;
@@ -52,7 +56,9 @@ public class BveConfigFile {
 	public final float doorCloseSoundLength;
 
 	public BveConfigFile(String textContent, BveVehicleSoundConfig config) {
+		audioBaseName = config.audioBaseName;
 		final String[] lines = textContent.split("[\\r\\n]+");
+		distances = SoundDistances.read(lines, motor.length);
 		String section = "";
 
 		SoundEvent air = null;
@@ -95,6 +101,7 @@ public class BveConfigFile {
 				}
 
 				final String key = tokens[0].trim().toLowerCase(Locale.ENGLISH).replaceAll("\\s", "");
+				if ("audibledistance".equals(section)) continue;
 				final String value = tokens[1].trim().toLowerCase(Locale.ENGLISH).replace("\\", "/").replaceAll("\\.wav|\\s|.+/", "");
 				if (StringUtils.isEmpty(value)) {
 					continue;
@@ -251,5 +258,23 @@ public class BveConfigFile {
 		this.motorBlendTime = motorBlendTime;
 		this.hcmtCruiseMotor = hcmtCruiseMotor;
 		this.doorCloseSoundLength = doorCloseSoundLength;
+	}
+
+	public int getMaxAudibleDistance() {
+		return distances.maximum();
+	}
+
+	int motorDistance(int index) {
+		return distances.motor(index, distance(motor[index]));
+	}
+
+	int distance(@Nullable SoundEvent event) {
+		if (event == null || distances.maximum() == 0) return 0;
+		final String id = event.getId().data.toString();
+		return id.startsWith(audioBaseName) ? distances.file(id.substring(audioBaseName.length())) : 0;
+	}
+
+	void schedule(BlockPos pos, @Nullable SoundEvent sound, float gain) {
+		ScheduledSound.schedule(pos, sound, gain, 1, distance(sound));
 	}
 }

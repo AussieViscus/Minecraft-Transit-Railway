@@ -22,7 +22,7 @@ public abstract class SavedRailScreenBase<T extends SavedRailBase<T, U>, U exten
 	protected final WidgetShorterSlider sliderDwellTimeMin;
 	protected final WidgetShorterSlider sliderDwellTimeSec;
 
-	private final TextFieldWidgetExtension textFieldSavedRailNumber;
+	protected final TextFieldWidgetExtension textFieldSavedRailNumber;
 
 	private final MutableText savedRailNumberText;
 

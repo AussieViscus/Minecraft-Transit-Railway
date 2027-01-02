@@ -32,7 +32,7 @@ Place the bottom of the edge at the **rail node's Y coordinate**, two block posi
 
 An outside mast and a full platform can compete for the same space. At a stop, use centre masts, move the outside supports to the ends, or leave an opening for their bases. For a single track, use offsets of three blocks for the masts and two for the platform. The **VR Overhead Wiring Tool** follows the track separately. Face along the direction of travel on its first click.
 
-**Suburban** edges use three orange, three yellow and six orange rows. **Regional** edges have two yellow rows followed by ten orange. Both edges participate in MTR's door checks. The asphalt infill does not trigger doors. Keep the usual MTR platform rail, station and route setup for passenger service. A straight, level stop gives the closest fit.
+**Suburban** edges use three orange, three yellow and six orange rows. **Regional** edges have two yellow rows followed by ten orange. The [five Balance fleets](DRIVING.md) can board and alight at all three edge styles, including Metro Tunnel. Asphalt and tunnel paving also work directly beside a doorway. Infill further back does not trigger doors. Keep the usual MTR platform rail, station and route setup for passenger service. A straight, level stop gives the closest fit.
 
 The platform surface is **1.42878 blocks above the node**. [The measurement script](platforms.py) reads the doorway planes in the Balance pack and counts each train family once.
 

@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 public final class VehicleResource extends VehicleResourceSchema {
 
 	public final Supplier<VehicleSoundBase> createVehicleSoundBase;
+	private int audibleDistance;
 	public final boolean shouldPreload;
 	@Nullable
 	private VehicleResourceCache preloaded;
@@ -270,7 +271,8 @@ public final class VehicleResource extends VehicleResourceSchema {
 	}
 
 	public VehicleCar toVehicleCar() {
-		return new VehicleCar(id, length, width, bogie1Position, bogie2Position, couplingPadding1, couplingPadding2);
+		return new VehicleCar(id, length, width, bogie1Position, bogie2Position, couplingPadding1, couplingPadding2,
+				(hornLowSoundResource.isEmpty() ? 0 : 1) | (hornHighSoundResource.isEmpty() ? 0 : 2));
 	}
 
 	public double getLength() {
@@ -315,6 +317,22 @@ public final class VehicleResource extends VehicleResourceSchema {
 		}
 	}
 
+	VehicleResource withHorns(String low, String high, String lowLoop, String highLoop) {
+		hornLowSoundResource = low;
+		hornHighSoundResource = high;
+		hornLowLoop = lowLoop;
+		hornHighLoop = highLoop;
+		return this;
+	}
+
+	public String getHornSound(boolean high) {
+		return high ? hornHighSoundResource : hornLowSoundResource;
+	}
+
+	public String getHornLoop(boolean high) {
+		return high ? hornHighLoop : hornLowLoop;
+	}
+
 	public VehicleResourceWrapper toVehicleResourceWrapper() {
 		final int carNumber = id.endsWith("trailer") ? 1 : id.endsWith("cab_2") ? 2 : 0;
 		final int totalCars = id.endsWith("cab_3") ? 1 : 3;
@@ -348,7 +366,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 				legacyConstantPlaybackSpeed,
 				legacyDoorSoundBaseResource,
 				legacyDoorCloseSoundTime
-		);
+		).withHorns(hornLowSoundResource, hornHighSoundResource, hornLowLoop, hornHighLoop);
 	}
 
 	public void writeMinecraftResource(ObjectArraySet<MinecraftModelResource> minecraftModelResources, ObjectArraySet<String> minecraftTextureResources) {
@@ -542,6 +560,10 @@ public final class VehicleResource extends VehicleResourceSchema {
 		});
 	}
 
+	public int getAudibleDistance() {
+		return audibleDistance;
+	}
+
 	private Supplier<VehicleSoundBase> createVehicleSoundBaseInitializer() {
 		if (bveSoundBaseResource.isEmpty()) {
 			final LegacyVehicleSound legacyVehicleSound = new LegacyVehicleSound(
@@ -550,11 +572,14 @@ public final class VehicleResource extends VehicleResourceSchema {
 					legacyUseAccelerationSoundsWhenCoasting,
 					legacyConstantPlaybackSpeed,
 					legacyDoorSoundBaseResource,
-					legacyDoorCloseSoundTime
+					legacyDoorCloseSoundTime,
+					resourceProvider
 			);
+			audibleDistance = legacyVehicleSound.getMaxAudibleDistance();
 			return () -> legacyVehicleSound;
 		} else {
 			final BveVehicleSoundConfig bveVehicleSoundConfig = new BveVehicleSoundConfig(bveSoundBaseResource);
+			audibleDistance = bveVehicleSoundConfig.config.getMaxAudibleDistance();
 			if (BlendedVehicleSound.supports(bveVehicleSoundConfig)) return () -> new BlendedVehicleSound(bveVehicleSoundConfig);
 			return () -> new BveVehicleSound(bveVehicleSoundConfig);
 		}
