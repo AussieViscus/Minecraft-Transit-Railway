@@ -1,0 +1,66 @@
+newmtl console
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd console.png
+
+newmtl decals
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd decals.png
+
+newmtl detail
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd detail.png
+
+newmtl glass
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd glass.png
+
+newmtl paint
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd paint.png
+
+newmtl saloon
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd saloon.png
+
+newmtl trim
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd trim.png
+
+newmtl vinyl
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd vinyl.png
+
+newmtl wrap_m
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd wrap_m.png
+
+newmtl wrap_mc
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd wrap_mc.png
+
+newmtl wrap_tp
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+map_Kd wrap_tp.png
+

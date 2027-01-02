@@ -386,7 +386,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	}
 
 	private void renderNormal(StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, int carNumber, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, int light, GraphicsHolder graphicsHolder, Vector3d offset) {
-		storedMatrixTransformations.transform(graphicsHolder, offset);
+		storedMatrixTransformations.forPart(condition).transform(graphicsHolder, offset);
 		if (isCabControl()) {
 			final int notch = vehicle != null && vehicle.getIsOnRoute() && carNumber == (vehicle.getReversed() ? vehicle.vehicleExtraData.immutableVehicleCars.size() - 1 : 0) ? vehicle.vehicleExtraData.getPowerLevel() : 0;
 			for (int i = 0; i < partDetailsList.size(); i++) {
@@ -505,7 +505,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		final boolean onRoute = vehicle.getIsOnRoute();
 		final boolean map = displayOptions.contains(DisplayOption.HCMT_TRIP.toString());
 		final boolean opposite = displayOptions.contains(DisplayOption.HCMT_OPPOSITE.toString());
-		final HcmtTrip trip = vehicle.persistentVehicleData.getHcmtTrip();
+		final HcmtTrip trip = metroStock == MetroDisplay.Stock.XTRAPOLIS_200 ? vehicle.persistentVehicleData.getXt2Trip() : vehicle.persistentVehicleData.getHcmtTrip();
 		final long elapsed = vehicle.persistentVehicleData.cabDisplayState.elapsedMillis(vehicle.vehicleExtraData, onRoute, now);
 		trip.update(vehicle.vehicleExtraData, onRoute, vehicle.vehicleExtraData.getDoorMultiplier() > 0 || vehicle.persistentVehicleData.getDoorValue() > 0,
 				vehicle.persistentVehicleData.vLineDisplayState.getStoppedPlatformId(),
@@ -733,6 +733,9 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	private String formatText(VehicleExtension vehicle) {
 		if (displayType == DisplayType.SPEED_KMH) {
 			return String.valueOf(Utilities.round(vehicle.getSpeed() * 3600, 1));
+		}
+		if (displayType == DisplayType.ACCELERATION_MPS2) {
+			return String.valueOf(Utilities.round(vehicle.getLongitudinalAcceleration(), 2));
 		}
 		final String thisStation = getOrDefault(vehicle.vehicleExtraData.getThisStationName(), vehicle.vehicleExtraData.getPreviousStationName());
 		final String nextStation = getOrDefault(vehicle.vehicleExtraData.getNextStationName(), vehicle.vehicleExtraData.getThisStationName(), vehicle.vehicleExtraData.getThisStationName());

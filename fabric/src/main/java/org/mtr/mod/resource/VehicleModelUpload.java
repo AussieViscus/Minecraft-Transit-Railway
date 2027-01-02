@@ -27,6 +27,10 @@ final class VehicleModelUpload {
 	private CompletableFuture<Void> preparation;
 	private static final PartCondition[] CONDITIONS = PartCondition.values();
 
+	boolean contains(PartCondition condition) {
+		return materials.containsKey(condition) || objects.containsKey(condition);
+	}
+
 	VehicleModelUpload(
 			Object2ObjectOpenHashMap<PartCondition, ObjectArrayList<OptimizedModelWrapper.MaterialGroupWrapper>> materials,
 			Object2ObjectOpenHashMap<PartCondition, ObjectArrayList<OptimizedModelWrapper.ObjModelWrapper>> objects,

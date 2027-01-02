@@ -54,14 +54,15 @@ final class SpeedCurveScreen extends MTRScreenBase implements IGui {
 	@Override
 	protected void init2() {
 		super.init2();
-		span = Math.min(396, width - 16);
+		span = Math.min(480, width - 16);
 		left = (width - span) / 2;
 		chartHeight = height >= 252 ? Math.min(88, height - 216) : 0;
 		top = Math.max(3, (height - 202 - chartHeight) / 2);
 		final TrainPreset[] presets = TrainPreset.values();
 		for (int i = 0; i < presets.length; i++) {
 			final TrainPreset preset = presets[i];
-			button(i * span / presets.length, 18, span / presets.length - 2, TextHelper.literal(preset.label),
+			final String label = span < 468 ? preset.label.replace("X'Trapolis ", "XT ") : preset.label;
+			button(i * span / presets.length, 18, span / presets.length - 2, TextHelper.literal(label),
 					() -> load(preset.acceleration, preset.braking, preset.curve()));
 		}
 		for (int i = 0; i < fields.length; i++) {

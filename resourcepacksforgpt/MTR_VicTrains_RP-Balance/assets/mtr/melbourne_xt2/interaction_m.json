@@ -1,0 +1,131 @@
+{
+  "parts": [
+    {
+      "names": [
+        "floors"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "FLOOR"
+    },
+    {
+      "names": [
+        "doorways"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DOORWAY"
+    },
+    {
+      "names": [
+        "side_pid"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "DESTINATION",
+      "displayColor": "FFB24C",
+      "displayColorCjk": "FFB24C",
+      "displayDefaultText": "Not In Service",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "METRO_XTRAPOLIS_200"
+      ]
+    },
+    {
+      "names": [
+        "ceiling_opposite"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "NEXT_STATION",
+      "displayColor": "F3F9FF",
+      "displayColorCjk": "F3F9FF",
+      "displayDefaultText": "Welcome to Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "HCMT_CEILING",
+        "HCMT_OPPOSITE",
+        "METRO_XTRAPOLIS_200"
+      ],
+      "displayXPadding": 0.12,
+      "displayYPadding": 0.05
+    },
+    {
+      "names": [
+        "strip_opposite"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "DESTINATION",
+      "displayColor": "F3F9FF",
+      "displayColorCjk": "F3F9FF",
+      "displayDefaultText": "Welcome to Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "ROUTE_TERMINUS",
+        "HCMT_TRIP",
+        "HCMT_OPPOSITE",
+        "METRO_XTRAPOLIS_200"
+      ],
+      "displayXPadding": 0.12,
+      "displayYPadding": 0.05
+    },
+    {
+      "names": [
+        "ceiling"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "NEXT_STATION",
+      "displayColor": "F3F9FF",
+      "displayColorCjk": "F3F9FF",
+      "displayDefaultText": "Welcome to Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "HCMT_CEILING",
+        "METRO_XTRAPOLIS_200"
+      ],
+      "displayXPadding": 0.12,
+      "displayYPadding": 0.05
+    },
+    {
+      "names": [
+        "strip"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "type": "DISPLAY",
+      "displayType": "DESTINATION",
+      "displayColor": "F3F9FF",
+      "displayColorCjk": "F3F9FF",
+      "displayDefaultText": "Welcome to Metro",
+      "displayOptions": [
+        "SINGLE_LINE",
+        "ROUTE_TERMINUS",
+        "HCMT_TRIP",
+        "METRO_XTRAPOLIS_200"
+      ],
+      "displayXPadding": 0.12,
+      "displayYPadding": 0.05
+    }
+  ],
+  "modelYOffset": 0,
+  "gangwayWidth": 1.18,
+  "gangwayHeight": 2.029,
+  "gangwayYOffset": 1.43428,
+  "gangwayZOffset": 0.307,
+  "gangwayInnerSideResource": "mtr:melbourne_xt2/gangway_side.png",
+  "gangwayInnerBottomResource": "mtr:melbourne_xt2/gangway_floor.png",
+  "gangwayInnerTopResource": "mtr:melbourne_xt2/gangway_ceiling.png"
+}

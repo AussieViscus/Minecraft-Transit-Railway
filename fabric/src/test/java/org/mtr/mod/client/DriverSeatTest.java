@@ -12,11 +12,12 @@ class DriverSeatTest {
 			{"mtr_custom_train_melbourne_siemens_front_cab_1", "mtr_custom_train_melbourne_siemens_back_cab_2"},
 			{"mtr_custom_train_melbourne_comeng_front_cab_1", "mtr_custom_train_melbourne_comeng_back_cab_2"},
 			{"mtr_custom_train_melbourne_xtrapolis_front_cab_1", "mtr_custom_train_melbourne_xtrapolis_back_cab_2"},
-			{"vline_vlocity_front", "vline_vlocity_rear"}
+			{"vline_vlocity_front", "vline_vlocity_rear"},
+			{"melbourne_xt2_8105_cab_1", "melbourne_xt2_8605_cab_2"}
 	};
 
 	@Test
-	void onlyTheTenDriverChairsAreActive() {
+	void onlyTheDrivingCarsHaveActiveChairs() {
 		for (String[] pair : CABS) {
 			final DriverSeat front = DriverSeat.forCar(pair[0]), rear = DriverSeat.forCar(pair[1]);
 			assertNotNull(front);
@@ -36,8 +37,8 @@ class DriverSeatTest {
 
 	@Test
 	void drivingEyesStartOverTheCushionAndStayInsideTheGlazingAtFullLean() {
-		final double[] cushion = {10.387, 10.454, 11.149, 11.372, 10.277};
-		final double[] furthestEye = {11.322, 11.629, 12.364, 12.112, 10.677};
+		final double[] cushion = {10.387, 10.454, 11.149, 11.372, 10.277, 10.195};
+		final double[] furthestEye = {11.322, 11.629, 12.364, 12.112, 10.677, 11.215};
 		for (int i = 0; i < CABS.length; i++) for (String id : CABS[i]) {
 			final DriverSeat seat = DriverSeat.forCar(id);
 			assertEquals(cushion[i], seat.z * seat.facing, 1E-6, id);

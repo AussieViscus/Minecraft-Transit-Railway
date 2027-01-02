@@ -11,14 +11,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/** Passenger information for the three Melbourne suburban train families. All offsets are LED
+/** Passenger information for Melbourne suburban train families. All offsets are LED
  * columns. A train shares one timebase, including when only a trailer is in rendering distance. */
 public final class MetroDisplay {
 
 	public enum Stock {
 		SIEMENS(DisplayOption.METRO_SIEMENS, 154, 9, 50, 4500),
 		COMENG(DisplayOption.METRO_COMENG, 120, 8, 40, 4000),
-		XTRAPOLIS(DisplayOption.METRO_XTRAPOLIS_100, 64, 6, 32, 3400);
+		XTRAPOLIS(DisplayOption.METRO_XTRAPOLIS_100, 64, 6, 32, 3400),
+		XTRAPOLIS_200(DisplayOption.METRO_XTRAPOLIS_200, 96, 6, 36, 4000);
 
 		public final DisplayOption option;
 		public final int columns;
@@ -170,7 +171,8 @@ public final class MetroDisplay {
 		if (journey.serviceChanged) {
 			final String main = label(destination);
 			final String extra = label(journey.lastVia);
-			primary = Page.sign(stock, true, main.isEmpty() ? "Metro" : main);
+			final String idle = stock == Stock.XTRAPOLIS_200 ? "Not In Service" : "Metro";
+			primary = Page.sign(stock, true, main.isEmpty() ? idle : main);
 			secondary = main.isEmpty() || extra.isEmpty() || main.equalsIgnoreCase(extra) ? null : Page.sign(stock, true, extra);
 		}
 		station = null;

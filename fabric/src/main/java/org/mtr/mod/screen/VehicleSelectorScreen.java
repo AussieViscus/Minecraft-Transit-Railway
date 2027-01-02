@@ -22,11 +22,13 @@ import org.mtr.mod.InitClient;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.data.XTrapolis200;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.packet.PacketUpdateData;
 import org.mtr.mod.resource.VehicleResource;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 public class VehicleSelectorScreen extends DashboardListSelectorScreen implements Icons {
@@ -44,10 +46,13 @@ public class VehicleSelectorScreen extends DashboardListSelectorScreen implement
 		super(onClose, getVehicleList(siding.getTransportMode()), getSelectedIds(siding), false, true, previousScreenExtension);
 		buttonDuplicateVehicleCars = new ButtonWidgetExtension(0, 0, 0, SQUARE_SIZE, TranslationProvider.GUI_MTR_DUPLICATE_VEHICLE_CARS.getMutableText(), button -> {
 			final ObjectArrayList<VehicleCar> existingCars = new ObjectArrayList<>(siding.getVehicleCars());
+			final boolean wholeFormation = XTrapolis200.isWholeFormation(existingCars);
 			while (true) {
 				final ObjectArrayList<VehicleCar> currentCars = new ObjectArrayList<>(siding.getVehicleCars());
 				final int currentCarCount = currentCars.size();
 				currentCars.addAll(existingCars);
+				// setVehicleCars truncates to fit. Avoid adding half a second unit when duplicating a full XT2.
+				if (wholeFormation && (currentCars.size() > siding.getTransportMode().maxLength || Siding.getTotalVehicleLength(currentCars) > siding.getRailLength())) break;
 				siding.setVehicleCars(currentCars);
 				if (siding.getVehicleCars().size() == currentCarCount) {
 					break;
@@ -177,19 +182,28 @@ public class VehicleSelectorScreen extends DashboardListSelectorScreen implement
 		}
 	}
 
-	private static class VehicleForList extends DashboardListItem {
+	private static final class VehicleForList extends DashboardListItem {
 
 		private boolean disabled;
 		private final VehicleResource vehicleResource;
+		private final String searchText;
 
 		public VehicleForList(long index, VehicleResource vehicleResource) {
 			super(index, vehicleResource.getName().getString(), vehicleResource.getColor());
 			this.vehicleResource = vehicleResource;
+			// Search the full fleet name as well as the short car labels.
+			final String aliases = XTrapolis200.CARS.contains(vehicleResource.getId()) ? "\nXT 2.0\nMelbourne X'Trapolis 2.0 (200)\nX'Trapolis 200" : "";
+			searchText = (super.getName(false) + aliases).toLowerCase(Locale.ENGLISH).replace("'", "").replace("â€™", "");
+		}
+
+		@Override
+		boolean matchesSearch(String lowerCaseQuery) {
+			return searchText.contains(lowerCaseQuery.replace("'", "").replace("â€™", ""));
 		}
 
 		@Override
 		public String getName(boolean formatted) {
-			return String.format("%s%s", disabled && formatted ? WARNING + " " : "", super.getName(formatted));
+			return (disabled && formatted ? WARNING + " " : "") + super.getName(formatted);
 		}
 
 		@Override

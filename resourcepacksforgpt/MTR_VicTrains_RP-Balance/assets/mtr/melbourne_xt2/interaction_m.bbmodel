@@ -1,0 +1,655 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "modded_entity",
+    "box_uv": true
+  },
+  "name": "xt2_m",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "aisle",
+      "uuid": "b26b1de8-8310-54f5-ad45-09a53a7d7c06",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -6.576,
+        22.94848,
+        -184.128
+      ],
+      "to": [
+        6.576,
+        22.94848,
+        184.128
+      ]
+    },
+    {
+      "name": "rear gangway",
+      "uuid": "c02703cb-de7b-5055-8f6f-b2cc07cc5623",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -9.44,
+        22.94848,
+        175.008
+      ],
+      "to": [
+        9.44,
+        22.94848,
+        188.96
+      ]
+    },
+    {
+      "name": "front gangway",
+      "uuid": "96dedca1-6d92-57a1-a031-cd2f05a84db7",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -9.44,
+        22.94848,
+        -188.96
+      ],
+      "to": [
+        9.44,
+        22.94848,
+        -175.008
+      ]
+    },
+    {
+      "name": "open bay 0",
+      "uuid": "0bd8a140-2124-568f-b702-a2e88acd0faf",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -12.912,
+        22.94848,
+        135.04
+      ],
+      "to": [
+        12.912,
+        22.94848,
+        184.128
+      ]
+    },
+    {
+      "name": "open bay 1",
+      "uuid": "9046b3cc-a967-5ee6-a98d-8b7538a90ae8",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -12.912,
+        22.94848,
+        -184.128
+      ],
+      "to": [
+        12.912,
+        22.94848,
+        -135.04
+      ]
+    },
+    {
+      "name": "vestibule 0",
+      "uuid": "c7537b41-d0ae-5133-a5a2-a9b07f225f33",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        22.94848,
+        105.712
+      ],
+      "to": [
+        21.696,
+        22.94848,
+        138.128
+      ]
+    },
+    {
+      "name": "platform 0 side -1",
+      "uuid": "dbc5c9b2-d4c3-5573-9a72-740a9fe7799f",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        22.94848,
+        107.52
+      ],
+      "to": [
+        31.0,
+        22.94848,
+        136.32
+      ]
+    },
+    {
+      "name": "platform 0 side 1",
+      "uuid": "691a2363-ddfc-5fb1-8336-92053c358b68",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        22.94848,
+        107.52
+      ],
+      "to": [
+        -21.0,
+        22.94848,
+        136.32
+      ]
+    },
+    {
+      "name": "vestibule 1",
+      "uuid": "284e3d1a-c8ae-545b-9f46-3101532e5c9d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        22.94848,
+        -16.208
+      ],
+      "to": [
+        21.696,
+        22.94848,
+        16.208
+      ]
+    },
+    {
+      "name": "platform 1 side -1",
+      "uuid": "93a74626-bb63-5e32-a27b-f3bec4b929f5",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        22.94848,
+        -14.4
+      ],
+      "to": [
+        31.0,
+        22.94848,
+        14.4
+      ]
+    },
+    {
+      "name": "platform 1 side 1",
+      "uuid": "d0334032-5702-5883-8bbf-de0d462966a5",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        22.94848,
+        -14.4
+      ],
+      "to": [
+        -21.0,
+        22.94848,
+        14.4
+      ]
+    },
+    {
+      "name": "vestibule 2",
+      "uuid": "9bc10150-154e-58f0-8341-83b219ed9bb0",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -21.696,
+        22.94848,
+        -138.128
+      ],
+      "to": [
+        21.696,
+        22.94848,
+        -105.712
+      ]
+    },
+    {
+      "name": "platform 2 side -1",
+      "uuid": "e752cfc0-c18d-5f20-9a35-b62b2f99a17d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        21.0,
+        22.94848,
+        -136.32
+      ],
+      "to": [
+        31.0,
+        22.94848,
+        -107.52
+      ]
+    },
+    {
+      "name": "platform 2 side 1",
+      "uuid": "bc4e2750-b4ba-5f8f-b9ab-8a9b66405e50",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -31.0,
+        22.94848,
+        -136.32
+      ],
+      "to": [
+        -21.0,
+        22.94848,
+        -107.52
+      ]
+    },
+    {
+      "name": "side destination -1",
+      "uuid": "579f3a43-de7e-569b-8fd5-60b43b9556d6",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        15.096,
+        56.86448,
+        -60.96
+      ],
+      "to": [
+        33.096,
+        59.86448,
+        -60.96
+      ],
+      "origin": [
+        24.096,
+        58.36448,
+        -60.96
+      ],
+      "rotation": [
+        0,
+        -90,
+        0
+      ]
+    },
+    {
+      "name": "side destination 1",
+      "uuid": "b66db456-3831-56b4-9894-d5f8207ed8b3",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -33.096,
+        56.86448,
+        -60.96
+      ],
+      "to": [
+        -15.096,
+        59.86448,
+        -60.96
+      ],
+      "origin": [
+        -24.096,
+        58.36448,
+        -60.96
+      ],
+      "rotation": [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "name": "ceiling_opposite 0",
+      "uuid": "e0532318-839f-5326-ac06-aec4479f6ff4",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -7.0,
+        55.70848,
+        125.52
+      ],
+      "to": [
+        7.0,
+        59.70848,
+        125.52
+      ],
+      "origin": [
+        0,
+        57.70848,
+        125.52
+      ],
+      "rotation": [
+        -16.4360592,
+        180,
+        0
+      ]
+    },
+    {
+      "name": "ceiling_opposite 1",
+      "uuid": "5506eb4a-aa80-5bab-858f-49c418b0d47d",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -7.0,
+        55.70848,
+        3.6
+      ],
+      "to": [
+        7.0,
+        59.70848,
+        3.6
+      ],
+      "origin": [
+        0,
+        57.70848,
+        3.6
+      ],
+      "rotation": [
+        -16.4360592,
+        180,
+        0
+      ]
+    },
+    {
+      "name": "ceiling_opposite 2",
+      "uuid": "88a49d20-e2dc-5411-ac36-633fe6ee1410",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -7.0,
+        55.70848,
+        -118.32
+      ],
+      "to": [
+        7.0,
+        59.70848,
+        -118.32
+      ],
+      "origin": [
+        0,
+        57.70848,
+        -118.32
+      ],
+      "rotation": [
+        -16.4360592,
+        180,
+        0
+      ]
+    },
+    {
+      "name": "strip_opposite 0",
+      "uuid": "ba242043-5daf-522f-91f9-84d1188d18e0",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        2.256,
+        55.53648,
+        60.96
+      ],
+      "to": [
+        30.256,
+        58.53648,
+        60.96
+      ],
+      "origin": [
+        16.256,
+        57.03648,
+        60.96
+      ],
+      "rotation": [
+        -43.0148572,
+        90,
+        0
+      ]
+    },
+    {
+      "name": "strip_opposite 1",
+      "uuid": "b0165b8e-e106-5d23-a611-7a08f365247c",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        2.256,
+        55.53648,
+        -60.96
+      ],
+      "to": [
+        30.256,
+        58.53648,
+        -60.96
+      ],
+      "origin": [
+        16.256,
+        57.03648,
+        -60.96
+      ],
+      "rotation": [
+        -43.0148572,
+        90,
+        0
+      ]
+    },
+    {
+      "name": "ceiling 0",
+      "uuid": "4a638357-a04d-572b-9b4f-065dabd52aa2",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -7.0,
+        55.70848,
+        118.32
+      ],
+      "to": [
+        7.0,
+        59.70848,
+        118.32
+      ],
+      "origin": [
+        0,
+        57.70848,
+        118.32
+      ],
+      "rotation": [
+        -16.4360592,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ceiling 1",
+      "uuid": "d7fa3194-d1f1-59ac-9a1d-a2f3bd856f62",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -7.0,
+        55.70848,
+        -3.6
+      ],
+      "to": [
+        7.0,
+        59.70848,
+        -3.6
+      ],
+      "origin": [
+        0,
+        57.70848,
+        -3.6
+      ],
+      "rotation": [
+        -16.4360592,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "ceiling 2",
+      "uuid": "43f1a32d-be17-5fa1-aaa6-48a3d3833a0c",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -7.0,
+        55.70848,
+        -125.52
+      ],
+      "to": [
+        7.0,
+        59.70848,
+        -125.52
+      ],
+      "origin": [
+        0,
+        57.70848,
+        -125.52
+      ],
+      "rotation": [
+        -16.4360592,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "strip 0",
+      "uuid": "97593bdf-c168-5182-ac0d-ab4ca5510418",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -30.256,
+        55.53648,
+        60.96
+      ],
+      "to": [
+        -2.256,
+        58.53648,
+        60.96
+      ],
+      "origin": [
+        -16.256,
+        57.03648,
+        60.96
+      ],
+      "rotation": [
+        -43.0148572,
+        -90,
+        0
+      ]
+    },
+    {
+      "name": "strip 1",
+      "uuid": "cefc8ab0-b70c-533b-9dcf-58026481a4f4",
+      "type": "cube",
+      "box_uv": true,
+      "from": [
+        -30.256,
+        55.53648,
+        -60.96
+      ],
+      "to": [
+        -2.256,
+        58.53648,
+        -60.96
+      ],
+      "origin": [
+        -16.256,
+        57.03648,
+        -60.96
+      ],
+      "rotation": [
+        -43.0148572,
+        -90,
+        0
+      ]
+    }
+  ],
+  "outliner": [
+    {
+      "name": "floors",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "98639f56-eeba-5457-931c-74822fa5a88f",
+      "children": [
+        "b26b1de8-8310-54f5-ad45-09a53a7d7c06",
+        "c02703cb-de7b-5055-8f6f-b2cc07cc5623",
+        "96dedca1-6d92-57a1-a031-cd2f05a84db7",
+        "0bd8a140-2124-568f-b702-a2e88acd0faf",
+        "9046b3cc-a967-5ee6-a98d-8b7538a90ae8",
+        "c7537b41-d0ae-5133-a5a2-a9b07f225f33",
+        "284e3d1a-c8ae-545b-9f46-3101532e5c9d",
+        "9bc10150-154e-58f0-8341-83b219ed9bb0"
+      ]
+    },
+    {
+      "name": "doorways",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "c0a55e8e-4bf9-5683-8bb6-b455e71cc0a7",
+      "children": [
+        "dbc5c9b2-d4c3-5573-9a72-740a9fe7799f",
+        "691a2363-ddfc-5fb1-8336-92053c358b68",
+        "93a74626-bb63-5e32-a27b-f3bec4b929f5",
+        "d0334032-5702-5883-8bbf-de0d462966a5",
+        "e752cfc0-c18d-5f20-9a35-b62b2f99a17d",
+        "bc4e2750-b4ba-5f8f-b9ab-8a9b66405e50"
+      ]
+    },
+    {
+      "name": "side_pid",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "1b523a2a-3927-5b7c-b8a2-b440e89b11aa",
+      "children": [
+        "579f3a43-de7e-569b-8fd5-60b43b9556d6",
+        "b66db456-3831-56b4-9894-d5f8207ed8b3"
+      ]
+    },
+    {
+      "name": "ceiling_opposite",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "cc1622ac-2caf-592b-9bea-4f810db7d917",
+      "children": [
+        "e0532318-839f-5326-ac06-aec4479f6ff4",
+        "5506eb4a-aa80-5bab-858f-49c418b0d47d",
+        "88a49d20-e2dc-5411-ac36-633fe6ee1410"
+      ]
+    },
+    {
+      "name": "strip_opposite",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "6e8471d3-3fcb-5a80-be13-eb1ce7a555c4",
+      "children": [
+        "ba242043-5daf-522f-91f9-84d1188d18e0",
+        "b0165b8e-e106-5d23-a611-7a08f365247c"
+      ]
+    },
+    {
+      "name": "ceiling",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "b0865ffe-8e54-5066-a71d-17593ce50d3c",
+      "children": [
+        "4a638357-a04d-572b-9b4f-065dabd52aa2",
+        "d7fa3194-d1f1-59ac-9a1d-a2f3bd856f62",
+        "43f1a32d-be17-5fa1-aaa6-48a3d3833a0c"
+      ]
+    },
+    {
+      "name": "strip",
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "uuid": "89a33dc5-92e3-5f27-9a06-aba33f72da7d",
+      "children": [
+        "97593bdf-c168-5182-ac0d-ab4ca5510418",
+        "cefc8ab0-b70c-533b-9dcf-58026481a4f4"
+      ]
+    }
+  ]
+}

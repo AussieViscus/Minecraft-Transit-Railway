@@ -1,0 +1,35 @@
+{
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "needle"
+      ],
+      "positionDefinitions": [
+        "needle"
+      ],
+      "cabControl": "SPEEDOMETER_160",
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "emergency_button"
+      ],
+      "positionDefinitions": [
+        "emergency_button"
+      ],
+      "cabControl": "XT2_EMERGENCY_BUTTON",
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "power_brake_lever"
+      ],
+      "positionDefinitions": [
+        "power_brake_lever"
+      ],
+      "cabControl": "POWER_BRAKE_LEVER_REVERSED",
+      "renderStage": "INTERIOR"
+    }
+  ]
+}

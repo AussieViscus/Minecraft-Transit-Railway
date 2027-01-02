@@ -38,7 +38,7 @@ class BalanceDrivingTest(unittest.TestCase):
                     # needs 30 cm of clearance beyond their centre.
                     self.assertGreater(max(door - start, end - door), 1.8)
 
-    def test_only_the_ten_driving_cabs_reference_the_finished_horns(self):
+    def test_only_the_twelve_driving_cabs_reference_the_finished_horns(self):
         registry = json.loads((build.BALANCE / build.REGISTRY).read_bytes())
         events = json.loads((build.BALANCE / build.SOUNDS).read_bytes())
         fields = ["hornLowSoundResource", "hornHighSoundResource"]
@@ -55,10 +55,10 @@ class BalanceDrivingTest(unittest.TestCase):
                     del car[f"horn{tone.title()}Loop"]
             else:
                 self.assertTrue(all(field not in car for field in fields + ["hornLowLoop", "hornHighLoop"]), name)
-        self.assertEqual(len(equipped), 10)
+        self.assertEqual(len(equipped), 12)
         self.assertEqual(json.loads(build.assign(registry)), json.loads((build.BALANCE / build.REGISTRY).read_bytes()))
 
-    def test_all_ten_horns_are_distinct_clean_mono_blasts_and_rebuild_exactly(self):
+    def test_all_twelve_horns_are_distinct_clean_mono_blasts_and_rebuild_exactly(self):
         events = json.loads((build.BALANCE / build.SOUNDS).read_bytes())
         cars = json.loads((build.BALANCE / build.REGISTRY).read_bytes())["vehicles"]
         rebuilt, samples = {}, set()
@@ -101,7 +101,7 @@ class BalanceDrivingTest(unittest.TestCase):
                 self.assertTrue(0.10 < build.rms(pcm[:blast]) < 0.20, key)
                 self.assertLess(np.max(abs(pcm[-480:])), 0.002, key)
                 samples.add(pcm.tobytes())
-        self.assertEqual(len(samples), 10)
+        self.assertEqual(len(samples), 12)
 
 
 if __name__ == "__main__":

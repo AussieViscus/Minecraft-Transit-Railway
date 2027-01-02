@@ -29,7 +29,7 @@ public enum DisplayOption {
 	}),
 	ROUTE_TERMINUS(null), ALTERNATE_ROUTE_TEXT(null),
 	METRO_SIEMENS(null), METRO_COMENG(null), METRO_XTRAPOLIS_100(null),
-	HCMT_TRIP(null), HCMT_CEILING(null), HCMT_OPPOSITE(null);
+	HCMT_TRIP(null), HCMT_CEILING(null), HCMT_OPPOSITE(null), METRO_XTRAPOLIS_200(null);
 
 	@Nullable
 	private final Function<String, String> format;

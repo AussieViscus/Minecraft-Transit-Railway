@@ -3,7 +3,6 @@
 import json
 import re
 import unittest
-from statistics import median
 
 from PIL import Image
 
@@ -27,11 +26,13 @@ class InfrastructureTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.heights = platforms.measure()
-        cls.height = median(cls.heights.values())
+        cls.height = platforms.deck_height(cls.heights)
 
     def test_each_fleet_has_one_vote_at_the_train_node(self):
-        self.assertEqual(set(self.heights), {"xtrapolis", "siemens", "comeng", "vlocity", "hcmt"})
+        self.assertEqual(set(self.heights), {"xtrapolis", "xt2", "siemens", "comeng", "vlocity", "hcmt"})
         self.assertAlmostEqual(self.heights["hcmt"], self.height)
+        self.assertAlmostEqual(self.heights["xt2"] - self.height, 0.0055)
+        self.assertEqual(self.height, platforms.deck_height({k: v for k, v in self.heights.items() if k != "xt2"}))
         source = (platforms.MAIN / "java/org/mtr/mod/block/BlockVictorianPlatform.java").read_text(encoding="utf-8")
         self.assertAlmostEqual(float(re.search(r"double HEIGHT = ([0-9.]+)", source)[1]), self.height)
 

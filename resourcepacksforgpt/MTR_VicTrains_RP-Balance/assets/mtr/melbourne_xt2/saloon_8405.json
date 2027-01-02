@@ -1,0 +1,39 @@
+{
+  "gangwayWidth": 2.301,
+  "gangwayHeight": 0.197,
+  "gangwayYOffset": 3.58278,
+  "gangwayZOffset": 0.308,
+  "gangwayOuterTopResource": "mtr:melbourne_xt2/gangway_hood.png",
+  "gangwayOuterSideResource": "mtr:melbourne_xt2/gangway_hood.png",
+  "modelYOffset": 0,
+  "parts": [
+    {
+      "names": [
+        "saloon",
+        "carriage_8405"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "INTERIOR"
+    },
+    {
+      "names": [
+        "shell"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "EXTERIOR"
+    },
+    {
+      "names": [
+        "illuminated"
+      ],
+      "positionDefinitions": [
+        "pose"
+      ],
+      "renderStage": "LIGHT"
+    }
+  ]
+}

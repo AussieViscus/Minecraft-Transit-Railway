@@ -8,6 +8,7 @@ import org.mtr.core.data.VehicleCar;
 import org.mtr.core.tool.Angle;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.Direction;
+import org.mtr.mod.data.XTrapolis200;
 import org.mtr.mod.structure.PlatformPlan.Failure;
 import org.mtr.mod.structure.PlatformSettings.Finish;
 import org.mtr.mod.structure.PlatformSettings.Screens;
@@ -172,6 +173,32 @@ class PlatformPlanTest {
 	}
 
 	@Test
+	void xt2FollowsBothStoppingEndsAndIncludesTheSecondUnitOnLongDecks() {
+		for (Screens mode : new Screens[]{Screens.XT2_RIGHT, Screens.XT2_LEFT}) {
+			for (int length : new int[]{145, 162, 288, 289, 305}) {
+				final PlatformSettings settings = new PlatformSettings(false, Finish.METRO_TUNNEL, mode);
+				final PlatformPlan plan = new PlatformPlan(pos(2, 0), pos(8, length - 1), settings, Arrays.asList(
+						rail(pos(0, length - 1), pos(0, 0)), rail(pos(10, 0), pos(10, length - 1))));
+				assertNull(plan.failure);
+				final int count = length >= 289 ? 36 : 18;
+				assertEquals(count * 2, plan.doorCount());
+				for (Direction facing : new Direction[]{Direction.WEST, Direction.EAST}) {
+					final int right = facing == Direction.WEST ? -1 : 1;
+					final int travel = mode == Screens.XT2_RIGHT ? right : -right;
+					final int stop = travel > 0 ? length - 1 : 0;
+					for (int i = 0; i < count; i++) {
+						final double centre = stop - travel * XTrapolis200.doorDistance(i);
+						final int column = (int) Math.round(centre);
+						final Integer shift = plan.doorShift(facing, facing == Direction.WEST ? 2 : 8, column);
+						assertNotNull(shift);
+						assertEquals(centre, column + right * shift / 16D, 1D / 32);
+					}
+				}
+			}
+		}
+	}
+
+	@Test
 	void settingsRoundTripAndInvalidPacketsAreRejected() {
 		for (Finish finish : Finish.values()) for (Screens screens : Screens.values()) for (boolean single : new boolean[]{true, false}) {
 			final PlatformSettings value = PlatformSettings.decode(new PlatformSettings(single, finish, screens).encode());
@@ -180,6 +207,10 @@ class PlatformPlanTest {
 			assertEquals(screens, value.screens);
 			assertEquals(single, value.singleSided);
 		}
-		for (int value : new int[]{-1, 6, 7, 24, 32, Integer.MAX_VALUE}) assertNull(PlatformSettings.decode(value));
+		assertEquals(Screens.RIGHT, PlatformSettings.decode(8).screens);
+		assertEquals(Screens.LEFT, PlatformSettings.decode(16).screens);
+		assertEquals(Screens.XT2_RIGHT, PlatformSettings.decode(24).screens);
+		assertEquals(Screens.XT2_LEFT, PlatformSettings.decode(32).screens);
+		for (int value : new int[]{-1, 6, 7, 30, 38, 40, Integer.MAX_VALUE}) assertNull(PlatformSettings.decode(value));
 	}
 }

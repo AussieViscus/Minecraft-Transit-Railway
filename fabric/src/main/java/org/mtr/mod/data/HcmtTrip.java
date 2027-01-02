@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** HCMT longitudinal trip maps and transverse passenger displays share one service.
+/** HCMT and X'Trapolis 2.0 longitudinal maps and transverse displays share one service.
  * The two sides of the saloon read in opposite directions. The letters never flip. */
 public final class HcmtTrip {
 
@@ -19,6 +19,7 @@ public final class HcmtTrip {
 	private static final double PREPARE_DISTANCE = 40;
 	private static final Pattern EXPRESS = Pattern.compile("\\bexpress\\b", Pattern.CASE_INSENSITIVE);
 	private final MetroJourney journey = new MetroJourney();
+	private final boolean routeColour;
 	private final Page[] pages = new Page[7];
 	private final Page[] expressPages = new Page[3];
 	private List<String> names = Collections.emptyList();
@@ -31,6 +32,14 @@ public final class HcmtTrip {
 	private boolean continues;
 
 	public enum Layout { MAP, STATION, SERVICE }
+
+	public HcmtTrip() {
+		this(false);
+	}
+
+	public HcmtTrip(boolean routeColour) {
+		this.routeColour = routeColour;
+	}
 
 	/** All input to the texture worker is immutable. No live world references or
 	 * animation times enter the texture cache. */
@@ -45,6 +54,7 @@ public final class HcmtTrip {
 		public final boolean rightToLeft;
 		public final boolean stopped;
 		public final int doors;
+		public final int colour;
 		public final String key;
 
 		private Page(HcmtTrip trip, Layout layout, boolean rightToLeft, int doors, String passing) {
@@ -58,8 +68,12 @@ public final class HcmtTrip {
 			active = trip.active;
 			continues = trip.continues;
 			stopped = trip.journey.lastAtStation;
+			// HCMT uses a fixed cyan band. On the 200 the band follows the
+			// service. Default to the yellow seen on Craigieburn services.
+			final int route = trip.journey.lastColor & 0xFFFFFF;
+			colour = !trip.routeColour ? 0x70D8FF : route == 0 ? 0xFFCF39 : route;
 			final StringBuilder id = new StringBuilder("hcmt/").append(layout).append('/').append(rightToLeft).append('/').append(doors)
-					.append('/').append(stopped).append('/').append(active).append('/').append(continues);
+					.append('/').append(stopped).append('/').append(active).append('/').append(continues).append('/').append(colour);
 			append(id, destination);
 			append(id, secondary);
 			append(id, passing);

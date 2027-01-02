@@ -1483,6 +1483,424 @@
       "hornLowLoop": "11723:14323",
       "hornHighSoundResource": "mtr:victrains_vlocity_horn_high",
       "hornHighLoop": "36398:39526"
+    },
+    {
+      "id": "melbourne_xt2_8105_cab_1",
+      "name": "XT2 8105 · 1/6 Front cab",
+      "color": "209DDF",
+      "transportMode": "TRAIN",
+      "length": 24.935,
+      "width": 2.998,
+      "bogie1Position": -7.545,
+      "bogie2Position": 8.855,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Melbourne X'Trapolis 2.0 (200) · Set 05 | MC 8105 · 58 seats | 8105 8205 8305 8405 8505 8605",
+      "wikipediaArticle": "X%27Trapolis_2.0",
+      "tags": [
+        "family:melbourne_xt2",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_1"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/interaction_mc.bbmodel",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/interaction_mc.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/body_mc.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/body_8105.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/saloon_mc.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/saloon_8105.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/controls.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": false,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xt2",
+      "hornLowSoundResource": "mtr:victrains_xt2_horn_low",
+      "hornLowLoop": "11189:14304",
+      "hornHighSoundResource": "mtr:victrains_xt2_horn_high",
+      "hornHighLoop": "35064:38304"
+    },
+    {
+      "id": "melbourne_xt2_8205_trailer",
+      "name": "XT2 8205 · 2/6 Pantograph",
+      "color": "209DDF",
+      "transportMode": "TRAIN",
+      "length": 23.62,
+      "width": 2.998,
+      "bogie1Position": -8.2,
+      "bogie2Position": 8.2,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Melbourne X'Trapolis 2.0 (200) · Set 05 | TP 8205 · 74 seats | 8105 8205 8305 8405 8505 8605",
+      "wikipediaArticle": "X%27Trapolis_2.0",
+      "tags": [
+        "family:melbourne_xt2",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/interaction_tp.bbmodel",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/interaction_tp.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/body_tp.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/body_8205.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/saloon_tp.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/saloon_8205.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xt2_tp"
+    },
+    {
+      "id": "melbourne_xt2_8305_trailer",
+      "name": "XT2 8305 · 3/6 Motor 1",
+      "color": "209DDF",
+      "transportMode": "TRAIN",
+      "length": 23.62,
+      "width": 2.998,
+      "bogie1Position": -8.2,
+      "bogie2Position": 8.2,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Melbourne X'Trapolis 2.0 (200) · Set 05 | M 8305 · 76 seats | 8105 8205 8305 8405 8505 8605",
+      "wikipediaArticle": "X%27Trapolis_2.0",
+      "tags": [
+        "family:melbourne_xt2",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/interaction_m.bbmodel",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/interaction_m.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/body_m.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/body_8305.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/saloon_m.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/saloon_8305.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/forward.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xt2"
+    },
+    {
+      "id": "melbourne_xt2_8405_trailer",
+      "name": "XT2 8405 · 4/6 Motor 2",
+      "color": "209DDF",
+      "transportMode": "TRAIN",
+      "length": 23.62,
+      "width": 2.998,
+      "bogie1Position": -8.2,
+      "bogie2Position": 8.2,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Melbourne X'Trapolis 2.0 (200) · Set 05 | M 8405 · 76 seats | 8105 8205 8305 8405 8505 8605",
+      "wikipediaArticle": "X%27Trapolis_2.0",
+      "tags": [
+        "family:melbourne_xt2",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/interaction_m.bbmodel",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/interaction_m.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/body_m.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/body_8405.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/saloon_m.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/saloon_8405.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xt2"
+    },
+    {
+      "id": "melbourne_xt2_8505_trailer",
+      "name": "XT2 8505 · 5/6 Pantograph",
+      "color": "209DDF",
+      "transportMode": "TRAIN",
+      "length": 23.62,
+      "width": 2.998,
+      "bogie1Position": -8.2,
+      "bogie2Position": 8.2,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Melbourne X'Trapolis 2.0 (200) · Set 05 | TP 8505 · 74 seats | 8105 8205 8305 8405 8505 8605",
+      "wikipediaArticle": "X%27Trapolis_2.0",
+      "tags": [
+        "family:melbourne_xt2",
+        "iso_3166:AU",
+        "doors:3",
+        "type:trailer"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/interaction_tp.bbmodel",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/interaction_tp.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/body_tp.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/body_8505.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/saloon_tp.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/saloon_8505.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_trailer.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": true,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xt2_tp"
+    },
+    {
+      "id": "melbourne_xt2_8605_cab_2",
+      "name": "XT2 8605 · 6/6 Rear cab",
+      "color": "209DDF",
+      "transportMode": "TRAIN",
+      "length": 24.935,
+      "width": 2.998,
+      "bogie1Position": -8.855,
+      "bogie2Position": 7.545,
+      "couplingPadding1": 0,
+      "couplingPadding2": 0,
+      "description": "Melbourne X'Trapolis 2.0 (200) · Set 05 | MC 8605 · 58 seats | 8105 8205 8305 8405 8505 8605",
+      "wikipediaArticle": "X%27Trapolis_2.0",
+      "tags": [
+        "family:melbourne_xt2",
+        "iso_3166:AU",
+        "doors:3",
+        "type:cab_2"
+      ],
+      "models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/interaction_mc.bbmodel",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/interaction_mc.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": false
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/body_mc.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/body_8605.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/saloon_mc.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/saloon_8605.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        },
+        {
+          "modelResource": "mtr:melbourne_xt2/controls.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/controls.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie1Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "bogie2Models": [
+        {
+          "modelResource": "mtr:melbourne_xt2/bogie_motor.obj",
+          "textureResource": "mtr:melbourne_xt2/detail.png",
+          "modelPropertiesResource": "mtr:melbourne_xt2/bogie.json",
+          "positionDefinitionsResource": "mtr:melbourne_xt2/reverse.json",
+          "flipTextureV": true
+        }
+      ],
+      "hasGangway1": true,
+      "hasGangway2": false,
+      "hasBarrier1": false,
+      "hasBarrier2": false,
+      "bveSoundBaseResource": "victrains_xt2",
+      "hornLowSoundResource": "mtr:victrains_xt2_horn_low",
+      "hornLowLoop": "11189:14304",
+      "hornHighSoundResource": "mtr:victrains_xt2_horn_high",
+      "hornHighLoop": "35064:38304"
     }
   ],
   "signs": [],

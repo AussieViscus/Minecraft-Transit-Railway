@@ -19,6 +19,13 @@
 				<mat-option value="ON_ROUTE_BACKWARDS">On Route, Moving Backwards</mat-option>
 				<mat-option value="DOORS_CLOSED">Doors Closed</mat-option>
 				<mat-option value="DOORS_OPENED">Doors Opened</mat-option>
+				<mat-option value="OUTER_CAR">First or Last Car</mat-option>
+				<mat-option value="LEADING_CAB">Leading Cab</mat-option>
+				<mat-option value="TRAILING_CAB">Trailing Cab</mat-option>
+				<mat-option value="FREE_END_1">End 1 Free</mat-option>
+				<mat-option value="FREE_END_2">End 2 Free</mat-option>
+				<mat-option value="COUPLED_END_1">End 1 Coupled (Articulated)</mat-option>
+				<mat-option value="COUPLED_END_2">End 2 Coupled (Articulated)</mat-option>
 				<mat-option value="CHRISTMAS_LIGHT_RED">Christmas Lights (Red)</mat-option>
 				<mat-option value="CHRISTMAS_LIGHT_YELLOW">Christmas Lights (Yellow)</mat-option>
 				<mat-option value="CHRISTMAS_LIGHT_GREEN">Christmas Lights (Green)</mat-option>
@@ -52,6 +59,10 @@
 					<mat-option value="POWER_BRAKE_LEVER">Power and Brake Lever</mat-option>
 					<mat-option value="POWER_BRAKE_LEVER_REVERSED">Power and Brake Lever (Pull Back for Power)</mat-option>
 					<mat-option value="EMERGENCY_BRAKE_BUTTON">Emergency Brake Button</mat-option>
+					<mat-option value="XT2_EMERGENCY_BUTTON">Emergency Brake Button (X'Trapolis 2.0)</mat-option>
+					<mat-option value="SPEEDOMETER_160">Speedometer Needle (160 km/h)</mat-option>
+					<mat-option value="COMENG_POWER_HANDLE">Comeng Power Handle</mat-option>
+					<mat-option value="COMENG_BRAKE_HANDLE">Comeng Brake Handle</mat-option>
 				</mat-select>
 			</mat-form-field>
 			<mat-form-field subscriptSizing="dynamic">
@@ -142,6 +153,7 @@
 					<mat-option value="NEXT_STATION_UK">Next Station (UK)</mat-option>
 					<mat-option value="NEXT_STATION_VLINE">Next Station (V/Line)</mat-option>
 					<mat-option value="SPEED_KMH">Speed (km/h)</mat-option>
+					<mat-option value="ACCELERATION_MPS2">Acceleration (m/s²)</mat-option>
 					<mat-option value="ROUTE_COLOR">Route Colour (Square)</mat-option>
 					<mat-option value="ROUTE_COLOR_ROUNDED">Route Colour (Rounded)</mat-option>
 				</mat-select>
@@ -188,6 +200,14 @@
 						<input matInput type="number" aria-label="CJK Size Ratio" formControlName="displayCjkSizeRatio" min="0" step="0.5"/>
 					</mat-form-field>
 				}
+				<mat-form-field subscriptSizing="dynamic">
+					<mat-label>Train Display Options</mat-label>
+					<mat-select formControlName="trainDisplayOptions" multiple>
+						@for (option of trainDisplayOptions; track option.value) {
+							<mat-option [value]="option.value">{{ option.label }}</mat-option>
+						}
+					</mat-select>
+				</mat-form-field>
 				<div class="column">
 					<mat-checkbox formControlName="displayOptionSingleLine">Single Line</mat-checkbox>
 					<mat-checkbox formControlName="displayOptionUpperCase">Convert to Upper Case</mat-checkbox>

@@ -2,13 +2,13 @@
 
 ## Install
 
-Copy the [MTR_VicTrains_RP-Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into your instance's `resourcepacks` folder. Check that `pack.mcmeta` sits directly inside the copied folder. Select Balance in Minecraft and disable the previous VicTrains pack. This sound update works with the [Yard mod](YARD.md) and later builds.
+Copy the [MTR_VicTrains_RP-Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into your instance's `resourcepacks` folder. Check that `pack.mcmeta` sits directly inside the copied folder. Select Balance in Minecraft and disable the previous VicTrains pack. The current pack includes the [X'Trapolis 2.0 (200)](XT2.md) and needs the matching mod build on the client and server for the new cab, door, display and coupler logic.
 
 Use the [driving guide](DRIVING.md) for **H** and **U**, automatic horn timing, siding speed curves and platform alignment. Install the matching mod on the client and server for distant cab horns.
 
 ### Audible distance
 
-The four Metro fleets have twice their previous traction range. VLocity has three times its previous range. Idle and powered motors fade to silence at **80 blocks** for Metro and **120 blocks** for VLocity. The low horn reaches **256 blocks** from the active cab and the high horn reaches **768 blocks**. [Edit individual motor slots in sound.cfg](DRIVING.md#set-individual-sound-distances) to change the ranges.
+Idle and powered motors fade to silence at **80 blocks** for all five Metro fleets and **120 blocks** for VLocity. The low horn reaches **256 blocks** from the active cab and the high horn reaches **768 blocks**. [Edit individual motor slots in sound.cfg](DRIVING.md#set-individual-sound-distances) to change the ranges.
 
 ## Driving position
 
@@ -50,7 +50,7 @@ Across the 56 revised sounds the median RMS difference between the decoded Ogg a
 
 ## Rebuild
 
-To package the current folder directly, select its contents including `pack.mcmeta` and `assets` and ZIP them at the root of the archive. Run `python tools/victrains/test_driving.py` to check both Comeng floors, all cab assignments, the finished audio and the horn rebuild. This check needs NumPy and SoundFile. The finished Vorbis files in the Balance folder are the source for the ten horn events.
+To package the current folder directly, select its contents including `pack.mcmeta` and `assets` and ZIP them at the root of the archive. Run `python tools/victrains/test_driving.py` to check both Comeng floors, all cab assignments, the finished audio and the horn rebuild. This check needs NumPy and SoundFile. The twelve horn events use the finished Vorbis files in Balance. See the [X'Trapolis 2.0 builder](XT2.md#rebuild) for regenerating that fleet's models and sounds.
 
 When starting from Overhead, the builder also brings across the later Balance cab models, glazing and Comeng walkways. It sorts the preload list by the final texture sizes. To test archives outside `resourcepacksforgpt`, set `JUNCTIONS_BASE` to the Overhead ZIP and `JUNCTIONS_PACK` to the Balance ZIP before running `test_sounds.py`. The original Overhead ZIP is available in Git revision `632c5a24` at `resourcepacksforgpt/MTR_VicTrains_RP-Overhead.zip`.
 

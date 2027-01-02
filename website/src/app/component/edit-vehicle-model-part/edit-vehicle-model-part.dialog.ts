@@ -38,6 +38,17 @@ export class EditVehicleModelPartDialog {
 	private readonly dialogRef = inject(MatDialogRef<EditVehicleModelPartDialog>);
 	private readonly data = inject<{ vehicleResource: VehicleResourceWrapperDTO, model: VehicleModelWrapperDTO, modelPropertiesPart: ModelPropertiesPartWrapperDTO }>(MAT_DIALOG_DATA);
 	protected readonly modelPartNames: string[] = [];
+	protected readonly trainDisplayOptions = [
+		{value: "METRO_XTRAPOLIS_200", label: "X'Trapolis 2.0"},
+		{value: "METRO_XTRAPOLIS_100", label: "X'Trapolis 100"},
+		{value: "METRO_COMENG", label: "Comeng"},
+		{value: "METRO_SIEMENS", label: "Siemens"},
+		{value: "HCMT_TRIP", label: "Route Strip"},
+		{value: "HCMT_CEILING", label: "Ceiling Screen"},
+		{value: "HCMT_OPPOSITE", label: "Opposite Side"},
+		{value: "ROUTE_TERMINUS", label: "Route Terminus"},
+		{value: "ALTERNATE_ROUTE_TEXT", label: "Alternate Route Text"},
+	];
 	protected readonly formGroup;
 
 	constructor(private readonly dataService: DataService) {
@@ -83,6 +94,7 @@ export class EditVehicleModelPartDialog {
 			displayOptionAlignTop: new FormControl(modelPropertiesPart.displayOptions.includes("ALIGN_TOP")),
 			displayOptionAlignBottom: new FormControl(modelPropertiesPart.displayOptions.includes("ALIGN_BOTTOM")),
 			displayOptionCycleLanguages: new FormControl(modelPropertiesPart.displayOptions.includes("CYCLE_LANGUAGES")),
+			trainDisplayOptions: new FormControl(modelPropertiesPart.displayOptions.filter(value => this.trainDisplayOptions.some(option => option.value === value))),
 		});
 
 		this.formGroup.valueChanges.subscribe(() => {
@@ -159,6 +171,7 @@ export class EditVehicleModelPartDialog {
 			if (newData.displayOptionCycleLanguages) {
 				modelPropertiesPart.displayOptions.push("CYCLE_LANGUAGES");
 			}
+			modelPropertiesPart.displayOptions.push(...(newData.trainDisplayOptions ?? []));
 			this.dataService.update(this.data.vehicleResource.id, true);
 		});
 	}

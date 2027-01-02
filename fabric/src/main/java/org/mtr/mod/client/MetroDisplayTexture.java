@@ -35,7 +35,8 @@ public final class MetroDisplayTexture {
 		}
 
 		final boolean dots = page.stock == MetroDisplay.Stock.XTRAPOLIS;
-		final int height = (dots ? 9 : page.stock == MetroDisplay.Stock.COMENG ? 18 : 22) * PITCH;
+		final boolean xt2 = page.stock == MetroDisplay.Stock.XTRAPOLIS_200;
+		final int height = (dots ? 9 : xt2 ? 16 : page.stock == MetroDisplay.Stock.COMENG ? 18 : 22) * PITCH;
 		final int width = page.width * PITCH;
 		final BufferedImage line = canvas(width, height);
 		final Graphics2D g = graphics(line);
@@ -59,7 +60,7 @@ public final class MetroDisplayTexture {
 			}
 		} else {
 			final boolean siemens = page.stock == MetroDisplay.Stock.SIEMENS;
-			text(g, font, fallback, page.text, siemens ? WHITE : AMBER, 0, 0, width, height, (int) (height * (dots ? .82 : siemens ? .72 : .69)), true);
+			text(g, font, fallback, page.text, siemens ? WHITE : AMBER, 0, 0, width, height, (int) (height * (dots || xt2 ? .82 : siemens ? .72 : .69)), true);
 			// A low-contrast grid keeps the apertures legible at oblique angles.
 			g.setColor(new Color(0x11151C, false).darker());
 			g.setComposite(java.awt.AlphaComposite.SrcOver.derive(siemens ? .12F : .25F));

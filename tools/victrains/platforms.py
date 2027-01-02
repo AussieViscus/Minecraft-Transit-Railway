@@ -6,7 +6,7 @@ from collections import defaultdict
 from contextlib import nullcontext
 import json
 from pathlib import Path
-from statistics import median
+from statistics import median_low
 from zipfile import ZipFile
 
 import numpy as np
@@ -47,9 +47,15 @@ def measure(pack=PACK):
                         boxes = [e for e in model["elements"] if e["uuid"] in groups[group]]
                         assert boxes and all(e["from"][1] == e["to"][1] for e in boxes)
                         heights[name.split("/")[0].split("_")[-1]].update(e["to"][1] / 16 for e in boxes)
-    assert set(heights) == {"comeng", "xtrapolis", "siemens", "hcmt", "vlocity"}
+    families = {"comeng", "xtrapolis", "siemens", "hcmt", "vlocity"}
+    assert set(heights) in (families, families | {"xt2"})
     assert all(len(values) == 1 for values in heights.values())
     return {name: next(iter(values)) for name, values in heights.items()}
+
+
+def deck_height(planes):
+    """Use the lower median to retain the existing HCMT threshold with six fleets."""
+    return median_low(planes.values())
 
 
 def save(file, obj):
@@ -178,8 +184,8 @@ def landings(top):
 
 if __name__ == "__main__":
     planes = measure()
-    height = median(planes.values())
-    print(planes, "Median", height)
+    height = deck_height(planes)
+    print(planes, "Deck height", height)
     assert f"HEIGHT = {height};" in (MAIN / "java/org/mtr/mod/block/BlockVictorianPlatform.java").read_text()
     textures()
     top = round((height - 1)*16, 6)

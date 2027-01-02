@@ -252,14 +252,9 @@ def equipment(m, c, car, s):
                 circle(m, c["under"], (s * (v.half_width - 0.082), f - 0.056, t), 0.022, right, n=8)
 
 
-def coupling(m, c, v):
+def coupling_head(m, c, front, y):
     # The socket is hollow. In a coupled pair the opposite cone enters it and
     # the two machined contact plates meet at the stock's existing padding.
-    front = 12.3 if v.s else 13.0
-    y = 0.826 if v.s else 0.783
-    m.box(c["under"], (0, y, front - 0.843), (0.329, 0.302, 1.173), 0.088)
-    m.box(c["beam"], (0, y, front - 0.338), (0.466, 0.345, 0.332), 0.065)
-    m.box(c["box"], (0, y, front - 0.222), (0.534, 0.325, 0.229), 0.025)
     m.box(c["axle"], (-0.133, y, front - 0.062), (0.266, 0.326, 0.123), 0.007)
 
     # Square receiver casting surrounding the tapered socket.
@@ -299,6 +294,16 @@ def coupling(m, c, v):
             circle(m, c[tile], (0, cy, front - 0.0004 + offset), radius, n=12)
         for d in (-1, 1):
             circle(m, c["carbon"], (0.246 * d, y + 0.142 * s, front - 0.0002), 0.007, n=6)
+
+
+def coupling(m, c, v):
+    front = 12.3 if v.s else 13.0
+    y = 0.826 if v.s else 0.783
+    m.box(c["under"], (0, y, front - 0.843), (0.329, 0.302, 1.173), 0.088)
+    m.box(c["beam"], (0, y, front - 0.338), (0.466, 0.345, 0.332), 0.065)
+    m.box(c["box"], (0, y, front - 0.222), (0.534, 0.325, 0.229), 0.025)
+    coupling_head(m, c, front, y)
+    for s in (-1, 1):
         if v.s:
             m.box(c["blacksteel"], (s * 0.141, y + 0.249, front - 0.182), (0.28, 0.152, 0.315), 0.013)
             m.panel(c["builder" if s < 0 else "pinch"], (s * 0.061, y + 0.249, front - 0.023), 0.092, 0.042)

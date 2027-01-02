@@ -12,11 +12,9 @@ import static org.mtr.mod.client.MetroDisplayTexture.canvas;
 import static org.mtr.mod.client.MetroDisplayTexture.graphics;
 import static org.mtr.mod.client.MetroDisplayTexture.text;
 
-/** Transverse and longitudinal HCMT LCDs. The cyan service band is a feature
- * of the onboard screens, independent of the dashboard route colour. */
+/** Transverse and longitudinal passenger LCDs. The page carries the stock's service colour. */
 public final class HcmtTripTexture {
 
-	private static final Color CYAN = new Color(0x70D8FF);
 	private static final Color INK = new Color(0x0A1421);
 	private static final Color WHITE = new Color(0xF3F7FF);
 	private static final Color PAST = new Color(0x8996A7);
@@ -42,12 +40,12 @@ public final class HcmtTripTexture {
 			}
 			if (!page.passing.isEmpty()) {
 				text(g, font, fallback, "Express through", WHITE, 60, 22, 900, 65, 40, false);
-				band(g, font, fallback, page.passing, 510, 174, 910, 86);
+				band(g, font, fallback, page.passing, 510, 174, 910, 86, page.colour);
 			} else if (page.layout == HcmtTrip.Layout.STATION) {
 				station(g, page, font, fallback);
 			} else {
 				final boolean subtitle = !page.secondary.isEmpty();
-				band(g, font, fallback, page.destination, 510, subtitle ? 105 : 150, 905, 90);
+				band(g, font, fallback, page.destination, 510, subtitle ? 105 : 150, 905, 90, page.colour);
 				if (subtitle) text(g, font, fallback, page.secondary, WHITE, 37, 180, 946, 86, 50, false);
 			}
 		}
@@ -65,14 +63,19 @@ public final class HcmtTripTexture {
 		g.fillRect(center - 147, 36, 294, 59);
 		g.fillPolygon(new int[]{center - 13, center, center + 13}, new int[]{94, 107, 94}, 3);
 		text(g, font, fallback, page.stopped ? "Now at" : "Next station", INK, center - 138, 36, 276, 59, 32, false);
-		band(g, font, fallback, page.names.get(page.active), center, 182, 930 - (left ? 210 : 0) - (right ? 210 : 0), 87);
+		band(g, font, fallback, page.names.get(page.active), center, 182, 930 - (left ? 210 : 0) - (right ? 210 : 0), 87, page.colour);
 	}
 
-	private static void band(Graphics2D g, Font font, Font fallback, String name, int center, int y, int max, int size) {
+	private static Color foreground(Color band) {
+		return 299 * band.getRed() + 587 * band.getGreen() + 114 * band.getBlue() >= 135000 ? INK : WHITE;
+	}
+
+	private static void band(Graphics2D g, Font font, Font fallback, String name, int center, int y, int max, int size, int colour) {
 		final int width = Math.min(max, Math.max(385, g.getFontMetrics(font.deriveFont(114F)).stringWidth(name) + 75));
-		g.setColor(CYAN);
+		final Color service = new Color(colour);
+		g.setColor(service);
 		g.fillRect(center - width / 2, y - 67, width, 134);
-		text(g, font, fallback, name, INK, center - width / 2 + 16, y - 62, width - 32, 124, size, false);
+		text(g, font, fallback, name, foreground(service), center - width / 2 + 16, y - 62, width - 32, 124, size, false);
 	}
 
 	private static void door(Graphics2D g, Font font, Font fallback, boolean left) {
@@ -96,6 +99,9 @@ public final class HcmtTripTexture {
 	}
 
 	private static void map(Graphics2D g, Page page, Font font, Font fallback) {
+		final Color service = new Color(page.colour);
+		final Color ink = foreground(service);
+		final Color line = ink == INK ? service : new Color((service.getRed() + 255) / 2, (service.getGreen() + 255) / 2, (service.getBlue() + 255) / 2);
 		final boolean express = !page.passing.isEmpty();
 		final int activeIndex = page.active + (express ? 1 : 0);
 		final int count = page.names.size() + (express ? 1 : 0);
@@ -110,7 +116,7 @@ public final class HcmtTripTexture {
 
 		g.setColor(RULE);
 		g.fillRect(Math.min(start, at), track - 6, Math.abs(at - start), 12);
-		g.setColor(CYAN);
+		g.setColor(line);
 		g.fillRect(Math.min(at, end), track - 6, Math.abs(end - at), 12);
 		if (page.continues) {
 			g.fillPolygon(new int[]{end, end - 22 * d, end - 22 * d}, new int[]{track, track - 16, track + 16}, 3);
@@ -124,9 +130,9 @@ public final class HcmtTripTexture {
 			final boolean passing = express && i == page.active;
 			final String name = passing ? page.passing : page.names.get(express && i > page.active ? i - 1 : i);
 			final Color color = i < activeIndex && !passing ? PAST : WHITE;
-			g.setColor(active ? WHITE : i < activeIndex ? PAST : CYAN);
+			g.setColor(active ? WHITE : i < activeIndex ? PAST : line);
 			if (passing) {
-				g.setColor(CYAN);
+				g.setColor(line);
 				g.fillRect(Math.min(x, at), track - 6, pitch, 12);
 				g.fillOval(x - 13, track - 13, 26, 26);
 				g.setColor(INK);
@@ -153,10 +159,10 @@ public final class HcmtTripTexture {
 			}
 			final int size = tilted ? 26 : 31;
 			if (active) {
-				label.setColor(CYAN);
+				label.setColor(service);
 				label.fillRect(-width / 2, -23, width, 46);
 			}
-			text(label, font, fallback, name, active ? INK : color, -width / 2 + 6, -21, width - 12, 42, size, false);
+			text(label, font, fallback, name, active ? ink : color, -width / 2 + 6, -21, width - 12, 42, size, false);
 			label.dispose();
 		}
 
@@ -171,6 +177,6 @@ public final class HcmtTripTexture {
 		final String detail = express ? "Express through " + page.passing : page.secondary;
 		text(g, font, fallback, detail, WHITE, box + 46, 145, 1025 - box, 59, 30, false);
 		final int right = detail.isEmpty() ? WIDTH - 770 : 1100;
-		text(g, font, fallback, status, CYAN, right, 145, WIDTH - right - 20, 59, 31, false);
+		text(g, font, fallback, status, line, right, 145, WIDTH - right - 20, 59, 31, false);
 	}
 }

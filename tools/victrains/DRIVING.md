@@ -2,6 +2,8 @@
 
 Use the matching **MTR 4.0.5 for Minecraft 1.20.1** on the client and server. Choose the JAR for your loader. On each client, enable [VicTrains Balance](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) as a folder or ZIP and disable older copies of VicTrains. The Sprinter is unchanged.
 
+For the **[X'Trapolis 2.0 (200)](XT2.md)** use this branch's updated mod. In an empty train siding, search for **XT2** and add **8105 → 8205 → 8305 → 8405 → 8505 → 8605** individually. Allow 145 blocks for one set or 289 for two. A second set in the same formation removes the two facing nose covers. Apply the speed curve below before saving your template.
+
 ## Sound a horn
 
 Take a driver key that can drive this depot into either driving cab. You can stand at the controls or right-click the driver's chair to sit.
@@ -16,7 +18,7 @@ Both horns sound from the active cab. A tap, an ATO blast and a held note all us
 
 | Balance fleet | Idle and powered motors | Low horn (H) | High horn (U) |
 | --- | ---: | ---: | ---: |
-| HCMT, Siemens, Comeng, X’Trapolis 100 | 80 blocks | 256 blocks | 768 blocks |
+| HCMT, Siemens, Comeng, X’Trapolis 100 and 2.0 | 80 blocks | 256 blocks | 768 blocks |
 | VLocity | 120 blocks | 256 blocks | 768 blocks |
 
 In **Distance from the cab**, click **Play motor** and switch between **Idle** and **55 km/h**. The preview places one motor at the cab. The powered mix includes the speed-dependent auxiliary hum. At rest the VLocity also runs its unloaded diesel. The stationary level of each fleet is matched to its own powered mix at 55 km/h. The extra idle gain fades out by 12 km/h.
@@ -64,6 +66,7 @@ Each entry gives **km/h → acceleration / service braking** in m/s². The prese
 | --- | --- | --- | --- | --- |
 | HCMT | 1.10 / 1.10 | 35 → 1.10 / 1.10 | 85 → 0.52 / 1.05 | 130 → 0.24 / 0.97 |
 | X'Trapolis 100 | 1.20 / 1.00 | 35 → 1.08 / 1.00 | 75 → 0.52 / 0.97 | 115 → 0.25 / 0.91 |
+| X'Trapolis 2.0 | 1.20 / 1.15 | 35 → 1.13 / 1.15 | 80 → 0.54 / 1.10 | 130 → 0.26 / 1.02 |
 | Siemens Nexas | 1.00 / 0.90 | 40 → 0.94 / 0.90 | 80 → 0.49 / 0.87 | 115 → 0.24 / 0.83 |
 | Comeng | 0.80 / 0.85 | 35 → 0.73 / 0.85 | 75 → 0.37 / 0.82 | 115 → 0.16 / 0.77 |
 | VLocity | 0.84 / 0.95 | 18 → 0.76 / 0.95 | 130 → 0.19 / 0.93 | 160 → 0.09 / 0.90 |
@@ -74,6 +77,7 @@ These are idealised predictions at full power and full service braking on level 
 | --- | ---: | ---: | ---: | ---: |
 | HCMT | 130 km/h | 66.6 s | 1,562 m | 631 m |
 | X'Trapolis 100 | 115 km/h | 57.3 s | 1,191 m | 533 m |
+| X'Trapolis 2.0 | 130 km/h | 65.0 s | 1,522 m | 603 m |
 | Siemens Nexas | 115 km/h | 58.9 s | 1,201 m | 589 m |
 | Comeng | 115 km/h | 85.1 s | 1,781 m | 630 m |
 | VLocity | 160 km/h | 176.8 s | 5,290 m | 1,063 m |
@@ -83,7 +87,8 @@ These are idealised predictions at full power and full service braking on level 
 - The **VLocity** traction curve fits the level-track elapsed times in [VRIOGS 009.3 revision B, VLocity Acceleration](https://www.scribd.com/document/232660209/VRIOGS-009-3-Train-Dynamics-Rev-B). The reference run reaches 160 km/h in 177 s over about 5,295 m. The fitted model smooths the steps in the source. The [ATSB Ballarat investigation](https://www.atsb.gov.au/investigations/ro-2020-007) gives the dry-rail full-service braking reference of 0.95 m/s².
 - For the **HCMT**, the [procurement performance summary](https://danielbowen.com/2015/07/01/next-gen-trains/) gives a minimum acceleration of 1.1 m/s² through 35 km/h and comparable braking. The preset uses that lower bound and estimates service braking at 1.10 m/s².
 - VICSIG gives the initial and full-service figures for the [X'Trapolis](https://vicsig.net/suburban/train/XTrapolis) and [Siemens](https://vicsig.net/suburban/train/Siemens). The Siemens uses the reported in-service acceleration limit. The [Comeng specification](https://en.wikipedia.org/wiki/Comeng_%28train%29) distinguishes service braking from emergency braking.
-- For the four electric fleets, higher-speed traction is estimated to fall as power becomes the limiting factor. The small reductions in service braking at speed are tuning choices for all five fleets. A matching set of measured service curves for every fleet was unavailable.
+- For the **[X'Trapolis 2.0](XT2.md)** the preset starts at 1.20 m/s² under power and 1.15 m/s² under full service braking. Choose **XT 2.0** on narrow screens.
+- For the five electric fleets, higher-speed traction is estimated to fall as power becomes the limiting factor. The small reductions in service braking at speed are tuning choices for all six fleets. A matching set of measured service curves for every fleet was unavailable.
 
 ## Board and exit
 
@@ -91,16 +96,17 @@ Build the track-facing row at rail level, two blocks from the track centre. Use 
 
 Wait for a stop and an open door, then walk across normally. The doorway accounts for the difference between the train floor and platform height and releases the player on the platform side. The Comeng motor and trailer also have standing space up to the backs of the seats in the open bays.
 
-The Metro Tunnel builder's automatic screen layout follows a seven-car HCMT. Other formations can use individually aligned openings. Where different door spacings share a platform, choose **No screens** in the [VR Platform Builder](../../examples/VR-Platform-Builder.md). Solid glass still blocks a passenger, as does a closed screen door.
+The [VR Platform Builder](../../examples/VR-Platform-Builder.md) can fit screens automatically for a seven-car HCMT or the X'Trapolis 2.0. For the 2.0, face the track from the deck and choose **XT 2.0 to right** or **XT 2.0 to left** to match the train's direction. Other formations can use individually aligned openings. Where different door spacings share a platform, choose **No screens**. Solid glass still blocks a passenger, as does a closed screen door.
 
 ## Horn sound design and model configuration
 
-All ten effects are original Sound-generated air-horn recordings edited for the pack. The edits tune the pitch and overtones, retain a single attack and decay, and add a steady, phase-matched section for sustained playback. No field audio or manufacturer samples are distributed. The following approximate times describe the sounding portion, before the short tail.
+The first ten effects are original Sound-generated air-horn recordings edited for the pack. The two X'Trapolis 2.0 effects use additive synthesis based on the pitches and harmonics heard in service. Each has a single attack and decay and a phase-matched section for sustained playback. No field audio or manufacturer samples are distributed. The following approximate times describe the sounding portion, before the short tail.
 
 | Fleet | Low | High | Character |
 | --- | --- | --- | --- |
 | HCMT | 0.42 s | 0.90 s | Kockum-style 371 Hz low and clear 668 Hz high |
 | X'Trapolis 100 | 0.39 s | 0.92 s | Reedy 370 Hz low, stronger and brighter near 376 Hz on high |
+| X'Trapolis 2.0 | 0.40 s | 0.90 s | 385 Hz low with a prominent fifth harmonic and 667 Hz high with a strong second harmonic |
 | Siemens Nexas | 0.42 s | 0.87 s | Rounded 370 Hz low and a sharper 662 Hz high |
 | Comeng | 0.41 s | 0.89 s | Modern single-tone 368 Hz low and a more prominent 374 Hz high |
 | VLocity | 0.40 s | 0.92 s | 369 Hz low and a paired 369 / 660 Hz blast on high |
@@ -109,7 +115,8 @@ These timings are gameplay choices for ATO and quick taps. Removing whole cycles
 
 ### Horn references by fleet
 
-- **HCMT and X'Trapolis** share a [370 Hz Kockum horn](https://www.youtube.com/watch?v=T585qwJ0_uw&t=379s). The [660 Hz Kockum high](https://www.youtube.com/watch?v=wdrTj_O02Lg&t=1985s) is listed for the HCMT. The references do not establish a separate 660 Hz unit for the X'Trapolis, so its high setting brings out the upper harmonics.
+- **HCMT and X'Trapolis 100** share a [370 Hz Kockum horn](https://www.youtube.com/watch?v=T585qwJ0_uw&t=379s). The [660 Hz Kockum high](https://www.youtube.com/watch?v=wdrTj_O02Lg&t=1985s) is listed for the HCMT. The references do not establish a separate 660 Hz unit for the 100, so its high setting brings out the upper harmonics.
+- **X'Trapolis 2.0** uses a [stationary low at Bentleigh](https://www.youtube.com/watch?v=6JPlhfJ3_JI&t=40s) and the [pair of blasts at Coolaroo](https://www.youtube.com/watch?v=OHfwxMXBAXw&t=3s). See the [measurements and Doppler correction](XT2.md#sound).
 - **Comeng and Siemens** use [Zöllner horns](https://www.youtube.com/watch?v=T585qwJ0_uw&t=346s). The [Siemens high](https://www.youtube.com/watch?v=wdrTj_O02Lg&t=4107s) uses the 660 Hz reference. The [Comeng fleet history](https://vicsig.net/suburban/train/Comeng) records the final three-chime replacement in March 2024. Both Comeng settings keep the modern single tone, with more intensity on high.
 - **VLocity** units vary. The pack uses a [paired 370 and 660 Hz warning](https://www.youtube.com/watch?v=wdrTj_O02Lg&t=4138s) for high and the lower horn alone for low. This is one interpretation of the available combinations.
 

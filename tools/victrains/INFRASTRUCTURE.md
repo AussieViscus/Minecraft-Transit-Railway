@@ -5,7 +5,7 @@
 ## Install
 
 1. [Build MTR](../../CHANGELOG.md#building-the-mod) for Fabric or Forge on Minecraft 1.20.1. For Quilt 0.29.1 on Minecraft 1.20.1, use Fabric. Close Minecraft and back up your save. Replace your existing MTR jar in `mods` with **one** matching file. Keep the dependencies you use with your current MTR installation. On a server, match the builds on the server and every client.
-2. Use [VicTrains Balance](BALANCE.md#install) for the five Australian train families. Copy the [Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into `resourcepacks`, disable older editions and keep MTR's optimised renderer enabled. All the new infrastructure comes with the jar.
+2. Use [VicTrains Balance](BALANCE.md#install) for the six Australian train families. Copy the [Balance folder](../../resourcepacksforgpt/MTR_VicTrains_RP-Balance/) into `resourcepacks`, disable older editions and keep MTR's optimised renderer enabled. All the new infrastructure comes with the jar.
 3. Start in Creative. Search for **VR Bridge & Tunnel Tool** under MTR Core or Railway Facilities and **VR Platform** under Station Building Blocks. Keep this build installed when reopening worlds containing the new blocks.
 
 ## Follow the rails
@@ -32,7 +32,7 @@ Place the bottom of the edge at the **rail node's Y coordinate**, two block posi
 
 An outside mast and a full platform can compete for the same space. At a stop, use centre masts, move the outside supports to the ends, or leave an opening for their bases. For a single track, use offsets of three blocks for the masts and two for the platform. The **VR Overhead Wiring Tool** follows the track separately. Face along the direction of travel on its first click.
 
-**Suburban** edges use three orange, three yellow and six orange rows. **Regional** edges have two yellow rows followed by ten orange. The [five Balance fleets](DRIVING.md) can board and alight at all three edge styles, including Metro Tunnel. Asphalt and tunnel paving also work directly beside a doorway. Infill further back does not trigger doors. Keep the usual MTR platform rail, station and route setup for passenger service. A straight, level stop gives the closest fit.
+**Suburban** edges use three orange, three yellow and six orange rows. **Regional** edges have two yellow rows followed by ten orange. The [six Balance fleets](DRIVING.md) can board and alight at all three edge styles, including Metro Tunnel. Asphalt and tunnel paving also work directly beside a doorway. Infill further back does not trigger doors. Keep the usual MTR platform rail, station and route setup for passenger service. A straight, level stop gives the closest fit.
 
 The platform surface is **1.42878 blocks above the node**. [The measurement script](platforms.py) reads the doorway planes in the Balance pack and counts each train family once.
 
@@ -41,10 +41,11 @@ The platform surface is **1.42878 blocks above the node**. [The measurement scri
 | VLocity | 1.330561 | −0.098219 |
 | Comeng | 1.408780 | −0.020000 |
 | HCMT | 1.428780 | 0.000000 |
+| X'Trapolis 2.0 | 1.434280 | +0.005500 |
 | X'Trapolis 100 | 1.443780 | +0.015000 |
 | Siemens Nexas | 1.488780 | +0.060000 |
 
-The median gives a level HCMT threshold. A small step remains on the other four families. These are measurements of the game models.
+The lower median keeps the existing HCMT threshold level with the deck. The X'Trapolis 2.0 floor sits 5.5 mm higher. These are measurements of the game models.
 
 ### Escalators
 
@@ -116,7 +117,7 @@ The original Minecraft 1.20.1 Creative example ran on Quilt with the Fabric jar.
 
 ## Victorian references
 
-The models and artwork were built for this mod. The references informed their proportions, materials and equipment. Dimensions accommodate the five train families, MTR track geometry and block placement.
+The models and artwork were built for this mod. The references informed their proportions, materials and equipment. Dimensions accommodate all six train families, MTR track geometry and block placement.
 
 - The two tactile layouts follow [Marcus Wong's platform photographs](https://wongm.com/2014/11/little-plastic-bumps-along-railway-platforms/). [V/Line's accessibility report](https://ara.net.au/wp-content/uploads/07_Endorsed-VLine-temporary-exemption-report-2020.pdf#page=15) describes the real boarding-height problem across a mixed network.
 - The elevated guideway takes cues from [Parkdale's concrete beams and pier crossheads](https://bigbuild.vic.gov.au/news/level-crossing-removal-project/the-last-concrete-beam-is-in-at-parkdale), [Caulfield–Dandenong construction photographs](https://wongm.com/2023/04/melbourne-level-crossing-removals-skyrail-precast-concrete/) and [Maribyrnong's steel spans](https://railgallery.wongm.com/melbourne-freight-terminals/mcintyre-loop/F159_1616.jpg.html). The two track beds reflect [the Victorian definition of ballast](https://bigbuild.vic.gov.au/__data/assets/pdf_file/0010/646912/ECQ_Rail_Infrastructure_Recycled_Materials_Guide_MAY2025.pdf#page=51) and [the Metro Tunnel slab installation](https://bigbuild.vic.gov.au/news/metro-tunnel-project/final-rail-delivery-to-metro-tunnel-marks-new-milestone).

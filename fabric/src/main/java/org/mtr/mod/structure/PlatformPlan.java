@@ -6,6 +6,7 @@ import org.mtr.core.data.RailMath;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.tool.Vector;
 import org.mtr.mapping.holder.Direction;
+import org.mtr.mod.data.XTrapolis200;
 import org.mtr.mod.structure.PlatformSettings.Screens;
 
 import javax.annotation.Nullable;
@@ -88,7 +89,7 @@ public final class PlatformPlan {
 	private boolean addDoors(Direction facing, @Nullable Rail rail) {
 		final int min = alongX ? minX : minZ, max = alongX ? maxX : maxZ;
 		final int right = facing == Direction.NORTH || facing == Direction.EAST ? 1 : -1;
-		final int travel = settings.screens == Screens.RIGHT ? right : -right;
+		final int travel = settings.screens.towardsRight() ? right : -right;
 		int stop = travel > 0 ? max : min;
 		if (rail != null && rail.isPlatform()) {
 			final Position a = rail.getPosition1(), b = rail.getPosition2();
@@ -96,8 +97,12 @@ public final class PlatformPlan {
 			stop = (int) (alongX ? end.getX() : end.getZ());
 		}
 		final Map<Integer, Integer> row = new HashMap<>();
-		for (int i = 0; i < HcmtDoors.COUNT; i++) {
-			final double centre = stop - travel * HcmtDoors.distance(i);
+		final boolean xt2 = settings.screens.isXTrapolis200();
+		// Fit the second six-car unit only on a full double-length deck.
+		final int usable = (travel > 0 ? stop - min : max - stop) + 1;
+		final int count = xt2 ? XTrapolis200.DOORS * (usable >= 2 * XTrapolis200.LENGTH ? 2 : 1) : HcmtDoors.COUNT;
+		for (int i = 0; i < count; i++) {
+			final double centre = stop - travel * (xt2 ? XTrapolis200.doorDistance(i) : HcmtDoors.distance(i));
 			final int column = (int) Math.round(centre);
 			// Leave room for the two jambs. Store the fractional offset in
 			// sixteenths relative to the passenger's right.

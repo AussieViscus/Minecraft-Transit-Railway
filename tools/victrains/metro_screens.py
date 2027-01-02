@@ -4,11 +4,10 @@ Run from the repository root with the same dependencies as platforms.py.
 Dimensions in JSON are in sixteenths. Each 128 px of door art spans a metre.
 """
 import json
-from statistics import median
 
 from PIL import Image, ImageDraw
 
-from platforms import A, MAIN, MODELS, SKINS, FACING, measure, rotated, save, surface
+from platforms import A, MAIN, MODELS, SKINS, FACING, deck_height, measure, rotated, save, surface
 
 INK = (25, 29, 32)
 RUBBER = (15, 17, 20)
@@ -117,7 +116,7 @@ def slider_art():
 
 
 def screen_models():
-    sill = round((median(measure().values()) - 2)*16, 6)
+    sill = round((deck_height(measure()) - 2)*16, 6)
     # Reuse one fixed glass drawing from the finished floor to the pelmet.
     split = round(10 * 15.04 / (31.04 - sill), 6)
     particle = {"particle": "mtr:block/vr_metro_header"}

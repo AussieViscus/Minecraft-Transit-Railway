@@ -5,7 +5,8 @@
     "mtr_custom_train_melbourne_comeng_": "comeng",
     "mtr_custom_train_melbourne_siemens_": "siemens",
     "melbourne_hcmt_": "hcmt",
-    "vline_vlocity_": "vlocity"
+    "vline_vlocity_": "vlocity",
+    "melbourne_xt2_": "xt2"
   },
   "sampleRate": 48000
 }

@@ -301,6 +301,18 @@ public class RenderVehicles implements IGui {
 
 						// Each car can have more than one model defined
 						final StoredMatrixTransformations storedMatrixTransformations = getStoredMatrixTransformations(offsetVector == null, vehicleCarRenderingPositionAndRotation, oscillationAmount);
+						if (vehicleResourceCache != null) {
+							if (vehicleResourceCache.hasCoupler1 && carNumber > 0) {
+								final var adjacent = vehiclePropertiesList.get(carNumber - 1);
+								storedMatrixTransformations.coupler1 = couplingTransform(offsetVector == null, vehicleCarRenderingPositionAndRotation, vehicleCarDetails.left(),
+										getRenderPositionAndRotation(offsetVector, offsetRotation, ridingCarPositionAndRotation, adjacent.right().right(), cameraShakeOffset), adjacent.left(), true);
+							}
+							if (vehicleResourceCache.hasCoupler2 && carNumber + 1 < vehiclePropertiesList.size()) {
+								final var adjacent = vehiclePropertiesList.get(carNumber + 1);
+								storedMatrixTransformations.coupler2 = couplingTransform(offsetVector == null, vehicleCarRenderingPositionAndRotation, vehicleCarDetails.left(),
+										getRenderPositionAndRotation(offsetVector, offsetRotation, ridingCarPositionAndRotation, adjacent.right().right(), cameraShakeOffset), adjacent.left(), false);
+							}
+						}
 						if (OptimizedRenderer.hasOptimizedRendering()) {
 							vehicleResource.queue(storedMatrixTransformations, vehicle, carNumber, vehicle.vehicleExtraData.immutableVehicleCars.size(), absoluteVehicleCarPositionAndRotation.light, openDoorways.isEmpty());
 						}
@@ -475,6 +487,14 @@ public class RenderVehicles implements IGui {
 					cameraShakeOffset.getZMapped()
 			), renderingPositionAndRotation.yaw + ridingRotation, renderingPositionAndRotation.pitch);
 		}
+	}
+
+	private static StoredMatrixTransformations couplingTransform(boolean useOffset, PositionAndRotation car, VehicleCar model, PositionAndRotation adjacent, VehicleCar other, boolean first) {
+		final double sign = first ? -1 : 1;
+		final double face = sign * (model.getTotalLength(!first, first) - model.getLength() / 2);
+		final double otherFace = -sign * (other.getTotalLength(first, !first) - other.getLength() / 2);
+		final CouplingPose pose = new CouplingPose(car.position, car.yaw, car.pitch, face, adjacent.position, adjacent.yaw, adjacent.pitch, otherFace);
+		return getStoredMatrixTransformations(useOffset, new PositionAndRotation(pose.origin, pose.yaw, pose.pitch), 0);
 	}
 
 	/**

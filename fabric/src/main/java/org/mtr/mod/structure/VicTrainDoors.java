@@ -3,6 +3,7 @@ package org.mtr.mod.structure;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.Vehicle;
 import org.mtr.core.data.VehicleCar;
+import org.mtr.mod.data.XTrapolis200;
 import org.mtr.mod.resource.DoorAnimationType;
 
 import javax.annotation.Nullable;
@@ -16,6 +17,7 @@ public enum VicTrainDoors {
 	COMENG(DoorAnimationType.STANDARD, 11.456),
 	SIEMENS(DoorAnimationType.PLUG_FAST, 15.456),
 	XTRAPOLIS(DoorAnimationType.STANDARD, 11.808),
+	XT2(DoorAnimationType.STANDARD, 14.528),
 	VLOCITY(DoorAnimationType.PLUG_SLOW, 17.6);
 
 	private static final Map<String, VicTrainDoors> FLEETS = new HashMap<>();
@@ -32,6 +34,9 @@ public enum VicTrainDoors {
 		COMENG.metro("comeng", comeng, comeng);
 		SIEMENS.metro("siemens", siemens, siemens);
 		XTRAPOLIS.metro("xtrapolis", new double[]{-9.0825, 0.369, 9.8285}, new double[]{-9.451, 0, 9.46});
+		for (int i = 0; i < XTrapolis200.CARS.size(); i++) {
+			XT2.car(XTrapolis200.CARS.get(i), XTrapolis200.doorOffset(i, 0), XTrapolis200.doorOffset(i, 1), XTrapolis200.doorOffset(i, 2));
+		}
 		VLOCITY.cabs("vline_vlocity_front", "vline_vlocity_rear", -8.33303, 10.37332);
 		VLOCITY.car("vline_vlocity_middle", -10.10434, 10.10199);
 	}

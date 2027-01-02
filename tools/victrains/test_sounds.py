@@ -45,7 +45,7 @@ class FleetSoundsTest(unittest.TestCase):
         self.assertIsNone(self.pack.testzip())
         self.assertEqual(len(set(self.pack.namelist())), len(self.pack.namelist()))
         changed = {name for name in self.old.namelist() if self.pack.read(name) != self.old.read(name)}
-        self.assertEqual(changed, {"pack.mcmeta", builder.REGISTRY, builder.SOUNDS} | builder.BALANCE_MODELS)
+        self.assertEqual(changed, {"pack.mcmeta", "readme.txt", builder.REGISTRY, builder.SOUNDS} | builder.BALANCE_MODELS)
         for name in builder.BALANCE_MODELS:
             self.assertEqual(self.pack.read(name), (builder.BALANCE / name).read_bytes())
         self.assertEqual(json.loads(self.pack.read("junctions-build.json"))["base"], builder.SOURCE_SHA)
@@ -55,14 +55,17 @@ class FleetSoundsTest(unittest.TestCase):
         plan = json.loads(self.pack.read(builder.PREFIX + "vehicle_preload.json"))
         cars = json.loads(self.pack.read(builder.REGISTRY))["vehicles"]
         selected = [v for v in cars if "sprinter" not in v["id"]]
-        self.assertEqual(len(selected), 19)
+        self.assertEqual(len(selected), 25)
         self.assertEqual(plan["vehicles"], [v["id"] for v in selected])
         self.assertEqual(len(set(plan["vehicles"])), len(plan["vehicles"]))
         folders = {m["modelResource"].split("/")[0] for v in selected
                    for key in ("models", "bogie1Models", "bogie2Models") for m in v[key]}
         textures = plan["textures"]
         self.assertEqual(len(textures), len(set(textures)))
-        self.assertEqual(len(textures), 88)
+        self.assertEqual(len([t for t in textures if not t.startswith("mtr:melbourne_xt2/")]), 88)
+        self.assertEqual({t[4:] for t in textures if t.startswith("mtr:melbourne_xt2/")},
+                         {p[len(builder.PREFIX):] for p in self.pack.namelist()
+                          if p.startswith(builder.PREFIX + "melbourne_xt2/") and p.endswith(".png")})
         sizes = []
         for texture in textures:
             self.assertIn(texture.split("/")[0], folders)
@@ -74,6 +77,10 @@ class FleetSoundsTest(unittest.TestCase):
 
     def test_vehicle_assignments_are_sound_only(self):
         old, new = (json.loads(z.read(builder.REGISTRY)) for z in (self.old, self.pack))
+        # XT2 was added after the original five fleets.
+        self.assertEqual(len(new["vehicles"]), len(old["vehicles"]) + 6)
+        self.assertTrue(all(v["id"].startswith("melbourne_xt2_") for v in new["vehicles"][-6:]))
+        del new["vehicles"][-6:]
         self.assertEqual(len(old["vehicles"]), len(new["vehicles"]))
         revised = Counter()
         for a, b in zip(old["vehicles"], new["vehicles"]):
@@ -149,10 +156,12 @@ class FleetSoundsTest(unittest.TestCase):
                 self.assertEqual(self.events[event]["sounds"], [
                     {"name": f"mtr:victrains_{family}/horn_{tone}", "attenuation_distance": 768 if tone == "high" else 256}])
                 hashes.add(hashlib.sha256(self.data(family, f"horn_{tone}.ogg")).hexdigest())
+        expected.update(k for k in self.events if k.startswith("victrains_xt2_"))
         self.assertEqual(expected, set(self.events))
         expected_files = sum(count + len(builder.CUES) + len(builder.HORNS) for count in FLEETS.values())
         self.assertEqual(len(hashes), expected_files)
-        self.assertEqual(sum(name.startswith("assets/mtr/sounds/victrains_") and name.endswith(".ogg")
+        self.assertEqual(sum(name.startswith("assets/mtr/sounds/victrains_") and name.endswith(".ogg") and
+                             "/victrains_xt2/" not in name
                              for name in self.pack.namelist()), expected_files)
 
     def test_electric_streams_against_source_waveforms(self):

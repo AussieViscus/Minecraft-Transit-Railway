@@ -3,7 +3,9 @@ package org.mtr.mod.render;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.Vector3d;
 import org.mtr.mapping.mapper.GraphicsHolder;
+import org.mtr.mod.resource.PartCondition;
 
+import javax.annotation.Nullable;
 import java.util.function.Consumer;
 
 public class StoredMatrixTransformations {
@@ -13,6 +15,14 @@ public class StoredMatrixTransformations {
 	private final double initialTranslateX;
 	private final double initialTranslateY;
 	private final double initialTranslateZ;
+	@Nullable
+	StoredMatrixTransformations coupler1, coupler2;
+
+	public StoredMatrixTransformations forPart(PartCondition condition) {
+		if (condition == PartCondition.COUPLED_END_1 && coupler1 != null) return coupler1;
+		if (condition == PartCondition.COUPLED_END_2 && coupler2 != null) return coupler2;
+		return this;
+	}
 
 	public StoredMatrixTransformations() {
 		useDefaultOffset = false;
@@ -56,6 +66,8 @@ public class StoredMatrixTransformations {
 	public StoredMatrixTransformations copy() {
 		final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations(useDefaultOffset, initialTranslateX, initialTranslateY, initialTranslateZ);
 		storedMatrixTransformations.transformations.addAll(transformations);
+		storedMatrixTransformations.coupler1 = coupler1;
+		storedMatrixTransformations.coupler2 = coupler2;
 		return storedMatrixTransformations;
 	}
 }

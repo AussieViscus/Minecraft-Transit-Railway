@@ -107,7 +107,7 @@ public final class PlatformBuilderScreen extends MTRScreenBase implements IGui {
 		} else {
 			draw.drawRectangle(x1, edge + 2, x2, edge + 6, 0xFF303D4B);
 			for (int x = x1 + 20; x < x2 - 12; x += 30) draw.drawRectangle(x, edge + 3, x + 11, edge + 5, AQUA);
-			final int direction = screens == Screens.RIGHT ? sign : -sign;
+			final int direction = screens.towardsRight() ? sign : -sign;
 			final int tip = (x1 + x2) / 2 + direction * 10;
 			final int tail = tip - direction * 19;
 			draw.drawRectangle(Math.min(tip, tail), track - 1, Math.max(tip, tail), track + 1, GOLD);

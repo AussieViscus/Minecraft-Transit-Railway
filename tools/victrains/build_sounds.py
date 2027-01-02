@@ -1,4 +1,4 @@
-"""Build a VicTrains ZIP with five original, speed-responsive sound profiles.
+"""Build a VicTrains ZIP with the original speed-responsive sound profiles.
 
 Requires NumPy, SoundFile and an ffmpeg executable with libvorbis.
 Running tables and traction audio come from traction/. The finished cab
@@ -22,6 +22,7 @@ from build_overhead import PACKS, encode, put
 from traction import effects, motors
 from traction.curves import FADE, FLEETS, STATES, at, layers, scalar
 from traction.synthesis import RATE, rms
+from xt2.stock import BASE as XT2_SOUND, ROOT as XT2_MODEL
 
 BASE = PACKS / "MTR_VicTrains_RP-Overhead.zip"
 OUTPUT = PACKS / "MTR_VicTrains_RP-Balance.zip"
@@ -36,6 +37,7 @@ FAMILIES = {
     "mtr_custom_train_melbourne_siemens_": "siemens",
     "melbourne_hcmt_": "hcmt",
     "vline_vlocity_": "vlocity",
+    XT2_MODEL + "_": "xt2",
 }
 CUES = ("dooropn", "doorcls", "start", "stop", "apply")
 HORNS = {"low": 256, "high": 768}
@@ -129,10 +131,15 @@ def assign(doc):
     counts = Counter()
     # These sample offsets belong to the exact OGGs copied by add_horns.
     masters = {car["id"]: car for car in json.loads((BALANCE / REGISTRY).read_bytes())["vehicles"]}
+    # The six XT2 cars postdate Overhead. Keep their full definitions,
+    # including the separate unpowered trailer sound table.
+    doc["vehicles"] = [v for v in doc["vehicles"] if not v["id"].startswith(XT2_MODEL + "_")]
+    doc["vehicles"].extend(v for name, v in masters.items() if name.startswith(XT2_MODEL + "_"))
     for car in doc["vehicles"]:
         for prefix, family in FAMILIES.items():
             if car["id"].startswith(prefix):
-                car["bveSoundBaseResource"] = "victrains_" + family
+                if family != "xt2":
+                    car["bveSoundBaseResource"] = "victrains_" + family
                 if car["id"].endswith(("_cab_1", "_cab_2", "vlocity_front", "vlocity_rear")):
                     for tone in HORNS:
                         car[f"horn{tone.title()}SoundResource"] = f"mtr:victrains_{family}_horn_{tone}"
@@ -142,13 +149,13 @@ def assign(doc):
                     car.update(legacySpeedSoundBaseResource="", legacyDoorSoundBaseResource="", legacySpeedSoundCount=1)
                 counts[family] += 1
                 break
-    if counts != dict(xtrap100=3, comeng=3, siemens=3, hcmt=7, vlocity=3):
+    if counts != dict(xtrap100=3, comeng=3, siemens=3, hcmt=7, vlocity=3, xt2=6):
         raise ValueError(counts)
     return encode(doc)
 
 
 def add_horns(archive, events):
-    for family in FLEETS:
+    for family in (*FLEETS, "xt2"):
         base = "victrains_" + family
         for tone, distance in HORNS.items():
             cue = "horn_" + tone
@@ -160,6 +167,22 @@ def add_horns(archive, events):
                 raise ValueError(f"Duplicate event {event}")
             events[event] = {"sounds": [{"name": f"mtr:{base}/{cue}", "attenuation_distance": distance}]}
             put(archive, path, sound)
+
+
+def add_xt2(archive, events):
+    """Carry forward the checked-in six-car model and drive from build_xt2.py."""
+    for folder in (XT2_MODEL, "sounds/" + XT2_SOUND, "sounds/" + XT2_SOUND + "_tp"):
+        for path in sorted((BALANCE / PREFIX / folder).iterdir()):
+            if path.is_file() and not path.name.startswith("horn_"):
+                content = path.read_bytes()
+                if path.suffix == ".ogg":
+                    check_ogg(content, path.name, path.stem)
+                put(archive, path.relative_to(BALANCE).as_posix(), content)
+    for name, value in json.loads((BALANCE / SOUNDS).read_bytes()).items():
+        if name.startswith(XT2_SOUND + "_") and "_horn_" not in name:
+            if name in events:
+                raise ValueError(f"Duplicate event {name}")
+            events[name] = value
 
 
 def sound_cache(cache, ffmpeg):
@@ -204,10 +227,8 @@ def build(source, target, ffmpeg, cache=None):
                 if name == SOUNDS:
                     continue
                 data = before.read(name)
-                if name == "pack.mcmeta":
-                    meta = json.loads(data)
-                    meta["pack"]["description"] = "MTR 4 • Victorian Trains\nBalance • Cab horns and traction sounds"
-                    data = encode(meta)
+                if name in ("pack.mcmeta", "readme.txt"):
+                    data = (BALANCE / name).read_bytes()
                 elif name == REGISTRY:
                     data = assign(json.loads(data))
                 elif name in BALANCE_MODELS:
@@ -239,6 +260,7 @@ def build(source, target, ffmpeg, cache=None):
                     put(after, folder + key + ".ogg", sound)
                 print(f"{base}: {len(bank)} layers + {len(CUES)} one-shots", flush=True)
             add_horns(after, events)
+            add_xt2(after, events)
             put(after, SOUNDS, encode(events))
             put(after, PREFIX + "vehicle_preload.json", vehicle_preload(after))
             put(after, "junctions-build.json", encode({"base": SOURCE_SHA, "profiles": FAMILIES, "sampleRate": RATE}))

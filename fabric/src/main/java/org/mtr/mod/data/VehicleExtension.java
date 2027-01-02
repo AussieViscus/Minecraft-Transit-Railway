@@ -38,6 +38,7 @@ import javax.annotation.Nullable;
 public class VehicleExtension extends Vehicle implements Utilities {
 
 	private double oldSpeed;
+	private double longitudinalAcceleration;
 	private int speedLimitKilometersPerHour;
 	@Nullable
 	private DoubleObjectImmutablePair<DoubleDoubleImmutablePair> platformStoppingDetails;
@@ -68,6 +69,11 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		final double oldRailProgress = railProgress;
 		oldSpeed = speed;
 		simulate(millisElapsed, null, null);
+		// Speed is in blocks/ms. Differentiate only the local physics step so
+		// server position corrections cannot kick the cab accelerometer.
+		if (millisElapsed > 0) {
+			longitudinalAcceleration = (speed - oldSpeed) * 1E6 / millisElapsed;
+		}
 		persistentVehicleData.tick(railProgress, millisElapsed, vehicleExtraData);
 		persistentVehicleData.updateSpeedHold(millisElapsed, vehicleExtraData, getIsOnRoute(), railProgress, speed, oldSpeed);
 		if (getTransportMode() == TransportMode.TRAIN) {
@@ -345,6 +351,10 @@ public class VehicleExtension extends Vehicle implements Utilities {
 
 	public double getSpeed() {
 		return speed;
+	}
+
+	public double getLongitudinalAcceleration() {
+		return longitudinalAcceleration;
 	}
 
 	public boolean isVehiclePastSafeStoppingDistance() {

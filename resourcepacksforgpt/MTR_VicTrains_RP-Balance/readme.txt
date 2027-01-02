@@ -23,9 +23,23 @@ However, do not use only some model parts of this resource pack to transplant th
 Trains
 V/Line Sprinter Railcar
 Metro Trains Melbourne Alstom X'trapolis EMU
+Metro Trains Melbourne X'Trapolis 2.0 (200) EMU
 Metro Trains Melbourne Comeng Alstom Refurbished EMU
 Metro Trains Melbourne Siemens Nexas EMU
 Metro Trains Melbourne High Capacity Metro Train (HCMT)
+
+X'Trapolis 2.0 set 05
+Search for XT2 in the siding vehicle list. Add one car at a time from
+1/6 to 6/6 in this order. 8105, 8205, 8305, 8405, 8505, 8605.
+Use a siding at least 145 blocks long. In Speed curve select X'Trapolis
+2.0 and apply. Set the speed limit separately, up to 130 km/h. The cabs,
+dashboard preset and displays require the matching VicTrains mod build.
+To reuse this setup, open Templates, enter a name and select Save template.
+To couple two sets, add both to one siding of at least 289 blocks. The two
+inner nose covers come off automatically. Both outer ends keep their covers.
+In VR Platform Builder set the finish first, then select XT 2.0 to right or
+XT 2.0 to left while facing the track. Use No screens for a shared platform
+where trains have different door positions.
 
 HCMT set E001
 To make a resource-pack zip, select pack.mcmeta, pack.png, assets and this

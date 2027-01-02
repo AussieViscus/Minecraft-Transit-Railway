@@ -1,6 +1,7 @@
 package org.mtr.mod.client;
 
 import org.mtr.core.tool.Vector;
+import org.mtr.mod.data.XTrapolis200;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -20,6 +21,7 @@ public final class DriverSeat {
 		register("mtr_custom_train_melbourne_siemens_front_cab_1", "mtr_custom_train_melbourne_siemens_back_cab_2", 0.356, 10.454, 9.655, 0.20, 11.629);
 		register("mtr_custom_train_melbourne_comeng_front_cab_1", "mtr_custom_train_melbourne_comeng_back_cab_2", 0.570, 11.149, 9.852, 0.20, 12.364);
 		register("mtr_custom_train_melbourne_xtrapolis_front_cab_1", "mtr_custom_train_melbourne_xtrapolis_back_cab_2", 0, 11.372, 10.714, 0.20, 12.112);
+		register(XTrapolis200.CARS.get(0), XTrapolis200.CARS.get(5), 0.32, 10.195, 8.875, 0.20, 11.215);
 		register("vline_vlocity_front", "vline_vlocity_rear", 0, 10.277, 9.125, 0.31, 10.677);
 	}
 

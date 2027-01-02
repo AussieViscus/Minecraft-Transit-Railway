@@ -1,7 +1,7 @@
 # gradle
 
 # Local resource-pack tooling
-tools/victrains/__pycache__/
+tools/victrains/**/__pycache__/
 tools/victrains/.local/
 /resourcepacksforgpt/MTR_VicTrains_RP*.zip
 

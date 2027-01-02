@@ -29,10 +29,16 @@ Set up the MTR **platform rail** before building for the most accurate alignment
 - **Face the track from the platform.** Choose **HCMT to right** or **HCMT to left** according to the direction the arriving train travels. The preview arrows show both directions on an island. Each edge uses its own stopping end.
 - **Metro Tunnel** starts with screens enabled. You can choose **No screens** for a bare platform, or enable screens on either of the other VR finishes.
 - A full train has **21 door pairs per side**. Short selections only get the complete pairs that fit, with fixed glass between them. The completion message gives the number installed.
-- Each slider follows the aligned doors of a stationary HCMT, Comeng, Siemens, X'Trapolis 100 or VLocity in the [Balance pack](../tools/victrains/DRIVING.md). The indicator flashes amber during movement and turns green when fully open. A moving train, a mixed consist or a doorway facing fixed glass cannot open a screen.
-- The automatic layout matches the seven-car HCMT. For a platform shared between fleets, choose **No screens**. For another fleet with a consistent stopping position, place the sliders manually opposite the doors.
+- Each slider follows the aligned doors of a stationary HCMT, Comeng, Siemens, X'Trapolis 100, X'Trapolis 2.0 or VLocity in the [Balance pack](../tools/victrains/DRIVING.md). The indicator flashes amber during movement and turns green when fully open. A moving train, a mixed consist or a doorway facing fixed glass cannot open a screen.
+- For a platform shared between fleets with different door spacing, choose **No screens**. For another fleet with a consistent stopping position, place the sliders manually opposite the doors.
 
 With the Metro Tunnel structure tool, leave the side facing the platform open. For a fitted island, use two single-track bores, each open towards the deck. The tunnel and platform can be built in either order. Each screen uses the three blocks above the platform's upper half. The glass reaches down to the walking surface and the top grille meets the fitted ceiling.
+
+## Fit screen doors to the X'Trapolis 2.0
+
+Select the finish first. **Metro Tunnel** starts on the HCMT setting. Face the track from the platform and cycle the screen setting to **XT 2.0 to right** or **XT 2.0 to left** to match the direction the arriving train travels. Select **Use settings** and mark the corners. Each side of an island follows its own exit node.
+
+Allow at least **145 blocks** back from the stopping end for the [six-car set](../tools/victrains/XT2.md). This fits **18 openings per side**. With **289 blocks** or more, including the stopping column, the builder fits **36** for two coupled sets. The cab and intermediate cars have different offsets. The builder rounds each centre to the nearest sixteenth of a block. An existing wall of HCMT screens keeps its old spacing until you replace it.
 
 ## Install or change individual panels
 

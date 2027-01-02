@@ -121,7 +121,7 @@ class MetroDisplayTest {
 			update(display, clock, data(30, "Sunbury", "Via Town Hall", 4, 5), true, false, null, 18500);
 			assertTrue(first(display, true, 18500).text.equalsIgnoreCase("Sunbury"));
 			update(display, clock, trip, false, false, null, 18700);
-			assertTrue(first(display, true, 23000).text.equalsIgnoreCase("Metro"));
+			assertTrue(first(display, true, 23000).text.equalsIgnoreCase(stock == Stock.XTRAPOLIS_200 ? "Not In Service" : "Metro"));
 			assertTrue(first(display, false, 23000).text.equalsIgnoreCase("Welcome to Metro"));
 		}
 	}

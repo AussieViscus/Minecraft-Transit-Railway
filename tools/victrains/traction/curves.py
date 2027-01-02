@@ -8,7 +8,7 @@ import numpy as np
 
 FLEETS = ("xtrap100", "siemens", "comeng", "hcmt", "vlocity")
 STATES = ("power", "coast", "brake")
-FADE = dict(comeng=0.13, siemens=0.145, xtrap100=0.105, hcmt=0.12, vlocity=0.22)
+FADE = dict(comeng=0.13, siemens=0.145, xtrap100=0.105, hcmt=0.12, vlocity=0.22, xt2=0.11)
 
 
 def curve(*pairs):

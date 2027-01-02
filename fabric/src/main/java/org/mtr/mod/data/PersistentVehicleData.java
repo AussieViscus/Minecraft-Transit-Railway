@@ -136,6 +136,14 @@ public final class PersistentVehicleData {
 	}
 
 	private HcmtTrip hcmtTrip;
+	private HcmtTrip xt2Trip;
+
+	public HcmtTrip getXt2Trip() {
+		if (xt2Trip == null) {
+			xt2Trip = new HcmtTrip(true);
+		}
+		return xt2Trip;
+	}
 
 	public HcmtTrip getHcmtTrip() {
 		if (hcmtTrip == null) {

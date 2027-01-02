@@ -31,7 +31,9 @@ The [Victorian railway changelog](CHANGELOG.md) covers signal aspects, train ope
 
 The [VicTrains driving guide](tools/victrains/DRIVING.md) covers cab horns, ATO warnings, speed curves, saved templates and platform alignment.
 
-Use the [VR Platform Builder](examples/VR-Platform-Builder.md) to lay a single-sided or island platform and fit Metro Tunnel screens for the seven-car HCMT.
+The [X'Trapolis 2.0 guide](tools/victrains/XT2.md) covers adding a six-car set, coupling two sets, fitting the platform screens and using the driving desk.
+
+Use the [VR Platform Builder](examples/VR-Platform-Builder.md) to lay a single-sided or island platform and fit Metro Tunnel screens for the HCMT or X'Trapolis 2.0.
 
 See [Approach speeds at a junction](examples/Approach-Speeds.md) for a worked example of different speed limits on the same track for through and diverging trains.
 

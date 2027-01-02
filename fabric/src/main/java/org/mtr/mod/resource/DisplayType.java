@@ -12,7 +12,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public enum DisplayType {
-	DESTINATION, ROUTE_NUMBER, DEPARTURE_INDEX, NEXT_STATION, NEXT_STATION_KCR, NEXT_STATION_MTR, NEXT_STATION_UK, NEXT_STATION_VLINE, ROUTE_COLOR, ROUTE_COLOR_ROUNDED, SPEED_KMH, CURRENT_ROUTE_DESTINATION;
+	DESTINATION, ROUTE_NUMBER, DEPARTURE_INDEX, NEXT_STATION, NEXT_STATION_KCR, NEXT_STATION_MTR, NEXT_STATION_UK, NEXT_STATION_VLINE, ROUTE_COLOR, ROUTE_COLOR_ROUNDED, SPEED_KMH, CURRENT_ROUTE_DESTINATION, ACCELERATION_MPS2;
 
 	public static String getCurrentRouteDestination(VehicleExtraData data, boolean onRoute, String defaultText) {
 		final String fallback = defaultText.isEmpty() ? "Not in service" : defaultText;

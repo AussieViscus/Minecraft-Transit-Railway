@@ -29,6 +29,10 @@ public class DashboardListItem implements Comparable<DashboardListItem> {
 		return name;
 	}
 
+	boolean matchesSearch(String lowerCaseQuery) {
+		return getName(true).toLowerCase(Locale.ENGLISH).contains(lowerCaseQuery);
+	}
+
 	public int getColor(boolean formatted) {
 		return color;
 	}

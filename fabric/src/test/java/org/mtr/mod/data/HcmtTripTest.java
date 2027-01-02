@@ -71,6 +71,30 @@ class HcmtTripTest {
 	}
 
 	@Test
+	void routeBandOnlyChangesOnTheXTrapolis200AndKeepsItsOwnCacheKey() {
+		final VehicleExtraData data = train(41, 2, 3, "Craigieburn", 0, 0);
+		final HcmtTrip hcmt = new HcmtTrip();
+		final HcmtTrip xt2 = new HcmtTrip(true);
+		hcmt.update(data, true, false, 0, null, 0, 0);
+		xt2.update(data, true, false, 0, null, 0, 0);
+		final HcmtTrip.Page original = hcmt.normalPage(false, false, 0, 10000);
+		final HcmtTrip.Page yellow = xt2.normalPage(false, false, 0, 10000);
+		assertEquals(0x70D8FF, original.colour);
+		assertEquals(0xFFCF39, yellow.colour);
+		assertNotEquals(original.key, yellow.key);
+		final JsonObject json = new JsonObject();
+		json.addProperty("color", 0x14794C);
+		final SimplifiedRoute line = new SimplifiedRoute(new JsonReader(json));
+		xt2.update(data, true, false, 0, line, 10000, 10000);
+		final HcmtTrip.Page green = xt2.normalPage(false, false, 0, 10000);
+		assertNotEquals(yellow.key, green.key);
+		assertEquals(0x14794C, green.colour);
+		assertEquals(0x14794C, xt2.normalPage(true, false, 0, 10000).colour);
+		assertEquals(0xFF14794C, HcmtTripTexture.paint(green, FONT, FONT).getRGB(510, 50));
+		assertEquals(0xFF70D8FF, HcmtTripTexture.paint(original, FONT, FONT).getRGB(510, 50));
+	}
+
+	@Test
 	void requiresHeadOnTheExactPlatformRailAndNoScheduledStop() {
 		final HcmtTrip trip = new HcmtTrip();
 		final Data actual = network(true, false);

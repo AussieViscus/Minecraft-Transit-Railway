@@ -62,7 +62,7 @@ class VicTrainDoorsTest {
 			assertTrue(checkedModel && checkedLeaf, id);
 			checked++;
 		}
-		assertEquals(19, checked);
+		assertEquals(25, checked);
 	}
 
 	private static void checkCentres(JsonObject model, String id, VicTrainDoors fleet, boolean flipped) {

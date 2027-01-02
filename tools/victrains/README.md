@@ -2,7 +2,9 @@
 
 See the [branch changelog](../../CHANGELOG.md) for the combined features and [how to build MTR](../../CHANGELOG.md#building-the-mod). The guides below describe individual milestones.
 
-[**VicTrains driving**](DRIVING.md) covers manual and automatic horns, editable speed curves, saved train templates and the five Balance fleets at VR platforms.
+[**X'Trapolis 2.0 (200)**](XT2.md) covers the six-car formation, nose covers when coupled, driver controls, seating, measurements, field references and rebuild instructions.
+
+[**VicTrains driving**](DRIVING.md) covers manual and automatic horns, editable speed curves, saved train templates and the six Balance fleets at VR platforms.
 
 [**VicTrains Infrastructure**](INFRASTRUCTURE.md) adds VR platform edges and paving, automatic escalator landings, rail-following bridge and tunnel construction, and face-mounted signals.
 

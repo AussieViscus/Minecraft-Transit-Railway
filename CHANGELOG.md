@@ -51,6 +51,8 @@ For a station at the entrance, leave the platform rail unmarked and enable CBTC 
 
 ## Trains and sounds
 
+**[X'Trapolis 2.0 (200)](tools/victrains/XT2.md)** adds set 05 to Balance. Search for **XT2** in the siding editor, add the six individual cars in order and apply the **X'Trapolis 2.0** speed curve. Save a template to reuse the setup. Adding a second set on the same siding exposes and joins both inner couplers. The outer cabs keep their covers. The new cars include two pantographs, 416 seats, 20 wheelchair spaces, live passenger displays, a working driving desk at either end and separate motor and trailer sound profiles. Update the mod and pack together.
+
 Train sound packs can set an optional [audible distance for each motor slot or sound](tools/victrains/DRIVING.md#set-individual-sound-distances). Balance doubles Metro traction range to **80 blocks** and triples VLocity traction range to **120 blocks**. Stationary idle and powered motors have the same range and comparable loudness. From the active driving cab, low horns reach **256 blocks** and high horns reach **768 blocks**, even beyond visual tracking. That train’s running sounds ease back during the warning. Update both the client and the server for the new horn packets.
 
 **[VicTrains Balance](tools/victrains/BALANCE.md)** adds two horn events to each end of the HCMT, Comeng, Siemens, X'Trapolis 100 and VLocity. All five use the VR deck height when stepping across a doorway. Comeng motor and trailer vestibules now include the open floor behind the transverse seats.

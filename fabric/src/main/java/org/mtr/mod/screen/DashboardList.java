@@ -130,10 +130,10 @@ public class DashboardList implements IGui {
 		buttonNextPage.setX2(x + SQUARE_SIZE * 3);
 		textFieldSearch.setX2(x + SQUARE_SIZE * 4 + TEXT_FIELD_PADDING / 2);
 
-		final String text = textFieldSearch.getText2();
+		final String text = textFieldSearch.getText2().toLowerCase(Locale.ENGLISH);
 		dataFiltered.clear();
 		for (int i = 0; i < dataSorted.size(); i++) {
-			if (dataSorted.get(i).getName(true).toLowerCase(Locale.ENGLISH).contains(text.toLowerCase(Locale.ENGLISH))) {
+			if (text.isEmpty() || dataSorted.get(i).matchesSearch(text)) {
 				dataFiltered.put(i, dataSorted.get(i));
 			}
 		}

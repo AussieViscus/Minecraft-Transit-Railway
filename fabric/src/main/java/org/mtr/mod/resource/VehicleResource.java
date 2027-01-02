@@ -465,6 +465,10 @@ public final class VehicleResource extends VehicleResourceSchema {
 			case OUTER_CAR:
 			case LEADING_CAB:
 			case TRAILING_CAB:
+			case FREE_END_1:
+			case FREE_END_2:
+			case COUPLED_END_1:
+			case COUPLED_END_2:
 				return partCondition.matchesEnd(carNumber, vehicle.vehicleExtraData.immutableVehicleCars.size(), vehicle.getIsOnRoute(), vehicle.getReversed());
 			case AT_DEPOT:
 				return !vehicle.getIsOnRoute();
@@ -626,8 +630,9 @@ public final class VehicleResource extends VehicleResourceSchema {
 			// The cache also has entries for absent conditions. Preserve the
 			// iteration order of real meshes without queuing empty matrix work.
 			if (optimizedModel.optimizedModel != null && matchesCondition(vehicle, entry.getKey(), noOpenDoorways, carNumber)) {
+				final StoredMatrixTransformations transform = storedMatrixTransformations.forPart(entry.getKey());
 				MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> {
-					storedMatrixTransformations.transform(graphicsHolder, offset);
+					transform.transform(graphicsHolder, offset);
 					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(optimizedModel, graphicsHolder, light);
 					graphicsHolder.pop();
 				});
@@ -672,7 +677,8 @@ public final class VehicleResource extends VehicleResourceSchema {
 				if (!open.advance(force) || !closed.advance(force) || !bogie1.advance(force) || !bogie2.advance(force)) {
 					return null;
 				}
-				return new VehicleResourceCache(floors, doorways, open.models, closed.models, bogie1.models, bogie2.models);
+				return new VehicleResourceCache(floors, doorways, open.models, closed.models, bogie1.models, bogie2.models,
+						closed.contains(PartCondition.COUPLED_END_1), closed.contains(PartCondition.COUPLED_END_2));
 			});
 		}
 
